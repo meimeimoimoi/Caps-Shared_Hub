@@ -3,6 +3,8 @@ import re
 
 from rank_bm25 import BM25Plus
 
+from app.config import settings
+
 from app.modules.rag.retrieval.reranker import (
     _format_hit_for_rerank,
     _prepare_rerank_query,
@@ -13,9 +15,8 @@ from app.modules.rag.retrieval.reranker_features import _tokenize_bm25
 
 logger = logging.getLogger(__name__)
 
-# Tuned for Qwen3-8B: up to 5 chunks and <= 9,500 chars (~2,800-3,200 tokens)
-MAX_PROMPT_CHUNKS = 5
-MAX_PROMPT_CHARS = 9500
+MAX_PROMPT_CHUNKS = settings.RAG_MAX_PROMPT_CHUNKS
+MAX_PROMPT_CHARS = settings.RAG_MAX_PROMPT_CHARS
 EXPANSION_MIN_RERANK_SCORE = 0.5
 SPLIT_PART_MIN_RERANK_SCORE = 0.20
 _MAX_EXPANSION_RERANK_CANDIDATES = 6

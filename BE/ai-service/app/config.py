@@ -1,6 +1,7 @@
 import re
+from typing import Literal
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict  # noqa: I001
 
 
@@ -33,6 +34,7 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "qwen3:8b"
     EMBEDDING_MODEL: str = "bge-m3:latest"
     CALC_TOOL_CALLING_ENABLED: bool = True
+    CIT_CONVERSATION_MODE: Literal["off", "shadow", "active"] = "active"
     CALC_TOOL_CALLING_TIMEOUT_SECONDS: float = 20.0
     OLLAMA_TIMEOUT_SECONDS: int = 180
     OLLAMA_NUM_CTX: int = 6144
@@ -57,6 +59,12 @@ class Settings(BaseSettings):
     OCR_TESSDATA_DIR: str = ""
     QDRANT_URL: str = "http://localhost:6333"
     QDRANT_TIMEOUT_SECONDS: int = 5
+    CIT_RETRIEVAL_CANDIDATES: int = Field(28, ge=3, le=128)
+    RAG_MAX_PROMPT_CHUNKS: int = Field(5, ge=3, le=30)
+    RAG_MAX_PROMPT_CHARS: int = Field(9500, ge=1000, le=100000)
+    RAG_QUOTE_MIN_SCORE: float = Field(0.6, ge=0, le=1)
+    CV_MAX_TEXT_CHARS: int = Field(24000, ge=1000, le=100000)
+    INGESTION_BATCH_SIZE: int = Field(128, ge=1, le=1024)
     RAG_RERANKER_ENABLED: bool = True
     RAG_RERANKER_MODEL: str = "AITeamVN/Vietnamese_Reranker"
     RAG_RERANKER_DEVICE: str = "auto"

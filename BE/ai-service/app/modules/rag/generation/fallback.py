@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 import logging
 
+from app.config import settings
 from app.core.legal_refs import extract_document_numbers
 from app.modules.rag.query.tax_intent import tax_treatment
 from app.modules.rag.generation.validation import missing_answer_parts
@@ -28,7 +29,7 @@ from app.schemas.statuses import AnswerStatus
 logger = logging.getLogger(__name__)
 
 # The top chunk is quoted instead of refusing when the cross-encoder scored it at least this high.
-QUOTE_FALLBACK_MIN_RERANK_SCORE = 0.6
+QUOTE_FALLBACK_MIN_RERANK_SCORE = settings.RAG_QUOTE_MIN_SCORE
 _QUOTE_FALLBACK_MAX_CHARS = 1500
 _QUOTE_FALLBACK_LEAD = (
     "Đoạn căn cứ liên quan trực tiếp nhất đến câu hỏi quy định nguyên văn như sau [1]:"

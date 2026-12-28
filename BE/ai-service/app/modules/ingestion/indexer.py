@@ -14,7 +14,7 @@ from app.core.models import embedding_model
 from app.core.qdrant import qdrant_client, to_rfc3339
 from app.schemas.statuses import DocumentStatus
 
-UPSERT_BATCH_SIZE = 128
+UPSERT_BATCH_SIZE = settings.INGESTION_BATCH_SIZE
 
 
 def _build_legal_filter(
