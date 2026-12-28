@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import re
-
 from pydantic import BaseModel, Field
 
 from app.core.cit_math import (
@@ -14,6 +12,7 @@ from app.core.cit_math import (
 )
 from app.core.legal_params import parse_rate_schedule, parse_revenue_reduction
 from app.modules.rag.calculation.cit_calculator import (
+    EXPLICIT_CIT_RATE_RE,
     GENERAL_RATE_MARKERS,
     CitCalcHint,
     asks_about_reduction,
@@ -21,10 +20,6 @@ from app.modules.rag.calculation.cit_calculator import (
 )
 from app.modules.rag.calculation.formula_math import VERIFIED_HEADER
 from app.modules.rag.tools.registry import TaxToolContext, TaxToolSpec, ToolRegistry
-
-_EXPLICIT_RATE_QUESTION_RE = re.compile(
-    r"thuế\s+suất\s+\d+(?:[.,]\d+)?\s*%", re.IGNORECASE
-)
 
 
 class CitPayableArgs(BaseModel):
@@ -91,7 +86,7 @@ def _is_cit_tool_available(ctx: TaxToolContext) -> bool:
     schedule = parse_rate_schedule(ctx.law_text)
     if schedule.general_rate is not None or schedule.brackets:
         return True
-    return bool(_EXPLICIT_RATE_QUESTION_RE.search(ctx.question or ""))
+    return bool(EXPLICIT_CIT_RATE_RE.search(ctx.question or ""))
 
 
 def _add_money_if_set(authorized: set[str], amount: float | None) -> None:
@@ -101,6 +96,10 @@ def _add_money_if_set(authorized: set[str], amount: float | None) -> None:
         authorized |= money_representations(amount)
     elif amount == 0:
         authorized.add("0")
+
+
+def taxable_from_revenue(revenue: float, deductible: float, other: float, exempt: float, loss: float) -> float:
+    return max(revenue - deductible + other - exempt - loss, 0.0)
 
 
 def _execute_cit_payable(args: CitPayableArgs, ctx: TaxToolContext) -> CitCalcHint:
@@ -139,9 +138,8 @@ def _execute_cit_payable(args: CitPayableArgs, ctx: TaxToolContext) -> CitCalcHi
     elif args.assessable_income is not None:
         net_taxable = max(float(args.assessable_income) - exempt_inc - loss_carry, 0.0)
     elif args.revenue is not None and effective_deductible is not None:
-        net_taxable = max(
-            float(args.revenue) - effective_deductible + other_inc - exempt_inc - loss_carry,
-            0.0,
+        net_taxable = taxable_from_revenue(
+            float(args.revenue), effective_deductible, other_inc, exempt_inc, loss_carry,
         )
 
     if net_taxable is None:

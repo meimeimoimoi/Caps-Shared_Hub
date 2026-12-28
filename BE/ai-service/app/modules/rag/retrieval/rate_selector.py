@@ -7,6 +7,7 @@ from app.core.legal_params import (
     rate_for_revenue,
 )
 from app.modules.rag.calculation.cit_calculator import (
+    EXPLICIT_CIT_RATE_RE as _STATED_RATE_RE,
     CALC_INTENT_KEYWORDS,
     CALCULATION_QUESTION_RE,
     GENERAL_RATE_MARKERS,
@@ -48,10 +49,6 @@ _REVENUE_AMOUNT_RE = re.compile(
 )
 
 _REVENUE_LABEL = r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?"
-_STATED_RATE_RE = re.compile(
-    r"\b(?:thuế\s+suất|tax\s+rate)\s*(?:là\s+|ở\s+mức\s+)?(\d+(?:[.,]\d+)?)\s*%",
-    re.IGNORECASE,
-)
 
 
 def _has_revenue_for_reduction_lookup(question: str) -> bool:

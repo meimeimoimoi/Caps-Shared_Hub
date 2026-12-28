@@ -19,6 +19,7 @@ from app.core.ollama_tools import ToolCall, invoke_ollama_tools
 from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
 from app.modules.rag.calculation.cit_calculator import (
     CitCalcHint,
+    EXPLICIT_CIT_RATE_RE,
     compute_chat_cit_hint,
 )
 from app.modules.rag.calculation.fact_extractor import (
@@ -120,6 +121,7 @@ class _QuestionNumericInventory:
     raw_scalars: tuple[float, ...]
     vnd_amounts: tuple[float, ...]
     percent_values: tuple[float, ...]
+    cit_rates: tuple[float, ...]
     question_years: frozenset[int]
     period_years: frozenset[int]
     has_annual_marker: bool
@@ -161,6 +163,7 @@ def _build_numeric_inventory(
         raw_scalars=tuple(scalars),
         vnd_amounts=tuple(vnd_amounts),
         percent_values=tuple(percent_values),
+        cit_rates=tuple(float(m[1].replace(",", ".")) for m in EXPLICIT_CIT_RATE_RE.finditer(clean_q)),
         question_years=question_years,
         period_years=period_years,
         has_annual_marker=any(marker in q_lower for marker in _ANNUAL_MARKERS),
@@ -243,6 +246,8 @@ def _is_scalar_grounded(
     key: str | None,
     inv: _QuestionNumericInventory,
 ) -> bool:
+    if key == "explicit_rate_pct" and tool_name == "calc_cit_payable":
+        return len(inv.cit_rates) == 1 and _matches_scalar(num, inv.cit_rates)
     if num == 0.0:
         return True
     if key in {"unit_count", "months"} and num == 1.0:

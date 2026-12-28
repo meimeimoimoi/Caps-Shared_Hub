@@ -1,4 +1,5 @@
 import re
+from decimal import Decimal, ROUND_HALF_UP
 from dataclasses import dataclass, field
 
 from app.core.cit_math import (
@@ -17,6 +18,10 @@ from app.core.legal_params import (
 
 CALCULATION_QUESTION_RE = re.compile(
     r"\b\d+(?:[.,]\d+)?\s*(?:tỷ|triệu|nghìn|ngàn|đồng|vnd|ty|trieu|nghin|ngan)\b",
+    re.IGNORECASE,
+)
+EXPLICIT_CIT_RATE_RE = re.compile(
+    r"\b(?:thuế\s+suất|tax\s+rate)\s*(?:áp\s+dụng\s+)?(?:là\s+|ở\s+mức\s+)?(\d+(?:[.,]\d+)?)\s*%",
     re.IGNORECASE,
 )
 CALC_INTENT_KEYWORDS = (
@@ -91,6 +96,7 @@ class CitCalcHint:
     formula_only: bool = False
     # (day, month) pairs the code computed, so a yes/no premise check does not reject a correct date.
     authorized_dates: set[tuple[int, int]] = field(default_factory=set)
+    calculation_steps: str | None = None
 
 
 _PERIOD_YEAR_RE = re.compile(
@@ -156,6 +162,10 @@ def compute_chat_cit_hint(
         return None
     if "không xác định được chi phí" in q_norm:
         return None
+    q_norm = re.sub(
+        r"\bkhông (?:có |phát sinh )?thu nhập khác(?: và lỗ kết chuyển)?(?=\s*[,.;!?]|$)",
+        "", q_norm,
+    )
     if any(m in q_norm for m in _AMBIGUOUS_CALC_MARKERS):
         return CitCalcHint(
             prompt_block=(
@@ -206,7 +216,7 @@ def compute_chat_cit_hint(
     law_text = " ".join(
         str((hit.payload or {}).get("text_content") or "") for hit in retrieved_chunks
     ).lower()
-    explicit_rate_m = re.search(r"\bthuế\s+suất\s+(\d+(?:[.,]\d+)?)\s*%", q_norm)
+    explicit_rate_m = EXPLICIT_CIT_RATE_RE.search(q_norm)
     explicit_rate = (
         parse_numeric_scalar(explicit_rate_m.group(1)) if explicit_rate_m else None
     )
@@ -231,7 +241,7 @@ def compute_chat_cit_hint(
             formula_only=True,
         )
 
-    base_tax = net_taxable * (rate / 100.0)
+    base_tax = net_taxable * rate / 100.0
     # The reduction rate, revenue limit and tax years are read from the retrieved reduction clause.
     rule = parse_revenue_reduction(law_text)
     asks_reduction = rule is not None and asks_about_reduction(
@@ -248,6 +258,7 @@ def compute_chat_cit_hint(
     # stays the pre-reduction amount and the reduced amount is given with the revenue condition.
     mention_reduction = reduction_unknown or (
         rule is not None
+        and explicit_rate is None
         and not asks_reduction
         and not reduction_denied
         and revenue is not None
@@ -281,8 +292,23 @@ def compute_chat_cit_hint(
     final_label = format_vnd_human(final_tax)
     steps = [
         f"- Thu nhập tính thuế = {format_vnd_human(net_taxable)}",
-        f"- Thuế suất áp dụng = {rate_str}%",
+        f"- Thuế suất áp dụng = {rate_str}%" + (" (giả định do người dùng cung cấp)" if explicit_rate_m else ""),
     ]
+    calculation_steps = None
+    if (explicit_rate_m and revenue is not None and deductible_exp is not None
+            and taxable_inc is None and assessable_inc is None
+            and not exempt_inc and not loss_carry and revenue >= deductible_exp):
+        steps[0] = (
+            f"- Thu nhập tính thuế = {format_vnd_human(revenue)} - "
+            f"{format_vnd_human(deductible_exp)} = {format_vnd_human(net_taxable)}"
+        )
+        steps.append(f"- Thuế trước giảm = {format_vnd_human(net_taxable)} × {rate_str}% = {format_vnd_human(base_tax)}")
+        if "từng bước" in q_norm and "giảm" not in q_norm:
+            calculation_steps = (
+                f"Theo dữ kiện và thuế suất {rate_str}% bạn cung cấp, trước các khoản giảm nếu có:\n"
+                f"{steps[0]}\n{steps[-1]}"
+            )
+        steps.append("Nêu rõ kết quả theo giả định người dùng cung cấp, trước các khoản giảm nếu có. Dẫn căn cứ về phương pháp tính khi có.")
     if asks_reduction:
         steps.append(f"- Thuế TNDN trước giảm = {format_vnd_human(base_tax)}")
         steps.append(f"- Số thuế TNDN phải nộp sau khi giảm {pct}% = {final_label}")
@@ -340,4 +366,21 @@ def compute_chat_cit_hint(
         expected_tax_numbers=money_representations(final_tax)
         | (money_representations(reduced_tax) if mention_reduction else set()),
         expected_tax_label=final_label,
+        calculation_steps=calculation_steps,
     )
+
+@dataclass(frozen=True)
+class CitEstimate:
+    taxable: float
+    rate: float | None
+    amount: int | None
+
+
+def estimate_cit(taxable: float, rate: float | None) -> CitEstimate:
+    """Round only the final amount to whole VND."""
+    if rate is None:
+        return CitEstimate(taxable, None, None)
+    if taxable < 0 or not 0 < rate <= 100:
+        raise ValueError("Invalid tax base or percentage")
+    amount = Decimal(str(taxable)) * Decimal(str(rate)) / 100
+    return CitEstimate(taxable, rate, int(amount.quantize(Decimal(1), rounding=ROUND_HALF_UP)))

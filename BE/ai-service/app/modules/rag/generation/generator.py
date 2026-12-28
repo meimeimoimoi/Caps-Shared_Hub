@@ -19,6 +19,7 @@ from app.modules.rag.retrieval.reranker import rerank_score
 from app.modules.rag.retrieval.rate_selector import _is_rate_definition_chunk
 from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
 from app.modules.rag.calculation.cit_calculator import (
+    EXPLICIT_CIT_RATE_RE,
     GENERAL_RATE_MARKERS,
     _extract_labeled_vnd,
     compute_chat_cit_hint,
@@ -257,7 +258,16 @@ class GroundedGenerator:
 
         effective_deadline = deadline if deadline is not None else get_request_deadline()
 
-        if settings.CALC_TOOL_CALLING_ENABLED and not legacy_mock_active:
+        # Verify explicit inputs even when the model would skip the calculator tool.
+        explicit_hint = (
+            compute_chat_cit_hint(question, retrieved_chunks)
+            if not legacy_mock_active and EXPLICIT_CIT_RATE_RE.search(question)
+            and not is_multi_year and "giảm" not in question.lower()
+            else None
+        )
+        if explicit_hint and not explicit_hint.formula_only:
+            calc_hint = explicit_hint
+        elif settings.CALC_TOOL_CALLING_ENABLED and not legacy_mock_active:
             if effective_deadline is not None and time.monotonic() >= effective_deadline:
                 raise TimeoutError("Chat generation deadline exceeded.")
             tool_timeout = remaining_timeout(
@@ -536,6 +546,16 @@ class GroundedGenerator:
 
             used_indexes = sorted(used)
             used_chunks = [retrieved_chunks[idx - 1] for idx in used_indexes]
+
+            if calc_hint and calc_hint.calculation_steps:
+                prefix = calc_hint.calculation_steps + "\n"
+                if "thu nhập tính thuế" in conclusion_text.lower() and "×" in conclusion_text:
+                    prefix = prefix.splitlines()[0] + "\n"
+                if answer.plain_text is not None:
+                    answer.plain_text = prefix + answer.plain_text
+                else:
+                    answer.conclusion = prefix + answer.conclusion
+                conclusion_text = answer.body_text()
 
             if treatment and (completion := missing_payroll_exception(treatment, conclusion_text, used_chunks)):
                 index, exception = completion

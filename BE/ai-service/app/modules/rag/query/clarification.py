@@ -5,6 +5,7 @@ import re
 from app.core.legal_params import REDUCTION_PERCENT_RE, parse_rate_schedule
 from app.core.text_utils import strip_vietnamese_accents
 from app.modules.rag.calculation.cit_calculator import (
+    EXPLICIT_CIT_RATE_RE,
     CALC_INTENT_KEYWORDS,
     CALCULATION_QUESTION_RE,
     _extract_labeled_vnd,
@@ -191,7 +192,7 @@ def detect_missing_case_clarification(
     ) is not None or (
         "doanh thu" in q_norm and bool(CALCULATION_QUESTION_RE.search(q_norm))
     )
-    has_explicit_rate = bool(re.search(r"\bthuế\s+suất\s+\d+(?:[.,]\d+)?\s*%", q_norm))
+    has_explicit_rate = bool(EXPLICIT_CIT_RATE_RE.search(q_norm))
     asks_concrete_tax = any(kw in q_norm for kw in CALC_INTENT_KEYWORDS)
     has_income_figure = (
         _extract_labeled_vnd(q_norm, r"\bthu\s+nhập\s+(?:tính|chịu)\s+thuế") is not None
