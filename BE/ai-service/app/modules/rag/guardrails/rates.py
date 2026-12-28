@@ -10,7 +10,7 @@ from app.core.cit_math import (
 )
 from app.core.legal_params import parse_rate_schedule, parse_revenue_reduction
 from app.core.text_utils import strip_vietnamese_accents
-from app.modules.rag.calculation.cit_calculator import _extract_labeled_vnd
+from app.modules.rag.calculation.cit_calculator import _extract_labeled_vnd, asks_about_reduction
 from app.modules.rag.guardrails.common import (
     CITATION_MARKER_RE,
     _PERCENT_RE,
@@ -41,7 +41,6 @@ _ASKS_REDUCTION_OR_EXEMPTION_ASCII_RE = re.compile(
     r"giam\s+(?:(?:\d+(?:[.,]\d+)?\s*(?:%|phan\s+tram)|bao\s+nhieu(?:\s*(?:%|phan\s+tram))?)\s+)?(?:(?:tien|so|muc)\s+)?thue"
     r"|mien\s*,?\s*(?:giam\s+)?thue"
     r"|mien\s*,?\s*giam"
-    r"|(?:nghi\s+(?:quyet|dinh)\s+(?:so\s+)?|nq\s*)(?:43|398|406|92|116)"
     r"|(?:thue\b[^.;\n]{0,40}?\b(?:co\s+)?(?:duoc\s+)?giam|(?:co\s+)?duoc\s+giam)"
     r"(?![^.;\n]{0,25}?\b(?:tien\s+)?(?:cham\s+nop|phat)\b)"
     r")\b"
@@ -190,7 +189,10 @@ def unrequested_tax_reduction(
 ) -> str | None:
     """Return a retry note when the conclusion grants a CIT reduction unasked and without a revenue figure."""
     q_ascii = " ".join(strip_vietnamese_accents(question or "").lower().split())
-    if _ASKS_REDUCTION_OR_EXEMPTION_ASCII_RE.search(q_ascii):
+    rule = parse_revenue_reduction(_chunks_text(used_chunks or []))
+    if _ASKS_REDUCTION_OR_EXEMPTION_ASCII_RE.search(q_ascii) or (
+        rule and asks_about_reduction(question, rule, used_chunks or [])
+    ):
         return None
     is_debt_or_settlement = bool(
         _DEBT_CONTEXT_ASCII_RE.search(q_ascii) or _SETTLEMENT_ASCII_RE.search(q_ascii)

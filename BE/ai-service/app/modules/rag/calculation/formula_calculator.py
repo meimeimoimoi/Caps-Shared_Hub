@@ -16,7 +16,7 @@ from app.core.legal_params import (
     parse_loss_carry_years,
     parse_revenue_reduction,
 )
-from app.modules.rag.calculation.cit_calculator import CitCalcHint
+from app.modules.rag.calculation.cit_calculator import CitCalcHint, asks_about_reduction
 from app.modules.rag.calculation.fact_extractor import extract_formula_facts
 
 # Snapshot the original function reference at import time so generator.py can detect test patches.
@@ -60,7 +60,7 @@ _FILING_Q_RE = re.compile(
 _LOSS_Q_RE = re.compile(r"\b(?:lỗ|chuyển\s+lỗ|bù\s+trừ\s+lỗ)\b", re.IGNORECASE)
 _LATE_Q_RE = re.compile(r"\b(?:chậm\s+nộp|trễ\s+hạn|quá\s+hạn)\b", re.IGNORECASE)
 _CHARTER_Q_RE = re.compile(r"\b(?:vốn\s+điều\s+lệ|góp\s+thiếu|lãi\s+vay)\b", re.IGNORECASE)
-_REDUCTION_Q_RE = re.compile(r"\b(?:giảm|nghị\s+quyết\s+43|398)\b", re.IGNORECASE)
+
 
 
 def evaluate_formula(
@@ -90,7 +90,9 @@ def evaluate_formula(
         active.add("late_payment")
     if has_charter_law and _CHARTER_Q_RE.search(q_norm):
         active.add("charter_interest")
-    if reduction_rule is not None and _REDUCTION_Q_RE.search(q_norm):
+    if reduction_rule is not None and (
+        "giảm" in q_norm or asks_about_reduction(q_norm, reduction_rule, retrieved_chunks)
+    ):
         active.add("revenue_reduction")
 
     if not active:
