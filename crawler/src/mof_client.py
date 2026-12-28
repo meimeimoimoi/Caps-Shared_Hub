@@ -28,6 +28,7 @@ from urllib3.util.retry import Retry
 from slugify import slugify
 
 import config
+from src import public_download
 from src.detail_scraper import _fmt_date
 from src.logger_setup import setup_logger
 from src.models import Attachment, LegalDocument
@@ -59,7 +60,7 @@ def summary_matches(summary: Optional[str], keyword: Optional[str]) -> bool:
 
 
 def _session() -> requests.Session:
-    s = requests.Session()
+    s = public_download.PublicSession()
     # The server times out now and then; one timeout used to kill a crawl of several hours.
     # allowed_methods=None also retries the search POST (read-only on this API).
     retry = Retry(total=5, backoff_factor=5, status_forcelist=(500, 502, 503, 504), allowed_methods=None)
@@ -159,25 +160,23 @@ def _dest_path(doc: LegalDocument, file_name: str) -> Path:
 
 
 def _download_attachments(s: requests.Session, doc: LegalDocument, sizes: Dict[str, int]) -> None:
-    max_bytes = config.MOF_MAX_FILE_MB * 1024 * 1024
+    max_bytes = min(config.MOF_MAX_FILE_MB * 1024 * 1024, public_download.MAX_BYTES)
     for att in doc.attachments:
         if att.file_type not in ("pdf", "doc", "docx"):
             continue  # .rar, ảnh...: không trích được text
         if sizes.get(att.source_url, 0) > max_bytes:
-            att.download_error = f"file lớn hơn {config.MOF_MAX_FILE_MB}MB"
+            att.download_error = "DOWNLOAD_SIZE_LIMIT"
             continue
         dest = _dest_path(doc, att.file_name)
         try:
             with s.get(att.source_url, stream=True, timeout=config.REQUEST_TIMEOUT) as r:
                 r.raise_for_status()
-                with open(dest, "wb") as f:
-                    for chunk in r.iter_content(chunk_size=1 << 16):
-                        f.write(chunk)
+                public_download.save_chunks(dest, r.iter_content(chunk_size=65536), max_bytes)
             att.local_path = str(dest)
             att.downloaded = True
             logger.info(f"    Tải: {dest.name}")
         except Exception as e:
-            att.download_error = str(e)
+            att.download_error = "DOWNLOAD_FAILED"
             logger.warning(f"    Lỗi tải {att.file_name}: {e}")
         _delay()
 

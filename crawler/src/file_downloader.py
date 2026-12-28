@@ -31,6 +31,7 @@ from playwright.sync_api import (
 )
 
 import config
+from src import public_download
 from src.models import LegalDocument, Attachment
 from src.logger_setup import setup_logger
 
@@ -56,7 +57,9 @@ def _build_dest_path(doc: LegalDocument, file_type: str, hint: str = "") -> Path
     folder = config.get_folder_name(doc.loai_van_ban)
     slug   = slugify(doc.so_hieu or "unknown", separator="-")
     suffix = ("_" + slugify(hint, separator="-")) if hint else ""
-    ext    = file_type.lower().lstrip(".")
+    ext = file_type.lower().lstrip(".")
+    if not ext.isascii() or not ext.isalnum():
+        ext = "bin"
     dest   = config.PDF_DIR / folder / f"{slug}{suffix}.{ext}"
     dest.parent.mkdir(parents=True, exist_ok=True)
     return dest
@@ -64,7 +67,7 @@ def _build_dest_path(doc: LegalDocument, file_type: str, hint: str = "") -> Path
 
 def _already_downloaded(dest: Path, label: str = "") -> bool:
     """True nếu file đã tồn tại và có dung lượng > 0 — bỏ qua tải lại."""
-    if dest.exists() and dest.stat().st_size > 0:
+    if dest.is_file() and 0 < dest.stat().st_size <= public_download.MAX_BYTES:
         logger.info(f"  [SKIP] File da ton tai ({dest.stat().st_size:,} bytes): {dest.name}")
         return True
     return False
@@ -80,7 +83,8 @@ def _detect_ext(path: Path) -> Optional[str]:
     D0CF.. -> doc   (OLE2 Compound Document)
     """
     try:
-        header = path.read_bytes()[:8]
+        with path.open("rb") as stream:
+            header = stream.read(8)
         if header.startswith(b"%PDF"):
             return "pdf"
         if header.startswith(b"PK\x03\x04"):
@@ -104,7 +108,7 @@ def _detect_ext(path: Path) -> Optional[str]:
 )
 def _stream_download(url: str, dest: Path) -> None:
     """Tải file qua HTTP streaming. Raise nếu server trả HTML (soft-404)."""
-    with requests.get(
+    with public_download.PublicSession() as session, session.get(
         url,
         headers=config.REQUEST_HEADERS,
         timeout=config.REQUEST_TIMEOUT,
@@ -114,10 +118,7 @@ def _stream_download(url: str, dest: Path) -> None:
         ct = resp.headers.get("Content-Type", "").lower()
         if "text/html" in ct:
             raise ValueError(f"Server tra ve HTML (Content-Type: {ct}) — URL co the sai.")
-        with open(dest, "wb") as f:
-            for chunk in resp.iter_content(chunk_size=8_192):
-                if chunk:
-                    f.write(chunk)
+        public_download.save_chunks(dest, resp.iter_content(chunk_size=65536))
 
 
 # ──────────────────────────────────────────────
@@ -254,17 +255,19 @@ def _playwright_try_download(
     logger.info(f"  [PLAYWRIGHT:{mode}] Mo trinh duyet -> {detail_url}")
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=config.HEADLESS)
+        browser = p.chromium.launch(headless=config.HEADLESS, **public_download.browser_options())
         context = browser.new_context(
             user_agent=config.USER_AGENT,
             locale="vi-VN",
             viewport={"width": 1440, "height": 900},
             accept_downloads=True,
+            service_workers="block",
         )
-        # Chặn script tracking/popup
+        # Block trackers and unwanted popups.
         context.route("**/*biznext*", lambda r: r.abort())
         context.route("**/*cmp*",     lambda r: r.abort())
 
+        context.route("**/*", lambda r: r.fallback() if public_download.allowed(r.request.url) else r.abort())
         page = context.new_page()
         _suppress_popups(page)
         page.set_default_timeout(config.PLAYWRIGHT_TIMEOUT_MS)
@@ -294,9 +297,11 @@ def _playwright_try_download(
                 logger.warning(f"  [PLAYWRIGHT:{mode}] Khong tim duoc nut tai nao — that bai.")
                 return False
 
-            # ---- Lưu file ----
             logger.info(f"  [LUU FILE] Dang luu -> {dest}")
-            dl.save_as(str(dest))
+            try:
+                public_download.save_browser_file(dl.path(), dest)
+            finally:
+                dl.delete()
 
             if not dest.exists() or dest.stat().st_size == 0:
                 raise ValueError("File sau khi luu co kich thuoc 0 byte.")
@@ -320,8 +325,6 @@ def _playwright_try_download(
 
         except Exception as e:
             logger.error(f"  [PLAYWRIGHT:{mode}] Loi: {e}")
-            if dest.exists():
-                dest.unlink(missing_ok=True)
             return False
 
         finally:
@@ -465,9 +468,7 @@ def download_document_files(doc: LegalDocument) -> LegalDocument:
                 return doc
             except Exception as e:
                 logger.error(f"    [C] THAT BAI: {e}")
-                att.download_error = str(e)
-                if dest.exists():
-                    dest.unlink(missing_ok=True)
+                att.download_error = "DOWNLOAD_FAILED"
 
         logger.info("  === BUOC C: Het URL tinh, khong tai duoc ===")
     else:
@@ -546,9 +547,7 @@ def download_attachment(doc: LegalDocument, attachment: Attachment) -> Attachmen
     except Exception as e:
         logger.error(f"  [legacy FAIL] {e}")
         attachment.downloaded     = False
-        attachment.download_error = str(e)
-        if dest.exists():
-            dest.unlink(missing_ok=True)
+        attachment.download_error = "DOWNLOAD_FAILED"
 
     _polite_delay()
     return attachment

@@ -16,6 +16,8 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && playwright install --with-deps chromium \
     && rm -rf /var/lib/apt/lists/*
 
-COPY . .
+COPY *.py ./
+COPY src/ ./src/
+COPY keywords/ ./keywords/
 
 ENTRYPOINT ["python", "scraper_agent.py"]

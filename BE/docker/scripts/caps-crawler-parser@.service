@@ -1,0 +1,13 @@
+[Unit]
+Description=Shared Hub isolated crawler parser
+
+[Service]
+EnvironmentFile=/etc/caps-crawler-parser.env
+ExecStart=/usr/bin/python3 /opt/caps-crawler/BE/docker/scripts/crawler_file_worker.py
+StandardInput=socket
+StandardOutput=socket
+StandardError=journal
+RuntimeMaxSec=95
+TimeoutStopSec=2
+PrivateTmp=true
+NoNewPrivileges=true

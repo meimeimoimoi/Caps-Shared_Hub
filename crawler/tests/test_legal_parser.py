@@ -248,7 +248,7 @@ def _write_docx(path: Path, body_xml: str) -> str:
     return str(path)
 
 
-def test_docx_appendix_attachment_is_exported(tmp_path):
+def test_docx_appendix_attachment_is_exported(tmp_path, appendix_parser):
     def p(text):
         return f"<w:p><w:r><w:t>{text}</w:t></w:r></w:p>"
 

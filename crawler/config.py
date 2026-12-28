@@ -9,6 +9,10 @@ import os
 from datetime import datetime
 from pathlib import Path
 
+from dotenv import load_dotenv
+
+load_dotenv(Path(__file__).resolve().parent / ".env")
+
 # ============================================================
 # 1. THAM SỐ TÌM KIẾM
 # ============================================================
@@ -219,8 +223,8 @@ MOF_BASE_URL = "https://vbpq.mof.gov.vn"
 MOF_PAGE_SIZE = 50
 # Số trang kết quả tối đa duyệt cho mỗi loại văn bản khi lọc theo trích yếu
 MOF_MAX_PAGES = 10
-# Bỏ qua file đính kèm lớn hơn ngưỡng này (MB)
-MOF_MAX_FILE_MB = 40
+# Match the maximum input accepted by the offline parser.
+MOF_MAX_FILE_MB = 20
 
 # --- OCR (văn bản trên vbpq.mof.gov.vn từ 2021 là PDF scan, không có text layer) ---
 OCR_ENABLED = True

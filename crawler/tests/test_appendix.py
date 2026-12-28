@@ -35,7 +35,7 @@ def test_docx_text_reads_text_boxes_once_and_rows_on_one_line(tmp_path):
     assert docx_text(_docx(tmp_path / "f.docx")) == "Mẫu số: 03/TNDN\nTổng lợi nhuận kế toán | A1"
 
 
-def test_forms_in_zip_saved_as_docx_become_appendices(tmp_path):
+def test_forms_in_zip_saved_as_docx_become_appendices(tmp_path, appendix_parser):
     form = _docx(tmp_path / "03.TNDN.docx")
     archive = tmp_path / "Phụ lục I.docx"
     with zipfile.ZipFile(archive, "w") as z:
@@ -58,7 +58,7 @@ def test_forms_in_zip_saved_as_docx_become_appendices(tmp_path):
     assert payload["knowledge_document"]["file_hash"] != no_forms["knowledge_document"]["file_hash"]
 
 
-def test_docker_local_path_is_mapped_to_data_root(tmp_path, monkeypatch):
+def test_docker_local_path_is_mapped_to_data_root(tmp_path, monkeypatch, appendix_parser):
     import config
 
     monkeypatch.setattr(config, "DATA_ROOT", tmp_path)

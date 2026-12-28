@@ -142,10 +142,10 @@ def test_no_ocr_flag_skips_ocr(tmp_path, monkeypatch):
 
 @pytest.mark.skipif(ocr.availability_problem() is not None, reason="Chưa cài Tesseract + gói 'vie'")
 def test_real_ocr_smoke(tmp_path):
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, ImageFont
 
     img = Image.new("RGB", (1200, 200), "white")
-    ImageDraw.Draw(img).text((20, 80), "Dieu 1. Pham vi dieu chinh", fill="black")
+    ImageDraw.Draw(img).text((20, 50), "Dieu 1. Pham vi dieu chinh", font=ImageFont.load_default(size=30), fill="black")
     pdf = tmp_path / "t.pdf"
     img.save(pdf)
     assert "Dieu" in ocr.ocr_pdf(str(pdf))

@@ -48,6 +48,7 @@ import time
 from playwright.sync_api import sync_playwright
 
 import config
+from src import public_download
 from src.logger_setup import setup_logger
 
 logger = setup_logger("inspect_site", config.LOG_DIR)
@@ -62,8 +63,9 @@ def main():
     logger.info(f"Sẽ tự động gõ từ khóa: '{keyword}'")
 
     with sync_playwright() as p:
-        browser = p.chromium.launch(headless=False, slow_mo=300)  # slow_mo để dễ quan sát
-        context = browser.new_context(user_agent=config.USER_AGENT, locale="vi-VN")
+        browser = p.chromium.launch(headless=False, slow_mo=300, **public_download.browser_options())
+        context = browser.new_context(user_agent=config.USER_AGENT, locale="vi-VN", service_workers="block")
+        context.route("**/*", lambda r: r.fallback() if public_download.allowed(r.request.url) else r.abort())
         page = context.new_page()
 
         page.goto(config.SEARCH_URL, wait_until="networkidle")

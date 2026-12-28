@@ -58,6 +58,7 @@ from playwright.async_api import (
 from slugify import slugify
 
 import config
+from src import public_download
 from src.logger_setup import setup_logger
 from src.models import SearchResultItem
 from src.normalize import doc_number_key
@@ -169,7 +170,8 @@ async def _install_overlay_killer(page: Page) -> None:
 def _detect_ext(path: Path) -> Optional[str]:
     """Xác định định dạng thực tế của file qua magic bytes."""
     try:
-        h = path.read_bytes()[:8]
+        with path.open("rb") as stream:
+            h = stream.read(8)
         if h.startswith(b"%PDF"):
             return "pdf"
         if h.startswith(b"PK\x03\x04"):
@@ -604,7 +606,10 @@ async def _download_files_from_detail(
             timeouts_in_row = 0
 
             dest = _build_dest_path(doc_type, so_hieu, dl.suggested_filename or name)
-            await dl.save_as(str(dest))
+            try:
+                public_download.save_browser_file(await dl.path(), dest)
+            finally:
+                await dl.delete()
 
             size = dest.stat().st_size if dest.exists() else 0
             if size == 0:
@@ -808,7 +813,7 @@ _BLOCKED_RESOURCE_TYPES = {"image", "font", "media"}
 async def _block_heavy(route) -> None:
     """Drop BizNext ads/maps and images, fonts, media: the crawler reads payloads and DOM text only."""
     request = route.request
-    if request.resource_type in _BLOCKED_RESOURCE_TYPES or "biznext" in request.url:
+    if not public_download.allowed(request.url) or request.resource_type in _BLOCKED_RESOURCE_TYPES or "biznext" in request.url:
         await route.abort()
     else:
         await route.fallback()
@@ -821,6 +826,7 @@ async def _new_session(browser: Browser) -> Tuple[BrowserContext, Page, _Payload
         locale="vi-VN",
         viewport={"width": 1440, "height": 1000},
         accept_downloads=True,
+        service_workers="block",
     )
     await context.route("**/*", _block_heavy)
 
@@ -836,7 +842,7 @@ async def _new_session(browser: Browser) -> Tuple[BrowserContext, Page, _Payload
 async def _with_browser(headless: bool, work: Callable[[Browser], Awaitable[Any]]) -> Any:
     """Launch one Chromium for `work(browser)` and always close it."""
     async with async_playwright() as p:
-        browser = await p.chromium.launch(headless=headless)
+        browser = await p.chromium.launch(headless=headless, **public_download.browser_options())
         try:
             return await work(browser)
         finally:
@@ -898,7 +904,7 @@ async def _read_luoc_do(page: Page, doc_id: str) -> dict:
             # The tab also loads the full text of every related document: not needed
             return await route.abort()
         # Let the browser send it: route.fetch() replays it outside the browser and vbpl's bot wall answers 403
-        await route.continue_()
+        await route.fallback()
 
     async def on_response(response: Response):
         if not (_LUOC_DO_URL_RE.search(response.url) and own_id(response.request)):
@@ -972,7 +978,7 @@ async def _goto(page: Page, url: str) -> Optional[str]:
             await page.goto(url, wait_until="commit", timeout=config.PLAYWRIGHT_TIMEOUT_MS)
         except Exception as e:  # noqa: BLE001
             logger.error(f"  [VAO TRANG FAIL] {e}")
-            return f"goto_failed: {e}"
+            return "CRAWLER_REQUEST_FAILED"
     return None
 
 

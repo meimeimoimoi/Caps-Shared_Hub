@@ -125,6 +125,8 @@ jobs:
               - 'BE/ai-service/**'
             crawler:
               - 'crawler/**'
+              - 'BE/docker/file-workers/**'
+              - '.github/workflows/cd.yml'
             deploy-files:
               - 'BE/docker/**'
 
@@ -336,6 +338,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Prepare isolated crawler parser build context
+        run: |
+          mkdir -p "$RUNNER_TEMP/crawler-parser/src" "$RUNNER_TEMP/crawler-parser/app"
+          cp BE/docker/file-workers/{Python.Dockerfile,python_worker.py} "$RUNNER_TEMP/crawler-parser/"
+          cp crawler/requirements.txt "$RUNNER_TEMP/crawler-parser/"
+          cp crawler/src/{appendix,docx_reader,pdf_reader,ocr,legal_parser,references,vbhn,normalize,rsc}.py "$RUNNER_TEMP/crawler-parser/src/"
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ runner.temp }}/crawler-parser
+          file: ${{ runner.temp }}/crawler-parser/Python.Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ needs.changes.outputs.owner }}/caps-crawler-parser:latest
+            ghcr.io/${{ needs.changes.outputs.owner }}/caps-crawler-parser:${{ github.sha }}
       - uses: docker/build-push-action@v6
         with:
           context: crawler
@@ -374,6 +390,15 @@ jobs:
             echo "VPS configuration is incomplete. Images were built, but no deployment was attempted." >> "$GITHUB_STEP_SUMMARY"
           fi
 
+      - name: Sync crawler host adapter
+        if: steps.vps.outputs.configured == 'true'
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "BE/docker/scripts/crawler_file_worker.py,BE/docker/scripts/chat_document_worker.py,BE/docker/scripts/file_sandbox.py,BE/docker/scripts/caps-crawler-parser.socket,BE/docker/scripts/caps-crawler-parser@.service,BE/ai-service/app/core/chat_worker.py,crawler/src/parser_socket.py"
+          target: "${{ vars.DEPLOY_PATH || '~/caps' }}/crawler-host"
       - name: Sync deployment manifests to VPS
         if: steps.vps.outputs.configured == 'true'
         uses: appleboy/scp-action@v0.1.7
@@ -381,7 +406,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          source: "BE/docker/docker-compose.prod.yml,BE/docker/docker-compose.gpu.yml,BE/docker/docker-compose.tailscale-be.yml,BE/docker/.env.example,BE/docker/caddy/Caddyfile,BE/docker/postgres/init-service-roles.sh,BE/docker/postgres/sync-roles.sh,BE/docker/postgres/db/database.sql,BE/docker/postgres/db/service-role.sql,BE/docker/scripts/init-vps.sh,BE/docker/scripts/render-s3-config.sh,BE/docker/scripts/init-storage.sh,BE/docker/seaweedfs/s3.json.example"
+          source: "BE/docker/crawler-squid.conf,BE/docker/docker-compose.prod.yml,BE/docker/docker-compose.gpu.yml,BE/docker/docker-compose.tailscale-be.yml,BE/docker/.env.example,BE/docker/caddy/Caddyfile,BE/docker/postgres/init-service-roles.sh,BE/docker/postgres/sync-roles.sh,BE/docker/postgres/db/database.sql,BE/docker/postgres/db/service-role.sql,BE/docker/scripts/init-vps.sh,BE/docker/scripts/render-s3-config.sh,BE/docker/scripts/init-storage.sh,BE/docker/seaweedfs/s3.json.example"
           target: ${{ vars.DEPLOY_PATH || '~/caps' }}
           strip_components: 2
 

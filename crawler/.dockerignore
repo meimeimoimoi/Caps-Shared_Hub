@@ -1,7 +1,8 @@
-data/
-logs/
-venv/
-.venv/
-__pycache__/
-.pytest_cache/
-.env
+*
+!requirements.txt
+!*.py
+!src/
+!src/*.py
+!keywords/
+!keywords/*.toml
+**/__pycache__/

@@ -27,7 +27,6 @@ logger = setup_logger(__name__, config.LOG_DIR)
 _W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 # Text boxes are stored twice (mc:Choice + VML mc:Fallback); reading both duplicates the text
 _FALLBACK = "{http://schemas.openxmlformats.org/markup-compatibility/2006}Fallback"
-_ARCHIVE_SUFFIXES = (".zip", ".rar", ".7z")
 
 
 def _walk(el, tag=None):
@@ -101,12 +100,12 @@ def _extract(archive: Path, dest: Path) -> bool:
     return True
 
 
-def _from_archive(archive: Path, title: str) -> List[dict]:
+def _from_archive(archive: Path) -> List[dict]:
     out: List[dict] = []
     with tempfile.TemporaryDirectory() as tmp:
         if not _extract(archive, Path(tmp)):
             return out
-        files = sorted((p for p in Path(tmp).rglob("*") if p.is_file()), key=_natural)
+        files = sorted((p for p in Path(tmp).rglob("*") if p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(tmp)), key=_natural)
         skipped = sum(1 for p in files if p.suffix.lower() == ".doc")
         if skipped:
             # shortcut: Word 97-2003 .doc forms are skipped, add a .doc reader (antiword) when those forms are needed
@@ -118,9 +117,19 @@ def _from_archive(archive: Path, title: str) -> List[dict]:
             if text:
                 # Archives often nest folders named like the appendix itself; keep each name once
                 parts = [_clean(p) for p in path.relative_to(tmp).with_suffix("").parts]
-                parts = [p for p in parts if p.casefold() != title.casefold()]
-                out.append({"title": " / ".join([title] + parts), "text": text})
+                out.append({"parts": parts, "text": text})
     return out
+
+
+def parse_attachment(path: Path) -> List[dict]:
+    if _is_docx(path):
+        text = docx_text(path)
+        return [{"parts": [], "text": text}] if text else []
+    with path.open("rb") as stream:
+        signature = stream.read(6)
+    if zipfile.is_zipfile(path) or signature.startswith((b"Rar!", b"7z")):
+        return _from_archive(path)
+    return []
 
 
 def _resolve(local_path: str) -> Optional[Path]:
@@ -141,6 +150,8 @@ def _clean(title: str) -> str:
 
 def attachment_appendices(rec: dict, existing: List[dict]) -> List[dict]:
     """Attachments whose name contains "Phụ lục"; titles already in the page text are not added twice."""
+    from src.file_processing import process_path
+
     seen = {a["title"].casefold() for a in existing}
     out: List[dict] = []
     for att in rec.get("attachments") or []:
@@ -152,19 +163,11 @@ def attachment_appendices(rec: dict, existing: List[dict]) -> List[dict]:
         title = _clean(Path(name[start:]).stem)
         if title.casefold() in seen:
             continue
-        try:
-            if _is_docx(path):
-                text = docx_text(path)
-                found = [{"title": title, "text": text}] if text else []
-            elif zipfile.is_zipfile(path) or path.suffix.lower() in _ARCHIVE_SUFFIXES:
-                # vbpl also ships zip archives of forms under a .docx name
-                found = _from_archive(path, title)
-            else:
-                logger.warning(f"[{rec.get('so_hieu')}] cannot read appendix {name}: not a docx or archive")
-                continue
-        except (zipfile.BadZipFile, KeyError, ElementTree.ParseError, OSError) as e:
-            logger.warning(f"[{rec.get('so_hieu')}] cannot read appendix {name}: {e}")
-            continue
+        entries = process_path(str(path), "crawler_appendix")["entries"]
+        found = []
+        for entry in entries:
+            parts = [p for p in entry["parts"] if p.casefold() != title.casefold()]
+            found.append({"title": " / ".join([title] + parts), "text": entry["text"]})
         seen.add(title.casefold())
         out.extend(found)
     return out

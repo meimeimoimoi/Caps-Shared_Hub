@@ -6,9 +6,24 @@ Ghi log ra cả console (để theo dõi trực tiếp) và file (để debug sa
 """
 
 import logging
+import os
 import sys
 from datetime import datetime
 from pathlib import Path
+
+import requests
+
+
+def public_error(exc):
+    code = str(exc)
+    if code in {"UPLOAD_SIZE_LIMIT", "UPLOAD_ENCODING_NOT_SUPPORTED", "DOCX_UNSAFE_XML",
+                "FILE_SCAN_REJECTED", "FILE_SCAN_UNAVAILABLE", "FILE_WORKER_TIMEOUT",
+                "FILE_WORKER_UNAVAILABLE", "FILE_WORKER_INPUT_LIMIT", "DOWNLOAD_SIZE_LIMIT",
+                "CRAWLER_DESTINATION_DENIED"}:
+        return code
+    if isinstance(exc, requests.RequestException):
+        return "CRAWLER_REQUEST_FAILED"
+    return "CRAWLER_PROCESSING_FAILED"
 
 
 def setup_logger(name: str, log_dir: Path) -> logging.Logger:
@@ -16,10 +31,15 @@ def setup_logger(name: str, log_dir: Path) -> logging.Logger:
 
     logger = logging.getLogger(name)
 
-    # Tránh add handler trùng lặp nếu hàm được gọi nhiều lần
+    # Reuse handlers when a module requests the same logger again.
     if logger.handlers:
         return logger
 
+    # Source diagnostics can contain signed URLs, file paths, or page text.
+    if os.environ.get("CRAWLER_OPERATIONAL_LOGS") != "0" and name != "worker":
+        logger.addHandler(logging.NullHandler())
+        logger.propagate = False
+        return logger
     logger.setLevel(logging.DEBUG)
 
     formatter = logging.Formatter(

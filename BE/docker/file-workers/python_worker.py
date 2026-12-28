@@ -57,7 +57,12 @@ def process_job():
         loggers = types.ModuleType("src.logger_setup")
         loggers.setup_logger = lambda *args: logging.getLogger("file-worker")
         sys.modules["src.logger_setup"] = loggers
-        if operation == "crawler_docx":
+        if operation == "crawler_appendix":
+            from src.appendix import parse_attachment
+            path = Path("/work/attachment")
+            path.write_bytes(data)
+            result = {"entries": parse_attachment(path)}
+        elif operation == "crawler_docx":
             from src.docx_reader import docx_text
             result = {"text": docx_text(data)}
         else:

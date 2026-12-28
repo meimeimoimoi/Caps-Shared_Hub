@@ -22,7 +22,6 @@ from typing import Iterator, Tuple
 
 import pika
 import requests
-from dotenv import load_dotenv
 
 import config
 import scraper_agent
@@ -31,12 +30,7 @@ from src.upload_reader import read_upload_response
 from src.exporter import get_export_dir
 from src.keywords import keyword_plan_from_ingestion
 from src.legal_parser import parse_legal_text
-from src.logger_setup import setup_logger
-
-load_dotenv(Path(__file__).resolve().parent / ".env")
-# config was imported before .env was loaded
-config.RELATION_EXPIRED_BEFORE = os.environ.get("RELATION_EXPIRED_BEFORE", config.RELATION_EXPIRED_BEFORE)
-config.VBPL_DOWNLOAD_FILES = os.environ.get("VBPL_DOWNLOAD_FILES", "1" if config.VBPL_DOWNLOAD_FILES else "0") == "1"
+from src.logger_setup import public_error, setup_logger
 
 INGESTION_URL = os.environ.get("INGESTION_URL", "http://localhost:5004").rstrip("/")
 INTERNAL_API_KEY = os.environ.get("INTERNAL_API_KEY", "")
@@ -64,8 +58,11 @@ def is_not_running(exc: requests.HTTPError) -> bool:
 
 def call(method: str, path: str, **kwargs) -> requests.Response:
     response = requests.request(
-        method, INGESTION_URL + path, headers={"X-Internal-Key": INTERNAL_API_KEY}, timeout=60, **kwargs
+        method, INGESTION_URL + path, headers={"X-Internal-Key": INTERNAL_API_KEY}, timeout=60, allow_redirects=False, **kwargs
     )
+    if 300 <= response.status_code < 400:
+        response.close()
+        raise RuntimeError("INGESTION_REDIRECT_DENIED")
     response.raise_for_status()
     return response
 
@@ -100,7 +97,7 @@ def progress_reporter(job_id: str, min_interval: float = 2.0):
             except requests.HTTPError as exc:
                 if is_not_running(exc):
                     raise CrawlCancelled() from exc
-                if exc.response.status_code != 404 or attempt == 2:
+                if exc.response is None or exc.response.status_code != 404 or attempt == 2:
                     break
                 time.sleep(1)
             except Exception:
@@ -177,29 +174,27 @@ def run_crawl(message: dict, report) -> None:
 
 def handle_crawl(message: dict) -> None:
     job_id = message["crawlJobId"]
-    logger.info(f"Crawl job {job_id}: {message}")
+    logger.info(f"Crawl job {job_id}: started")
     report = progress_reporter(job_id)
     try:
         config.start_new_run()
         run_crawl(message, report)
         documents = post_export(job_id, get_export_dir(), report)
         complete(job_id, "SUCCEEDED", sum(1 for d in documents if "skipped" not in d),
-                 {"runDir": str(config.DATA_DIR), "documents": documents})
+                 {"runDir": str(config.DATA_DIR.relative_to(config.DATA_ROOT)), "documents": documents})
         logger.info(f"Crawl job {job_id}: {len(documents)} documents sent")
     except CrawlCancelled:
         logger.info(f"Crawl job {job_id}: cancelled in ingestion, stopped")
     except KeyboardInterrupt:
         complete(job_id, "FAILED", 0, {"error": "The worker was stopped during the crawl."})
         raise
-    except requests.HTTPError as exc:
-        if not is_not_running(exc):
-            logger.exception(f"Crawl job {job_id} failed")
-            complete(job_id, "FAILED", 0, {"error": str(exc)[:2000]})
-        else:
-            logger.info(f"Crawl job {job_id}: cancelled in ingestion, stopped")
     except Exception as exc:
-        logger.exception(f"Crawl job {job_id} failed")
-        complete(job_id, "FAILED", 0, {"error": str(exc)[:2000]})
+        if isinstance(exc, requests.HTTPError) and is_not_running(exc):
+            logger.info(f"Crawl job {job_id}: cancelled in ingestion, stopped")
+            return
+        error = public_error(exc)
+        logger.error(f"Crawl job {job_id} failed: {error}")
+        complete(job_id, "FAILED", 0, {"error": error})
 
 
 # ---------------------------------------------------------------- uploads
@@ -220,15 +215,15 @@ def download_upload(document_id: str) -> requests.Response:
         except requests.HTTPError as exc:
             if exc.response is not None:
                 exc.response.close()
-            if exc.response.status_code != 404 or attempt == 2:
+            if exc.response is None or exc.response.status_code != 404 or attempt == 2:
                 raise
             time.sleep(1)
 
 
 def handle_parse(message: dict) -> None:
     document_id = message["documentId"]
-    response = download_upload(document_id)
     try:
+        response = download_upload(document_id)
         content = read_upload_response(response)
         if response.headers.get("Content-Type", "").startswith(DOCX_TYPE):
             parsed = process_file(content, "crawler_docx")
@@ -239,8 +234,7 @@ def handle_parse(message: dict) -> None:
         else:
             body = {"error": "No text found in the file (a scanned PDF needs OCR with Tesseract)."}
     except Exception as exc:
-        logger.exception(f"Document {document_id}: could not read the file")
-        body = {"error": f"Could not read the file: {exc}"[:2000]}
+        body = {"error": f"Could not read the file: {public_error(exc)}"}
     call("POST", f"/internal/documents/{document_id}/content", json=body)
     logger.info(f"Document {document_id}: {'content saved' if 'contentJson' in body else body['error']}")
 
@@ -254,7 +248,7 @@ def on_message(handler):
         try:
             handler(json.loads(body)["message"])
         except Exception:
-            logger.exception("Message could not be handled")
+            logger.error("Message could not be handled")
     return callback
 
 
@@ -274,7 +268,7 @@ def consume() -> None:
         channel.queue_declare(queue, durable=True)
         channel.queue_bind(queue, exchange)
         channel.basic_consume(queue, on_message_callback=on_message(handler))
-    logger.info(f"Waiting for crawl and parse requests (ingestion: {INGESTION_URL})")
+    logger.info("Waiting for crawl and parse requests")
     channel.start_consuming()
 
 
@@ -284,8 +278,8 @@ def main() -> None:
     while True:
         try:
             consume()
-        except pika.exceptions.AMQPConnectionError as exc:
-            logger.warning(f"RabbitMQ unavailable ({exc!r}); retrying in 5 s")
+        except pika.exceptions.AMQPConnectionError:
+            logger.warning("RabbitMQ unavailable; retrying in 5 s")
             time.sleep(5)
         except KeyboardInterrupt:
             return

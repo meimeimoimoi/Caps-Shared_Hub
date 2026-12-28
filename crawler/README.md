@@ -238,3 +238,40 @@ VBHN là bản đã ghép sẵn các sửa đổi; mỗi Điều/Khoản/Điểm
 - vbpl.vn là cổng thông tin **công khai** của nhà nước, không có paywall, không yêu cầu đăng nhập.
 - Tool có delay lịch sự (2-5s) giữa các request để không gây tải cho server.
 - Khi đưa dữ liệu vào hệ thống RAG, luôn giữ nguyên trích dẫn nguồn (số hiệu, ngày ban hành) — đã đóng gói sẵn trong `metadata.json` và header của mỗi file `.txt`.
+
+## Cấu hình bảo mật cho crawler
+
+Tệp tải xuống được giới hạn ở 20 MiB. Compose dành 256 MiB vùng tạm cho mỗi container chạy Chromium. Khi nguồn đổi CDN, cập nhật danh sách tên miền trong `src/public_download.py` và `BE/docker/crawler-squid.conf`.
+
+**Chạy local.** Từ gốc repo, khởi động proxy trên loopback và giữ terminal mở trong lúc cào.
+
+```powershell
+$conf = (Resolve-Path BE/docker/crawler-squid.conf).Path
+docker run --rm -p 127.0.0.1:3128:3128 --mount "type=bind,source=$conf,target=/etc/squid/squid.conf,readonly" ubuntu/squid:latest
+```
+
+Để đọc PDF, Word và phụ lục, build image theo [hướng dẫn file worker](../BE/docker/file-workers/README.md). Đặt `FILE_WORKER_SCAN_MANIFEST` hoặc `FILE_WORKER_LOCAL_SCAN_PORT` trỏ tới bộ quét Defender đang chạy. Khi thiếu bộ quét, worker trả `FILE_SCAN_UNAVAILABLE`. Log mặc định chỉ ghi sự kiện vận hành. Chỉ bật `CRAWLER_OPERATIONAL_LOGS=0` khi chẩn đoán trên dữ liệu giả.
+
+**Triển khai trên Linux.** Compose chạy crawler và proxy. Bộ điều phối trên host nhận từng tệp qua Unix socket, quét bằng ClamD, rồi chạy parser trong container riêng đã tắt mạng. Chỉ bộ điều phối cần quyền gọi Docker.
+
+1. Chuẩn bị Docker, Python 3, systemd và ClamD trên host. Kiểm tra cơ sở chữ ký được cập nhật và giới hạn INSTREAM của ClamD đủ cho tệp 20 MiB.
+2. CD đồng bộ bộ điều phối vào thư mục `crawler-host` dưới đường dẫn triển khai. Sau khi kiểm tra bản phát hành, chạy các lệnh sau từ thư mục này bằng Bash. Thay đường dẫn socket ClamD cho đúng với host. Lặp lại khi nâng phiên bản bộ điều phối hoặc image parser.
+
+```bash
+set -eu
+for src in BE/docker/scripts/{crawler_file_worker,chat_document_worker,file_sandbox}.py \
+           BE/ai-service/app/core/chat_worker.py crawler/src/parser_socket.py; do
+  sudo install -D -m 0644 "$src" "/opt/caps-crawler/$src"
+done
+sudo install -m 0644 BE/docker/scripts/caps-crawler-parser{.socket,@.service} /etc/systemd/system/
+image=ghcr.io/meimeimoimoi/caps-crawler-parser:latest
+docker pull "$image"
+image_id=$(docker image inspect --format '{{.Id}}' "$image")
+# Set the socket to the actual path on this host.
+printf 'FILE_WORKER_IMAGE=%s\nCRAWLER_CLAMD_SOCKET=/run/clamav/clamd.ctl\n' "$image_id" | sudo tee /etc/caps-crawler-parser.env >/dev/null
+sudo systemctl daemon-reload
+sudo systemctl enable --now caps-crawler-parser.socket
+```
+
+3. Kiểm tra `systemctl is-active caps-crawler-parser.socket` và `/run/caps-crawler/parser.sock` trước khi khởi động crawler. Socket mặc định dành cho UID 0 của container. Với Docker rootless hoặc user namespace remapping, đặt chủ sở hữu socket theo UID đã ánh xạ.
+4. Trên staging, nhập DOCX sạch và đối chiếu nội dung bóc tách. Ngắt bộ quét thử và xác nhận job trả `FILE_SCAN_UNAVAILABLE`. Cào văn bản mới, kiểm tra trạng thái **Chờ duyệt**, cào lại kiểm tra trùng và đối chiếu nguồn sau khi duyệt, lập chỉ mục.

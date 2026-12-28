@@ -83,6 +83,7 @@ services:
       - rabbitmq_data:/var/lib/rabbitmq
     networks:
       - caps_network
+      - crawler_internal
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "ping"]
       interval: 15s
@@ -381,6 +382,7 @@ services:
         condition: service_healthy
     networks:
       - caps_network
+      - crawler_internal
 
   cronjob:
     image: ghcr.io/${GHCR_OWNER:-meimeimoimoi}/caps-cronjob:latest
@@ -535,6 +537,20 @@ services:
     networks:
       - caps_network
 
+  crawler-proxy:
+    image: ubuntu/squid:latest@sha256:6a097f68bae708cedbabd6188d68c7e2e7a38cedd05a176e1cc0ba29e3bbe029
+    restart: always
+    volumes:
+      - ./crawler-squid.conf:/etc/squid/squid.conf:ro
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/3128"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    networks:
+      - crawler_internal
+      - crawler_egress
+
   crawler-worker:
     image: ghcr.io/${GHCR_OWNER:-meimeimoimoi}/caps-crawler:latest
     container_name: caps_crawler_worker
@@ -544,16 +560,25 @@ services:
       INGESTION_URL: http://ingestion:8080
       INTERNAL_API_KEY: ${INTERNAL_KEY_INGESTION}
       RABBITMQ_URL: amqp://${RABBITMQ_USER}:${RABBITMQ_PASS}@rabbitmq:5672/%2F
+      CRAWLER_PARSER_SOCKET: /run/caps-crawler/parser.sock
+      CRAWLER_OPERATIONAL_LOGS: "1"
+      CRAWLER_EGRESS_PROXY: http://crawler-proxy:3128
+      CRAWLER_DOWNLOAD_TMP: /tmp/downloads
       TESSERACT_CMD: /usr/bin/tesseract
     volumes:
       - crawler_data:/app/data
+      - /run/caps-crawler:/run/caps-crawler:ro
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m,mode=1777
     depends_on:
+      crawler-proxy:
+        condition: service_healthy
       rabbitmq:
         condition: service_healthy
       ingestion:
         condition: service_started
     networks:
-      - caps_network
+      - crawler_internal
 
   crawler:
     image: ghcr.io/${GHCR_OWNER:-meimeimoimoi}/caps-crawler:latest
@@ -561,14 +586,27 @@ services:
     # One-shot CLI usage: docker compose -f docker-compose.prod.yml run --rm crawler --all --sources vbpl,mof --export
     profiles:
       - tools
+    depends_on:
+      crawler-proxy:
+        condition: service_healthy
     environment:
+      CRAWLER_PARSER_SOCKET: /run/caps-crawler/parser.sock
+      CRAWLER_OPERATIONAL_LOGS: "1"
+      CRAWLER_EGRESS_PROXY: http://crawler-proxy:3128
+      CRAWLER_DOWNLOAD_TMP: /tmp/downloads
       TESSERACT_CMD: /usr/bin/tesseract
     volumes:
       - crawler_data:/app/data
+      - /run/caps-crawler:/run/caps-crawler:ro
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=256m,mode=1777
     networks:
-      - caps_network
+      - crawler_internal
 
 networks:
+  crawler_internal:
+    internal: true
+  crawler_egress: {}
   caps_network:
     driver: bridge
     ipam:

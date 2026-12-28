@@ -52,7 +52,7 @@ from src.storage import (
     save_text_file,
     write_metadata_records,
 )
-from src.logger_setup import setup_logger
+from src.logger_setup import public_error, setup_logger
 
 logger = setup_logger("scraper_agent", config.LOG_DIR)
 
@@ -194,7 +194,7 @@ def parse_args():
 def run_export_only(formats=("json",)):
     records = load_existing_metadata()
     if not records:
-        logger.error(f"Không có dữ liệu trong {config.METADATA_FILE}. Hãy cào trước.")
+        print("Chưa có dữ liệu để xuất. Hãy cào trước.", file=sys.stderr)
         return
     normalized = write_metadata_records(list(records.values()))
     logger.info(f"Đã chuẩn hoá {len(normalized)} bản ghi trong {config.METADATA_FILE}")
@@ -208,6 +208,8 @@ def _log_export_summary(manifest):
     if skipped:
         logger.warning(f"Bỏ qua {skipped} văn bản không có nội dung (NO_TEXT), xem manifest.json.")
     failed = [m for m in manifest if m["parse_status"] != "PARSED"]
+    if __name__ == "__main__":
+        print(f"Đã xuất {len(manifest)} văn bản. Bỏ qua {skipped} văn bản thiếu nội dung.")
     logger.info(
         f"Đã xuất {len(manifest)} văn bản ({sum(m['chunks'] for m in manifest)} chunk) "
         f"vào {get_export_dir()}; {len(failed)} văn bản không tách được Điều."
@@ -639,8 +641,11 @@ def _log_keyword_report(report: List[dict], count_only: bool) -> None:
         lines.append(f"[{row['group']}] {row['keyword']}: " + " | ".join(parts))
     total_new = sum(row.get(s, {}).get("new", 0) for row in report for s in ("vbpl", "mof"))
     lines.append(f"TONG: {total_new} van ban {'khop (chua tru trung giua cac tu khoa)' if count_only else 'moi'}")
-    for line in lines:
-        logger.info(line)
+    if count_only:
+        print("\n".join(lines))
+    else:
+        for line in lines:
+            logger.info(line)
 
 
 def _no_progress(stage: str, done: int, total: Optional[int] = None, message: Optional[str] = None) -> None:
@@ -816,6 +821,8 @@ def run_pipeline(
     n_files = sum(1 for d in documents for a in d.attachments if a.downloaded)
 
     logger.info("\n" + "=" * 70)
+    if __name__ == "__main__":
+        print(f"Đã thu thập {n_docs} văn bản và tải {n_files} tệp.")
     logger.info("KIEM TRA YEU CAU")
     logger.info(f"  Van ban co doc_id      : {n_with_id}/{n_docs}")
     logger.info(f"  Van ban co URL that    : {n_with_url}/{n_docs}")
@@ -852,6 +859,9 @@ def main():
         try:
             run_keyword_pipeline(plan, sources, headless, count_only=True)
             return
+        except Exception as exc:
+            print(f"Không thể đếm dữ liệu ({public_error(exc)}).", file=sys.stderr)
+            sys.exit(1)
         except KeyboardInterrupt:
             logger.warning("Đã dừng bởi người dùng (Ctrl+C).")
             sys.exit(1)
@@ -864,20 +874,20 @@ def main():
             logger.warning("Đã dừng bởi người dùng (Ctrl+C).")
             sys.exit(1)
         except Exception as exc:
-            logger.error(f"Lỗi khi đếm dữ liệu: {exc}", exc_info=True)
+            print(f"Không thể đếm dữ liệu ({public_error(exc)}).", file=sys.stderr)
             sys.exit(1)
 
     try:
         export_formats = parse_export_format(args.export_format)
     except ValueError as exc:
-        logger.error(str(exc))
+        print(str(exc), file=sys.stderr)
         sys.exit(2)
 
     if args.purge_invalid or args.export_only or args.reparse_only:
         try:
             config.select_run(args.run_dir)
         except FileNotFoundError as exc:
-            logger.error(str(exc))
+            print(str(exc), file=sys.stderr)
             sys.exit(2)
     else:
         config.start_new_run()
@@ -889,7 +899,11 @@ def main():
         return
 
     if args.export_only or args.reparse_only:
-        run_export_only(export_formats)
+        try:
+            run_export_only(export_formats)
+        except Exception as exc:
+            print(f"Không thể xuất dữ liệu ({public_error(exc)}).", file=sys.stderr)
+            sys.exit(1)
         return
 
     if args.no_ocr:
@@ -910,7 +924,7 @@ def main():
             logger.warning("Đã dừng (Ctrl+C). Dữ liệu đến từ khoá trước đã được lưu; chạy lại để tiếp tục.")
             sys.exit(1)
         except Exception as e:
-            logger.error(f"Lỗi không mong muốn ở cấp cao nhất: {e}", exc_info=True)
+            print(f"Không thể hoàn tất lượt cào ({public_error(e)}).", file=sys.stderr)
             sys.exit(1)
         return
 
@@ -930,7 +944,7 @@ def main():
         logger.warning("Đã dừng bởi người dùng (Ctrl+C).")
         sys.exit(1)
     except Exception as e:
-        logger.error(f"Lỗi không mong muốn ở cấp cao nhất: {e}", exc_info=True)
+        print(f"Không thể hoàn tất lượt cào ({public_error(e)}).", file=sys.stderr)
         sys.exit(1)
 
 

@@ -1,0 +1,12 @@
+[Unit]
+Description=Shared Hub crawler parser socket
+
+[Socket]
+ListenStream=/run/caps-crawler/parser.sock
+SocketMode=0600
+DirectoryMode=0755
+Accept=yes
+MaxConnections=1
+
+[Install]
+WantedBy=sockets.target

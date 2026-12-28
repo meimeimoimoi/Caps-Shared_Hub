@@ -12,7 +12,7 @@ if (-not $ExportOnly) {
     Copy-Item -LiteralPath "$repo/BE/docker/file-workers/Python.Dockerfile" -Destination "$pythonContext/Dockerfile"
     Copy-Item -LiteralPath "$repo/BE/docker/file-workers/python_worker.py", "$repo/BE/docker/file-workers/requirements.txt" -Destination $pythonContext
     Copy-Item -LiteralPath "$repo/BE/ai-service/app/core/document_extractor.py" -Destination "$pythonContext/app/core"
-    foreach ($name in @('docx_reader', 'pdf_reader', 'ocr', 'legal_parser', 'references', 'vbhn', 'normalize', 'rsc')) {
+    foreach ($name in @('appendix', 'docx_reader', 'pdf_reader', 'ocr', 'legal_parser', 'references', 'vbhn', 'normalize', 'rsc')) {
         Copy-Item -LiteralPath "$repo/crawler/src/$name.py" -Destination "$pythonContext/src"
     }
     docker --config $config build --pull=false -t caps-file-python:fix03d $pythonContext
