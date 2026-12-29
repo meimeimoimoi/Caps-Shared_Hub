@@ -11,6 +11,8 @@ if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
 from app.core.legal_refs import extract_document_numbers  # noqa: E402
+from app.modules.rag.query.tax_intent import query_intent
+from app.schemas.ai_results import QueryIntent
 from app.modules.rag.query.clarification import detect_missing_case_clarification  # noqa: E402
 from app.modules.rag.generation.generator import _quote_top_source, format_context_chunks  # noqa: E402
 from app.modules.rag.guardrails import (  # noqa: E402
@@ -210,10 +212,10 @@ class CitCalculatorClarificationTests(unittest.TestCase):
                 clause="Khoản 2",
             )
         ]
-        msg = detect_missing_case_clarification(
-            "Thuế suất TNDN cho doanh nghiệp tôi là bao nhiêu?",
-            rate_chunks,
-        )
+        question = "Thuế suất TNDN cho doanh nghiệp tôi là bao nhiêu?"
+        intent = QueryIntent(goal="rate", missing="revenue", tax_item="none", treatment="none", employee=False)
+        with query_intent(question, intent):
+            msg = detect_missing_case_clarification(question, rate_chunks)
         self.assertIsNotNone(msg)
         self.assertIn("doanh thu", msg.lower())
 

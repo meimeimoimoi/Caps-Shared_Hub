@@ -16,6 +16,8 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.modules.rag.calculation.cit_calculator import compute_chat_cit_hint  # noqa: E402
+from app.modules.rag.query.tax_intent import query_intent
+from app.schemas.ai_results import QueryIntent
 from app.modules.rag.query.clarification import (  # noqa: E402
     detect_missing_case_clarification,
 )
@@ -191,6 +193,7 @@ class BusinessContextPeriodPrecedenceTests(unittest.TestCase):
 
     def test_out_of_scope_question_still_rejected_with_business_context(self):
         with patch("app.modules.rag.query.router.llm_model") as mock_llm:
+            mock_llm.invoke.return_value = SimpleNamespace(content='{"is_cit":false,"period_start":null,"period_end":null,"needs_clarification":false}')
             result = ScopeRouter.analyze(
                 "Thuế TNCN năm 2025 tính thế nào?",
                 user_tax_period=None,
@@ -198,7 +201,7 @@ class BusinessContextPeriodPrecedenceTests(unittest.TestCase):
             )
 
         self.assertFalse(result.is_cit)
-        mock_llm.invoke.assert_not_called()
+        mock_llm.invoke.assert_called_once()
 
 
 class BusinessContextClarificationAndRateTests(unittest.TestCase):
@@ -269,14 +272,16 @@ class BusinessContextClarificationAndRateTests(unittest.TestCase):
         )
 
         q_own_rate = "Công ty tôi áp dụng thuế suất TNDN bao nhiêu?"
-        self.assertIsNotNone(detect_missing_case_clarification(q_own_rate, self.rate_chunks))
-        self.assertIsNone(
-            detect_missing_case_clarification(
-                q_own_rate,
-                self.rate_chunks,
-                business_context=BusinessContext(revenue_tier="FROM_3B_TO_50B"),
+        intent = QueryIntent(goal="rate", missing="revenue", tax_item="none", treatment="none", employee=False)
+        with query_intent(q_own_rate, intent):
+            self.assertIsNotNone(detect_missing_case_clarification(q_own_rate, self.rate_chunks))
+            self.assertIsNotNone(
+                detect_missing_case_clarification(
+                    q_own_rate,
+                    self.rate_chunks,
+                    business_context=BusinessContext(revenue_tier="FROM_3B_TO_50B"),
+                )
             )
-        )
 
     def test_business_sector_reduces_missing_sector_and_short_incentive_clarification(self):
         q_deemed = (
@@ -292,14 +297,14 @@ class BusinessContextClarificationAndRateTests(unittest.TestCase):
         )
 
         q_incentive = "Công ty tôi có được giảm thuế TNDN không?"
-        self.assertIsNotNone(detect_missing_case_clarification(q_incentive, self.rate_chunks))
-        self.assertIsNone(
-            detect_missing_case_clarification(
-                q_incentive,
-                self.rate_chunks,
-                business_context=BusinessContext(business_sector="Sản xuất"),
+        intent = QueryIntent(goal="other", missing="incentive", tax_item="none", treatment="none", employee=False)
+        with query_intent(q_incentive, intent):
+            self.assertIn("ngành nghề", detect_missing_case_clarification(q_incentive, self.rate_chunks))
+            note = detect_missing_case_clarification(
+                q_incentive, self.rate_chunks, business_context=BusinessContext(business_sector="Sản xuất")
             )
-        )
+            self.assertNotIn("ngành nghề", note)
+            self.assertIn("doanh thu", note)
 
     def test_transaction_specific_missing_facts_still_trigger_clarification(self):
         rich_ctx = BusinessContext(
@@ -308,19 +313,14 @@ class BusinessContextClarificationAndRateTests(unittest.TestCase):
             revenue_tier="UNDER_3B",
             business_sector="Dịch vụ",
         )
-        for question in (
-            "Khoản chi này của công ty tôi có được trừ không?",
-            "Công ty tôi bị lỗ năm trước có được chuyển sang năm nay không?",
-            "Công ty tôi năm nay tính thuế TNDN phải nộp bao nhiêu?",
+        for missing, question in (
+            ("expense", "Khoản chi này của công ty tôi có được trừ không?"),
+            ("loss", "Công ty tôi bị lỗ năm trước có được chuyển sang năm nay không?"),
+            ("base", "Công ty tôi năm nay tính thuế TNDN phải nộp bao nhiêu?"),
         ):
-            with self.subTest(question=question):
-                self.assertIsNotNone(
-                    detect_missing_case_clarification(
-                        question,
-                        self.rate_chunks,
-                        business_context=rich_ctx,
-                    )
-                )
+            intent = QueryIntent(goal="other", missing=missing, tax_item="none", treatment="none", employee=False)
+            with self.subTest(question=question), query_intent(question, intent):
+                self.assertIsNotNone(detect_missing_case_clarification(question, self.rate_chunks, rich_ctx))
 
     def test_ensure_applicable_rate_clause_uses_revenue_tier_unless_general_rate_asked(self):
         others = [
@@ -338,7 +338,8 @@ class BusinessContextClarificationAndRateTests(unittest.TestCase):
         selected_3b_50b = ensure_applicable_rate_clause(
             q_payable, others, pool, revenue_tier="FROM_3B_TO_50B"
         )
-        self.assertIn(3, [h.id for h in selected_3b_50b])
+        # The UI includes the lower endpoint, so no single rate can be promoted.
+        self.assertEqual(others, selected_3b_50b)
 
         q_general = "Thuế suất TNDN phổ thông là bao nhiêu?"
         selected_general = ensure_applicable_rate_clause(
@@ -347,7 +348,7 @@ class BusinessContextClarificationAndRateTests(unittest.TestCase):
         self.assertIn(1, [h.id for h in selected_general])
         self.assertNotIn(2, [h.id for h in selected_general])
 
-    def test_compute_chat_cit_hint_uses_revenue_tier_probe_without_fabricating_revenue(self):
+    def test_compute_chat_cit_hint_uses_verified_band_without_fabricating_revenue(self):
         hint = compute_chat_cit_hint(
             "Thu nhập tính thuế 500 triệu thì số thuế TNDN phải nộp là bao nhiêu?",
             self.rate_chunks,

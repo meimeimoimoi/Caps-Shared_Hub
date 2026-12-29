@@ -9,6 +9,8 @@ import pytest
 
 from app.modules.rag.generation import generator as generator_module
 from app.modules.rag.retrieval import retriever as retriever_module
+from app.modules.rag.query.tax_intent import query_intent
+from app.schemas.ai_results import QueryIntent
 from app.modules.rag.query.clarification import detect_missing_case_clarification
 from app.modules.rag.retrieval.context_expander import (
     MAX_PROMPT_CHUNKS,
@@ -416,7 +418,9 @@ def test_validate_and_backfill_attempt_triggers_both_new_guardrails():
 )
 def test_clarification_triggers_three_options_for_ambiguous_debt_settlement(query: str):
     chunks = [_make_hit()]
-    msg = detect_missing_case_clarification(query, chunks)
+    intent = QueryIntent(goal="other", missing="debt_goal", tax_item="none", treatment="none", employee=False)
+    with query_intent(query, intent):
+        msg = detect_missing_case_clarification(query, chunks)
     assert msg is not None
     assert "(1)" in msg
     assert "(2)" in msg
@@ -952,6 +956,7 @@ def test_generator_bypasses_late_payment_missing_facts_only_for_multi_year(
     )
 
     missing_late_facts = MissingFacts(
+        category="late_payment",
         facts=("số ngày chậm nộp",),
         message="Để tính tiền chậm nộp, vui lòng cung cấp số ngày chậm nộp.",
     )

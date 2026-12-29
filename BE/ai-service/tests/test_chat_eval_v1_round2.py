@@ -11,6 +11,8 @@ if str(AI_SERVICE_ROOT) not in sys.path:
 
 from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint  # noqa: E402
 from app.modules.rag.calculation.cit_calculator import compute_chat_cit_hint  # noqa: E402
+from app.modules.rag.query.tax_intent import query_intent
+from app.schemas.ai_results import QueryIntent
 from app.modules.rag.query.clarification import detect_missing_case_clarification  # noqa: E402
 from app.modules.rag.guardrails import (  # noqa: E402
     mismatched_bracket_rate,
@@ -120,26 +122,28 @@ class CalculatorTests(unittest.TestCase):
 
 
 class ClarificationTests(unittest.TestCase):
-    def _ask(self, question: str):
-        return detect_missing_case_clarification(question, [_hit(RATES), _hit(REDUCTION), _hit(LOSS)])
+    def _ask(self, question: str, missing="none"):
+        intent = QueryIntent(goal="other", missing=missing, tax_item="none", treatment="none", employee=False)
+        with query_intent(question, intent):
+            return detect_missing_case_clarification(question, [_hit(RATES), _hit(REDUCTION), _hit(LOSS)])
 
     def test_cp18_unspecified_expense(self):
-        note = self._ask("Khoản chi này của công ty tôi có được trừ không?")
+        note = self._ask("Khoản chi này của công ty tôi có được trừ không?", missing="expense")
         self.assertIsNotNone(note)
         self.assertIn("thanh toán", note)
 
     def test_lo07_loss_without_figures(self):
-        note = self._ask("Công ty tôi lỗ năm trước thì năm nay được trừ bao nhiêu?")
+        note = self._ask("Công ty tôi lỗ năm trước thì năm nay được trừ bao nhiêu?", missing="loss")
         self.assertIsNotNone(note)
         self.assertIn("năm phát sinh lỗ", note)
 
     def test_mg12_reduction_without_facts(self):
-        note = self._ask("Công ty tôi có được giảm thuế TNDN năm 2026 không?")
+        note = self._ask("Công ty tôi có được giảm thuế TNDN năm 2026 không?", missing="incentive")
         self.assertIsNotNone(note)
         self.assertIn("ngành nghề", note)
 
     def test_tt08_calculation_without_figures(self):
-        note = self._ask("Tính giúp tôi số thuế TNDN phải nộp năm 2026.")
+        note = self._ask("Tính giúp tôi số thuế TNDN phải nộp năm 2026.", missing="base")
         self.assertIsNotNone(note)
         self.assertIn("thu nhập tính thuế", note)
 
