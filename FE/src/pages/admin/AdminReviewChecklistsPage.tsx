@@ -16,7 +16,7 @@ import {
   useApprovedTemplates,
   useTemplateApprovals,
 } from '@/features/review-checklists/hooks/useReviewChecklists'
-import { cn, formatDate } from '@/lib/utils'
+import { formatDate } from '@/lib/utils'
 
 export default function AdminReviewChecklistsPage() {
   const nav = useAdminNav()
@@ -81,6 +81,7 @@ export default function AdminReviewChecklistsPage() {
     <AdminLayout
       {...nav}
       section="reviewChecklists"
+      activeView={showApproved ? 'approved' : 'pending'}
       breadcrumb={t('templateApproval.title')}
     >
       {id && (
@@ -103,31 +104,6 @@ export default function AdminReviewChecklistsPage() {
         <p role="alert" className="text-danger mt-5">
           {t('templateApproval.loadError')}
         </p>
-      )}
-      {!id && (
-        <div
-          className="mt-5 flex gap-2"
-          role="group"
-          aria-label={t('templateApproval.tabs.label')}
-        >
-          {(['pending', 'approved'] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={showApproved === (key === 'approved')}
-              onClick={() => setParams(key === 'approved' ? { tab: key } : {})}
-              className={cn(
-                'btn',
-                showApproved === (key === 'approved')
-                  ? 'btn-primary'
-                  : 'btn-secondary'
-              )}
-            >
-              {t(`templateApproval.tabs.${key}`)}
-              {key === 'pending' && queue.data && ` · ${queue.data.length}`}
-            </button>
-          ))}
-        </div>
       )}
       {showApproved && approved.data && (
         <section className="paper mt-5 overflow-x-auto">

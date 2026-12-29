@@ -1,4 +1,5 @@
-import { RefreshCw, LoaderCircle, AlertTriangle } from 'lucide-react'
+import { RefreshCw, LoaderCircle, AlertTriangle, LockKeyhole } from 'lucide-react'
+import { requiresStaffVerification } from '@/lib/api-client'
 import { useQueryClient } from '@tanstack/react-query'
 import { statsKeys } from '../api/statsApi'
 import { useState } from 'react'
@@ -239,6 +240,11 @@ export function GrowthSection({
             </div>
           </div>
         </>
+      ) : requiresStaffVerification(stats.error) ? (
+        <div className="paper text-fg-muted mt-4 flex items-center justify-center gap-3 p-6 text-sm">
+          <LockKeyhole size={18} aria-hidden />
+          {t('staffVerification.locked')}
+        </div>
       ) : (
         <div
           className="paper mt-4 flex min-h-44 flex-col items-center justify-center gap-4 px-5 py-8 text-center"

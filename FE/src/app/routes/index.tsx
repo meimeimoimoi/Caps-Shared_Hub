@@ -19,7 +19,7 @@ import { ExpertRoute } from './ExpertRoute'
 import { ExpertLayout } from '../layouts/expert/ExpertLayout'
 import { DraftRoute } from './DraftRoute'
 import { RouteErrorPage } from './RouteErrorPage'
-import { AccountSettings, Permission } from '@/features/auth'
+import { AccountSettings, Permission, SYSTEM_LOG_READ } from '@/features/auth'
 import { DraftLayout } from '../layouts/drafts/DraftLayout'
 import { ClientLayout } from '../layouts/client/ClientLayout'
 const ReviewerLayout = lazy(() => import('../layouts/reviewer/ReviewerLayout'))
@@ -46,6 +46,7 @@ const DraftGenerationPage = lazy(
 )
 const DraftPreviewPage = lazy(() => import('@/pages/drafts/DraftPreviewPage'))
 const DraftHistoryPage = lazy(() => import('@/pages/drafts/DraftHistoryPage'))
+const StaffSignInPage = lazy(() => import('@/pages/StaffSignInPage'))
 const LoginPage = lazy(() => import('@/pages/LoginPage'))
 const LegalPage = lazy(() => import('@/pages/LegalPage'))
 const RegisterPage = lazy(() => import('@/pages/RegisterPage'))
@@ -118,6 +119,13 @@ const AdminReviewChecklistsPage = lazy(
 )
 const LocalClosurePage = lazy(() => import('@/pages/LocalClosurePage'))
 const AdminPrivacyPage = lazy(() => import('@/pages/admin/AdminPrivacyPage'))
+const LegalNotices=lazy(()=>import('@/features/legal/LegalNotices'))
+const AdminLegalPage = lazy(() => import('@/pages/admin/AdminLegalPage'))
+const ReviewerPrivacyPage = lazy(() =>
+  import('@/pages/admin/AdminPrivacyPage').then((m) => ({
+    default: m.ReviewerPrivacyPage,
+  }))
+)
 const AdminExpertPolicyPage = lazy(
   () => import('@/pages/admin/AdminExpertPolicyPage')
 )
@@ -258,6 +266,10 @@ const EXPERT_REVIEW = [Permission.ExpertReview] as const
 const STAFF_ACCOUNT = [Permission.UserManage, Permission.ExpertReview] as const
 const KNOWLEDGE_ADMIN = [Permission.KnowledgeManage] as const
 const REVIEWER = [Permission.ExpertReview] as const
+const PRIVACY_APPROVE = [
+  Permission.PrivacyPolicyApprove,
+  Permission.AccountClosureApprove,
+] as const
 const EXPERT_APPROVE = [Permission.ExpertApprove] as const
 const PRICING_MANAGE = [Permission.PricingManage] as const
 
@@ -291,6 +303,7 @@ const router = createBrowserRouter(
         <>
           {/* Về đầu trang (hoặc tới #hash) trước khi vẽ trang mới; Back khôi phục vị trí cũ. */}
           <ScrollRestoration />
+          {import.meta.env.DEV && <Suspense fallback={null}><LegalNotices /></Suspense>}
           <Suspense fallback={<Fallback />}>
             <RouteMotion />
           </Suspense>
@@ -299,10 +312,12 @@ const router = createBrowserRouter(
     >
       <Route path="/" element={<HomePage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/login/verify" element={<StaffSignInPage />} />
       {import.meta.env.DEV && import.meta.env.VITE_FIX06_CLOSURE === 'true' && (
         <Route path="/local/account-closure" element={<LocalClosurePage />} />
       )}
-      <Route path="/terms" element={<LegalPage kind="terms" />} />
+      {import.meta.env.DEV && (['guide','payments','nda','ai-terms','complaints'] as const).map(kind=><Route key={kind} path={'/legal/'+kind} element={<LegalPage kind={kind}/>}/>)}
+      <Route path="/terms"  element={<LegalPage kind="terms" />} />
       <Route path="/privacy" element={<LegalPage kind="privacy" />} />
       <Route path="/contract" element={<LegalPage kind="contract" />} />
       <Route
@@ -351,6 +366,11 @@ const router = createBrowserRouter(
           <Route path="field-changes" element={<ReviewerFieldChangesPage />} />
           <Route path="history" element={<ReviewerHistoryPage />} />
           <Route path="account" element={<AccountSettings role="reviewer" />} />
+          {import.meta.env.DEV && (
+            <Route element={<PermissionRoute anyOf={PRIVACY_APPROVE} />}>
+              <Route path="data-policy" element={<ReviewerPrivacyPage />} />
+            </Route>
+          )}
         </Route>
       </Route>
       {/* Gate 1 and Gate 2 reviews require ExpertReview on both FE and BE. */}
@@ -375,9 +395,7 @@ const router = createBrowserRouter(
       <Route element={<PermissionRoute anyOf={STAFF_ACCOUNT} />}>
         <Route path="/admin/account" element={<AdminAccountPage />} />
       </Route>
-      <Route
-        element={<PermissionRoute anyOf={[Permission.SensitiveAuditRead]} />}
-      >
+      <Route element={<PermissionRoute anyOf={SYSTEM_LOG_READ} />}>
         <Route path="/admin/sensitive-audit" element={<SensitiveAuditPage />} />
       </Route>
       {/* Final approval of Gate 2 results and service suspension (System Admin, BR-E10) */}
@@ -448,6 +466,7 @@ const router = createBrowserRouter(
         />
         <Route path="/admin/pricing" element={<AdminPricingPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
+        {import.meta.env.DEV && <Route path="/admin/legal" element={<AdminLegalPage />} />}
         <Route
           path="/admin/expert-reports"
           element={<AdminExpertReportsPage />}
