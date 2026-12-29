@@ -35,7 +35,8 @@ public static class SendChatMessage
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider,
         IUserTaxProfileRepository? userTaxProfileRepository = null,
-        ILocalPrivacyJournal? privacy = null
+        ILocalPrivacyJournal? privacy = null,
+        IChatActivity? activity = null
     ) : ICommandHandler<SendChatMessageCommand, SendChatMessageResultDto>
     {
         public async Task<SendChatMessageResultDto> HandleAsync(
@@ -120,7 +121,8 @@ public static class SendChatMessage
                 ct,
                 rootQuestionId: userMessage.Id,
                 onStage: command.OnStage,
-                temporary: temporary
+                temporary: temporary,
+                activity: activity
             );
         }
 

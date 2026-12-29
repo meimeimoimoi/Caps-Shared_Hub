@@ -45,7 +45,8 @@ public sealed class RequestReviewHandler(
     IReviewChecklistRepository checklists,
     ITemplateRepository templates,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    ILegalPublicationReader? publications = null
 ) : ICommandHandler<RequestReviewCommand, ReviewCaseResponse>
 {
     public async Task<ReviewCaseResponse> HandleAsync(
@@ -147,6 +148,7 @@ public sealed class RequestReviewHandler(
         // The newest approved version of the document's tax year sets the papers it owes
         var released = template.ReleasedFor(document.TaxYear)!;
         var dossier = await BuildDossierAsync(command, template.Code, released, now, ct);
+        var current = publications == null ? null : await publications.CurrentAsync("contract", ct);
         var (reviewCase, opened) = ReviewCase.Request(
             command.UserId,
             command.UserEmail,
@@ -157,7 +159,8 @@ public sealed class RequestReviewHandler(
             command.ExpectedOutcome,
             command.ContractVersion,
             now,
-            dossier
+            dossier,
+            current?.Version
         );
         cases.Add(reviewCase);
         cases.AddHistory(opened);

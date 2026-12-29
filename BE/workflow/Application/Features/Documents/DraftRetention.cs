@@ -10,16 +10,19 @@ public sealed record DraftRetention(
 {
     public static DraftRetention Evaluate(
         DateTimeOffset now,
+        DateTimeOffset created,
         DateTimeOffset saved,
         DateTimeOffset? renewed,
         int days,
         int first,
         int last,
-        bool enabled
+        bool enabled,
+        DateTimeOffset? startsAt = null
     )
     {
         if (
-            saved > now
+            created > saved
+            || saved > now
             || renewed > now
             || days is < 30 or > 365
             || first >= days
@@ -32,7 +35,12 @@ public sealed record DraftRetention(
         {
             throw new InvalidOperationException();
         }
-        var until = (renewed > saved ? renewed.Value : saved).AddDays(days);
+        var until = RetentionTransition.Due(
+            created,
+            renewed > saved ? renewed.Value : saved,
+            startsAt,
+            days
+        );
         return new(
             until,
             enabled && until > now,

@@ -1,5 +1,6 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
@@ -21,7 +22,8 @@ public sealed class AddAttachmentHandler(
     IReviewDisputeRepository disputes,
     IObjectStorage storage,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    IFileActivity? activity = null
 ) : ICommandHandler<AddAttachmentCommand, AttachmentResponse>
 {
     public async Task<AttachmentResponse> HandleAsync(
@@ -48,7 +50,17 @@ public sealed class AddAttachmentHandler(
             dispute
         );
 
-        await storage.PutAsync(attachment.FileUrl, command.Content, attachment.ContentType, ct);
+        await storage.PutCheckedAsync(
+            attachment.FileUrl,
+            command.Content,
+            attachment.ContentType,
+            command.UserId,
+            reviewCase.Id,
+            attachment.Id,
+            true,
+            activity,
+            ct
+        );
         attchments.Add(attachment);
         try
         {

@@ -1082,13 +1082,17 @@ public sealed class WorkflowDbContext(
         });
     }
 
-    /// <summary>Brings documents in step with the review case moves in this save, in the same transaction.</summary>
+    /// <summary>
+    /// Brings documents in step with the review case moves in this save, then queues the activity events of the
+    /// new rows (FIX-06 4C), all in the same transaction.
+    /// </summary>
     public override async Task<int> SaveChangesAsync(
         bool acceptAllChangesOnSuccess,
         CancellationToken cancellationToken = default
     )
     {
         await CaseDocuments.SyncAsync(this, cancellationToken);
+        await ActivityAudit.AddAsync(this, cancellationToken);
         return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 }

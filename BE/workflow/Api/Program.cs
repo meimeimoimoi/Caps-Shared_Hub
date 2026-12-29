@@ -27,9 +27,11 @@ builder.Services.AddWorkflowRealtime();
 builder.Services.AddWorkflowStorage(config, builder.Environment);
 builder.Services.AddWorkflowNotifications(config, builder.Environment);
 builder.ConfigureBusinessErasure(postgres);
-builder.ConfigureLocalPrivacy();
+builder.ConfigureLocalPrivacy(postgres);
 
 builder.AddFixtureClosure<WorkflowDbContext, WorkflowClosureStep>();
+if (builder.Environment.IsDevelopment())
+    builder.Services.AddLocalPublications();
 var app = builder.Build();
 app.MigrateInDevelopment<WorkflowDbContext>();
 await app.InitializeBusinessErasureAsync();

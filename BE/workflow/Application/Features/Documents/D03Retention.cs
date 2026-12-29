@@ -60,7 +60,8 @@ public static class D03Retention
         DateTimeOffset now,
         bool restrictionsCleared,
         bool held,
-        Func<string, DateTimeOffset?, int>? setting = null
+        Func<string, DateTimeOffset?, int>? setting = null,
+        DateTimeOffset? startsAt = null
     )
     {
         if (held)
@@ -73,11 +74,20 @@ public static class D03Retention
         {
             int Value(string key, int fallback) =>
                 setting?.Invoke(key, basis.CreatedAt ?? DateTimeOffset.MinValue) ?? fallback;
+            if (
+                startsAt.HasValue
+                && basis.Kind is Kind.Draft or Kind.ChatHistory
+                && !basis.CreatedAt.HasValue
+            )
+            {
+                return new Preview(Status.NeedsEvidence, null);
+            }
             if (basis.CreatedAt > basis.AnchorAt)
                 return new Preview(Status.NeedsEvidence, null);
             if (basis.AnchorAt is not { } start || start > now)
                 return new Preview(Status.NeedsEvidence, null);
-            if (basis.Kind is Kind.DisputeEvidence)
+            // Dispute records count from the later of the settlement and the dispute's end
+            if (basis.Kind is Kind.DisputeEvidence or Kind.OfficialDispute or Kind.DisputeAudit)
             {
                 if (basis.OtherAnchorAt is not { } other)
                     return new Preview(Status.NeedsEvidence, null);
@@ -92,10 +102,25 @@ public static class D03Retention
             start = start.ToOffset(TimeSpan.FromHours(7));
             var until = basis.Kind switch
             {
-                Kind.Draft => start.AddDays(Value("draft", 90)),
+                Kind.Draft => RetentionTransition.Due(
+                    basis.CreatedAt ?? start,
+                    start,
+                    startsAt,
+                    Value("draft", 90)
+                ),
                 Kind.AssessmentFile => start.AddDays(Value("working", 180)),
-                Kind.OfficialAssessment => start.AddYears(Value("official", 5)),
-                Kind.OfficialDispute => start.AddYears(Value("evidence", 5)),
+                Kind.OfficialAssessment => start.AddYears(
+                    Math.Max(
+                        ArchiveWindow.MinimumYears,
+                        Value("official", ArchiveWindow.MinimumYears)
+                    )
+                ),
+                Kind.OfficialDispute => start.AddYears(
+                    Math.Max(
+                        ArchiveWindow.MinimumYears,
+                        Value("evidence", ArchiveWindow.MinimumYears)
+                    )
+                ),
                 Kind.DisputeEvidence => start.AddDays(Value("secondary", 180)),
                 Kind.UnsubmittedIdentity => start.AddHours(Value("identity", 24)),
                 Kind.Identity or Kind.Checkout => start,
@@ -104,7 +129,12 @@ public static class D03Retention
                 Kind.WithdrawnExpertEvidence => start.AddDays(Value("withdrawn", 30)),
                 Kind.ApprovedCv => start.AddDays(Value("cv", 180)),
                 Kind.InactiveExpertEvidence => start.AddDays(Value("certificate", 180)),
-                Kind.ChatHistory => start.AddDays(Value("history", 90)),
+                Kind.ChatHistory => RetentionTransition.Due(
+                    basis.CreatedAt ?? start,
+                    start,
+                    startsAt,
+                    Value("history", 90)
+                ),
                 Kind.ClosedChatReport => start.AddDays(90),
                 Kind.ChatTemporary => start.AddMinutes(Value("temporary", 60)),
                 Kind.TemporaryFile
@@ -121,7 +151,10 @@ public static class D03Retention
                 )
                     .AddYears(basis.Kind == Kind.BillingAccounting ? 10 : 5)
                     .AddDays(1),
-                Kind.DisputeAudit => start.AddYears(5),
+                Kind.DisputeAudit => ArchiveWindow.EvidenceUntil(
+                    basis.AnchorAt,
+                    basis.OtherAnchorAt
+                ),
                 Kind.PolicyAudit => start.AddYears(10),
                 Kind.OperationalLog => start.AddDays(Value("log", 30)),
                 Kind.SecurityAudit or Kind.ErasureReceipt => start.AddMonths(12),

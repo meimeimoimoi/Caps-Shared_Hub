@@ -1,6 +1,7 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
+using Caps.Workflow.Application.Common;
 using Caps.Workflow.Domain.Workspace;
 using static Caps.Workflow.Application.Features.Documents.DTOs.DocumentDtos;
 
@@ -28,7 +29,8 @@ public static class UploadDocument
         IObjectStorage storage,
         IUnitOfWork unitOfWork,
         TimeProvider clock,
-        ITemplateRepository? templates = null
+        ITemplateRepository? templates = null,
+        IFileActivity? activity = null
     ) : ICommandHandler<UploadDocumentCommand, DocumentVersionSummaryDto>
     {
         public async Task<DocumentVersionSummaryDto> HandleAsync(
@@ -60,7 +62,17 @@ public static class UploadDocument
                 .RootElement.GetProperty("contentType")
                 .GetString()!;
 
-            await storage.PutAsync(version.FileUrl!, command.Content, contentType, ct);
+            await storage.PutCheckedAsync(
+                version.FileUrl!,
+                command.Content,
+                contentType,
+                command.UserId,
+                document.Id,
+                version.Id,
+                false,
+                activity,
+                ct
+            );
             await documents.AddAsync(document, ct);
             try
             {

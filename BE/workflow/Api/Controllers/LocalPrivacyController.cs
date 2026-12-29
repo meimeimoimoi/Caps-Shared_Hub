@@ -3,13 +3,17 @@ using Caps.Common.Application;
 using Caps.Common.Security;
 using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.Features.Documents;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Caps.Workflow.Api.Controllers;
 
-/// <summary>Development-only policy editor for synthetic records.</summary>
+/// <summary>
+/// Development-only policy editor for synthetic records. A System Admin proposes; an Author/Reviewer listed in
+/// Fix06:Approvers decides with a fresh passkey (FIX-06.17 option B).
+/// </summary>
 [ApiController, Route("api/v1/admin/review-cases/local-privacy")]
-[RequirePermission(Permission.ExpertApprove), RequireSessionCheck]
+[Authorize, RequireSessionCheck]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public sealed class LocalPrivacyController(
     ICurrentUser currentUser,
@@ -25,6 +29,7 @@ public sealed class LocalPrivacyController(
         operations.SingleOrDefault() ?? throw CommonErrors.NotFound();
 
     /// <summary>Lists local receipts and pending erasure counts without exposing the underlying files.</summary>
+    [RequirePermission(Permission.ExpertApprove)]
     [HttpGet("operations")]
     public async Task<IActionResult> Dashboard(CancellationToken ct)
     {
@@ -33,6 +38,7 @@ public sealed class LocalPrivacyController(
     }
 
     /// <summary>Retrieves bounded request metadata only for a delegated local operator.</summary>
+    [RequirePermission(Permission.ExpertApprove)]
     [HttpGet("telemetry")]
     public IActionResult Telemetry([FromServices] IEnumerable<FixtureRequestLog> logs)
     {
@@ -46,6 +52,7 @@ public sealed class LocalPrivacyController(
     }
 
     /// <summary>Runs one guarded fixture maintenance pass.</summary>
+    [RequirePermission(Permission.ExpertApprove)]
     [HttpPost("sweep"), RequireStaffAction]
     public async Task<IActionResult> Sweep(CancellationToken ct)
     {
@@ -62,12 +69,14 @@ public sealed class LocalPrivacyController(
 
     /// <summary>Computes the impact on the local sample inventory.</summary>
     /// <response code="409">Invalid or stale input.</response>
+    [RequirePermission(Permission.ExpertApprove)]
     [HttpPost("preview")]
     public Task<IActionResult> Preview(PrivacyPolicy.Proposal input, CancellationToken ct) =>
         Submit(input, true, ct);
 
     /// <summary>Proposes a new version without deleting records.</summary>
     /// <response code="409">Invalid or stale input.</response>
+    [RequirePermission(Permission.ExpertApprove)]
     [HttpPost("propose"), RequireStaffAction]
     public Task<IActionResult> Propose(PrivacyPolicy.Proposal input, CancellationToken ct) =>
         Submit(input, false, ct);
@@ -96,7 +105,8 @@ public sealed class LocalPrivacyController(
 
     /// <summary>Records an independent decision before the notice period starts.</summary>
     /// <response code="409">Stale, self-approved or insufficient notice.</response>
-    [HttpPost("review"), RequireStaffAction]
+    [HttpPost("review"), RequirePermission(Permission.PrivacyPolicyApprove)]
+    [RequireStaffAction(RequireEnabledPolicy = true)]
     public async Task<IActionResult> Review(Decision input, CancellationToken ct)
     {
         try

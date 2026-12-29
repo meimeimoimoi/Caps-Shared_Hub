@@ -20,7 +20,8 @@ public static class TransferConversationDraft
     /// <summary>Handles extracting legal analysis, periods, and citations from a conversation for Flow 4 drafting.</summary>
     public sealed class TransferConversationDraftHandler(
         IConversationRepository conversationRepository,
-        IChatMessageRepository chatMessageRepository
+        IChatMessageRepository chatMessageRepository,
+        IChatActivity? activity = null
     ) : ICommandHandler<TransferConversationDraftCommand, TransferDraftResponseDto>
     {
         public async Task<TransferDraftResponseDto> HandleAsync(
@@ -106,6 +107,15 @@ public static class TransferConversationDraft
 
             var initialDataJson = JsonSerializer.Serialize(initialFormPayload);
 
+            if (activity != null)
+            {
+                await activity.DraftPreparedAsync(
+                    command.UserId,
+                    conversation.Id,
+                    aiMessage.Id,
+                    ct
+                );
+            }
             return new TransferDraftResponseDto(
                 conversation.Id,
                 aiMessage.Id,
