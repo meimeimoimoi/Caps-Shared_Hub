@@ -15,6 +15,7 @@ interface PaginationProps {
   onPageSizeChange?: (size: number) => void
   pageSizeOptions?: readonly number[]
   showPages?: boolean
+  siblingCount?: 1 | 2
   label?: string
 }
 
@@ -27,6 +28,7 @@ export function Pagination({
   onPageSizeChange,
   pageSizeOptions = PAGE_SIZE_OPTIONS,
   showPages = true,
+  siblingCount,
   label,
 }: PaginationProps) {
   const { t } = useTranslation('common')
@@ -87,7 +89,7 @@ export function Pagination({
             <span className="@max-[40rem]:hidden">{previous}</span>
           </button>
           {showPages &&
-            paginationPages(current, count).map((value, index) =>
+            paginationPages(current, count, siblingCount).map((value, index) =>
               value === 'gap' ? (
                 <span
                   key={`gap-${index}`}

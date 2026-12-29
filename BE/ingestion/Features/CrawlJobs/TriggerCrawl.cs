@@ -19,7 +19,8 @@ public sealed record TriggerCrawlCommand(
     IReadOnlyList<string> Sources,
     int? TopN,
     bool All,
-    bool KeywordSet = false
+    bool KeywordSet = false,
+    IReadOnlyList<string>? VbplDocumentIds = null
 );
 
 /// <summary>
@@ -91,6 +92,7 @@ public sealed class TriggerCrawlHandler(
                         topN,
                         all = command.All,
                         keywordSet = command.KeywordSet,
+                        vbplDocumentIds = command.VbplDocumentIds,
                         searchCount = keywordSet is null
                             ? (int?)null
                             : KeywordSets.SearchCount(keywordSet),
@@ -102,7 +104,10 @@ public sealed class TriggerCrawlHandler(
         db.CrawlJobs.Add(job);
         await unitOfWork.SaveChangesAsync(ct);
         // Published before commit: when RabbitMQ is down the job is rolled back instead of staying RUNNING
-        await publisher.Publish(new CrawlRequested(job.Id, sources, topN, command.All, plan), ct);
+        await publisher.Publish(
+            new CrawlRequested(job.Id, sources, topN, command.All, plan, command.VbplDocumentIds),
+            ct
+        );
         await tx.CommitAsync(ct);
         return CrawlJobResponse.From(job);
     }

@@ -12,6 +12,19 @@ public static class IngestionErrors
             $"page must be at least 1 and pageSize between 1 and {maxPageSize}."
         );
 
+    public static AppException InvalidSearchKeyword() =>
+        new(
+            ErrorType.Validation,
+            "INVALID_SEARCH_KEYWORD",
+            "Enter a keyword of 1 to 200 characters."
+        );
+
+    public static AppException VbplSearchUnavailable() =>
+        new(ErrorType.Unavailable, "VBPL_SEARCH_UNAVAILABLE", "VBPL search is unavailable.");
+
+    public static AppException InvalidVbplSelection() =>
+        new(ErrorType.Validation, "INVALID_VBPL_SELECTION", "Select 1 to 50 valid VBPL documents.");
+
     public static AppException InvalidCrawlSource(string source) =>
         new(
             ErrorType.Validation,
