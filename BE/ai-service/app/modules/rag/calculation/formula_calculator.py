@@ -6,7 +6,6 @@ the exact figure. A concrete calculation question missing a required fact return
 caller asks back.
 """
 
-import re
 import time
 
 from app.core.concurrency import get_request_deadline
@@ -16,7 +15,9 @@ from app.core.legal_params import (
     parse_loss_carry_years,
     parse_revenue_reduction,
 )
-from app.modules.rag.calculation.cit_calculator import CitCalcHint, asks_about_reduction
+from app.modules.rag.calculation.cit_calculator import CitCalcHint
+from app.modules.rag.query.tax_intent import intent_for
+from app.modules.rag.retrieval.reranker_features import _FORM_CODE_RE
 from app.modules.rag.calculation.fact_extractor import extract_formula_facts
 
 # Snapshot the original function reference at import time so generator.py can detect test patches.
@@ -53,16 +54,6 @@ from app.modules.rag.calculation.formula_math import (  # noqa: F401
     non_deductible_loan_interest,
 )
 
-_FILING_Q_RE = re.compile(
-    r"\b(?:hạn\s+nộp|thời\s+hạn|chậm\s+nhất|hạn\s+quyết\s+toán|nộp\s+hồ\s+sơ\s+quyết\s+toán)\b",
-    re.IGNORECASE,
-)
-_LOSS_Q_RE = re.compile(r"\b(?:lỗ|chuyển\s+lỗ|bù\s+trừ\s+lỗ)\b", re.IGNORECASE)
-_LATE_Q_RE = re.compile(r"\b(?:chậm\s+nộp|trễ\s+hạn|quá\s+hạn)\b", re.IGNORECASE)
-_CHARTER_Q_RE = re.compile(r"\b(?:vốn\s+điều\s+lệ|góp\s+thiếu|lãi\s+vay)\b", re.IGNORECASE)
-
-
-
 def evaluate_formula(
     question: str,
     retrieved_chunks: list,
@@ -70,8 +61,10 @@ def evaluate_formula(
     deadline: float | None = None,
 ) -> CitCalcHint | MissingFacts | None:
     """Single-pass formula evaluation: fast gate -> one qwen3:8b extraction -> deterministic math."""
-    q_norm = _norm(question)
-    if not re.search(r"\d", q_norm):
+    intent = intent_for(question)
+    if intent and intent.tasks and not intent.requests_calculation:
+        return None
+    if not intent and (not any(c.isdigit() for c in question) or _FORM_CODE_RE.search(question)):
         return None
 
     law = _law_text(retrieved_chunks)
@@ -81,20 +74,15 @@ def evaluate_formula(
     reduction_rule = parse_revenue_reduction(law)
     has_charter_law = "vốn điều lệ" in law and "lãi" in law
 
-    active: set[str] = set()
-    if (periods.months_after_year_end or periods.days_after_decision) and _FILING_Q_RE.search(q_norm):
-        active.add("filing_deadline")
-    if loss_years is not None and _LOSS_Q_RE.search(q_norm):
-        active.add("loss_carry")
-    if daily_rate is not None and _LATE_Q_RE.search(q_norm):
-        active.add("late_payment")
-    if has_charter_law and _CHARTER_Q_RE.search(q_norm):
-        active.add("charter_interest")
-    if reduction_rule is not None and (
-        "giảm" in q_norm or asks_about_reduction(q_norm, reduction_rule, retrieved_chunks)
-    ):
-        active.add("revenue_reduction")
-
+    # Only the sourced formulas are offered to the structured fact extractor.
+    available = {
+        "filing_deadline": bool(periods.months_after_year_end or periods.days_after_decision),
+        "loss_carry": loss_years is not None,
+        "late_payment": daily_rate is not None,
+        "charter_interest": has_charter_law,
+        "revenue_reduction": reduction_rule is not None,
+    }
+    active = {name for name, enabled in available.items() if enabled}
     if not active:
         return None
 
@@ -109,7 +97,7 @@ def evaluate_formula(
     if (
         extracted is None
         or not extracted.asks_concrete_calculation
-        or extracted.formula == "none"
+        or extracted.formula not in active
     ):
         return None
 

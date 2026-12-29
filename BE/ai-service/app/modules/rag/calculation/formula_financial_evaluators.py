@@ -48,7 +48,7 @@ def _eval_late_payment(
             missing.append("số tiền thuế chậm nộp")
         if not has_period:
             missing.append("số ngày chậm nộp (hoặc ngày hết hạn nộp và ngày đã nộp)")
-        return _ask(missing, "tiền chậm nộp")
+        return _ask(missing, "tiền chậm nộp", category="late_payment")
     if amount is None or days is None:
         return None
 

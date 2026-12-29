@@ -1,6 +1,7 @@
 """Pure deterministic tax-law formulas and hint-formatting helpers."""
 
 import calendar
+from typing import Literal
 from dataclasses import dataclass
 from datetime import date, timedelta
 
@@ -18,6 +19,7 @@ class MissingFacts:
     facts: tuple[str, ...]
     message: str
     status: str = MISSING_FACTS
+    category: Literal["late_payment", "other"] = "other"
 
 
 # ---------------------------------------------------------------------------
@@ -199,10 +201,11 @@ def _hint(
     )
 
 
-def _ask(facts: list[str], topic: str) -> MissingFacts:
+def _ask(facts: list[str], topic: str, *, category: Literal["late_payment", "other"] = "other") -> MissingFacts:
     return MissingFacts(
         tuple(facts),
         f"Để tính {topic}, vui lòng cho biết thêm: " + ", ".join(facts) + ".",
+        category=category,
     )
 
 
