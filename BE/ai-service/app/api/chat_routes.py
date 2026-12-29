@@ -74,7 +74,8 @@ def _scope_outcome(analysis: ScopeAnalysis) -> ChatQueryResponse | None:
 
 def _resolve_context(req: ChatQuestion, deadline: float):
     question = filter_text(req.question)
-    history = relevant_history(question, req.history, limit=24)
+    # The API receives both user and assistant messages per conversation turn.
+    history = relevant_history(question, req.history, limit=2 * _routes().settings.CIT_HISTORY_MAX_TURNS)
     case = None
     if not getattr(req, "has_attachments", False) and not getattr(req, "attachment_excerpt", None):
         try:

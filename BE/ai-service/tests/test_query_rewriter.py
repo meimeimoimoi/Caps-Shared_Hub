@@ -2,6 +2,7 @@
 
 from pathlib import Path
 import sys
+import json
 import time
 from types import SimpleNamespace
 import unittest
@@ -142,13 +143,21 @@ class QueryRewriterTests(unittest.TestCase):
                    _turn("assistant", "Theo Điều 8, khoản 1, phụ trội thuộc doanh thu.")]
         question = "Thuế TNCN có được trừ khi tính lợi nhuận chịu thuế không?"
         with patch("app.modules.rag.query.query_rewriter.invoke_chat_ollama") as model:
+            model.return_value = SimpleNamespace(content=json.dumps({
+                "action": "continue", "sources": [1], "subject": "PIT", "replaced": [],
+                "standalone_question": question,
+            }))
             self.assertEqual(QueryRewriter.rewrite(question, history, None).effective_tax_period,
                              "2025-01-01..2025-12-31")
             self.assertEqual(QueryRewriter.rewrite(question, history, "2026").effective_tax_period, "2026")
+            model.return_value = SimpleNamespace(content=json.dumps({
+                "action": "new", "sources": [], "subject": "", "replaced": [],
+                "standalone_question": question + " năm 2026",
+            }))
             self.assertIsNone(QueryRewriter.rewrite(question + " năm 2026", history, None).effective_tax_period)
             reset = "Đổi công ty, " + question
             self.assertIsNone(QueryRewriter.rewrite(reset, relevant_history(reset, history), None).effective_tax_period)
-            model.assert_not_called()
+            self.assertEqual(model.call_count, 3)
 
     def test_rewrite_cannot_replace_a_tax_with_salary_or_change_the_amount(self):
         with patch("app.modules.rag.query.query_rewriter.invoke_chat_ollama") as model:

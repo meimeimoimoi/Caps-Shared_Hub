@@ -128,6 +128,8 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
             scope.invoke.return_value = SimpleNamespace(content=json.dumps({
                 "is_cit": True, "period_start": None, "period_end": None, "needs_clarification": True,
                 "intent_question": "Thu nhập của nhân viên có tính vào doanh thu không?",
+                "intent": {"goal": "rule", "missing": "none", "employee": True, "tax_item": "TNCN",
+                           "treatment": "revenue", "tasks": ["case"]},
             }))
             for result in self._post_both({"question": question}):
                 self.assertEqual(result["answer_status"], "NEED_CLARIFICATION")
@@ -167,7 +169,11 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
                     self.assertEqual(result["period_start"], "2026-01-01")
                     self.assertIn("liệt kê", result["answer"])
             retrieve.return_value = [revenue, expense]
-            scope.invoke.side_effect = AssertionError("A clear tax treatment question must not ask the model to reclassify it.")
+            scope.invoke.return_value = SimpleNamespace(content=json.dumps({
+                "is_cit": True, "period_start": None, "period_end": None, "needs_clarification": False,
+                "intent": {"goal": "rule", "missing": "none", "employee": True, "tax_item": "TNCN",
+                           "treatment": "expense", "tasks": ["deductibility"]},
+            }))
             model.invoke.return_value = SimpleNamespace(content=json.dumps({
                 "answerable": True, "used_sources": [2],
                 "conclusion": "Không được trừ thuế TNCN, trừ trường hợp hợp đồng lao động quy định "
@@ -175,7 +181,13 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
             }))
             for subject in ("thuế TNCN của nhân viên", "thuế nhân viên phải đóng"):
                 followup = f"khi trừ cost ra để tính lợi nhuận chịu thuế thì có trừ {subject} ra không"
-                for result in self._post_both({"question": followup, "history": history}):
+                with patch("app.modules.rag.query.query_rewriter.invoke_chat_ollama") as rewrite:
+                    rewrite.return_value = SimpleNamespace(content=json.dumps({
+                        "action": "continue", "sources": [1], "subject": "TNCN", "replaced": [],
+                        "standalone_question": "Thuế TNCN của nhân viên có được trừ khi tính TNDN không?",
+                    }))
+                    results = list(self._post_both({"question": followup, "history": history}))
+                for result in results:
                     self.assertEqual(result["answer_status"], "ANSWERED")
                     self.assertEqual(result["period_start"], "2026-01-01")
                     self.assertEqual(result["citations"][0]["clause"], "Khoản 12")
@@ -512,7 +524,9 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
             "Dự án đầu tư tại khu công nghệ cao có được ưu đãi miễn thuế 4 năm không?",
             "Mức giảm trừ gia cảnh thuế TNCN năm 2026 là bao nhiêu?",
         ):
-            with self.subTest(oos_question=oos_question):
+            with self.subTest(oos_question=oos_question), patch(
+                "app.modules.rag.query.router.invoke_chat_ollama", return_value=SimpleNamespace(content='{"is_cit":false,"period_start":null,"period_end":null,"needs_clarification":false}'),
+            ):
                 body, sse_result = self._post_both({"question": oos_question})
                 for result in (body, sse_result):
                     self.assertEqual(result["scope_result"], ScopeResult.OUT_OF_SCOPE.value)

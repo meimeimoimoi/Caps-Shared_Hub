@@ -3,6 +3,7 @@
 import re
 import unicodedata
 
+from app.config import settings
 from app.schemas.chat_dto import CHAT_EXCERPT_MAX_CHARS
 
 _PRIVATE_LINE = re.compile(
@@ -30,7 +31,7 @@ def _fold(text: str) -> str:
     )
 
 
-def relevant_history(question: str, history: list | None, limit: int = 12) -> list | None:
+def relevant_history(question: str, history: list | None, limit: int | None = None) -> list | None:
     switches = re.compile(r"(?i)^\s*(?:chủ đề khác|đổi chủ đề|chuyển sang|đổi công ty|công ty khác|doanh nghiệp khác|bỏ qua nội dung trước)\b")
     if switches.search(question):
         return None
@@ -40,8 +41,9 @@ def relevant_history(question: str, history: list | None, limit: int = 12) -> li
             turns.clear()
         clean = filter_text(turn.content)
         if clean:
-            turns.append(turn.model_copy(update={"content": clean[:600]}))
-    return turns[-min(24, max(6, limit)):] or None
+            turns.append(turn.model_copy(update={"content": clean[:settings.CHAT_HISTORY_TURN_CHARS]}))
+    window = settings.CIT_HISTORY_MAX_TURNS if limit is None else max(0, limit)
+    return (turns[-window:] or None) if window else None
 
 
 def sanitize_attachment_text(text: str) -> str:
