@@ -81,7 +81,7 @@ def fetch_transitional_clauses(
     found: list = []
 
     try:
-        candidates = search_fn(_TRANSITIONAL_CLAUSE_QUERY, period_start, period_end, 15)
+        candidates = search_fn(_TRANSITIONAL_CLAUSE_QUERY, period_start, period_end, settings.RAG_TRANSITION_CANDIDATES)
     except Exception:
         logger.debug("Transitional clause search failed", exc_info=True)
         candidates = []
@@ -114,7 +114,7 @@ def fetch_transitional_clauses(
                         ),
                     ]
                 ),
-                limit=15,
+                limit=settings.RAG_TRANSITION_CANDIDATES,
                 with_payload=True,
                 with_vectors=False,
             )

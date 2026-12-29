@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 MAX_PROMPT_CHUNKS = settings.RAG_MAX_PROMPT_CHUNKS
 MAX_PROMPT_CHARS = settings.RAG_MAX_PROMPT_CHARS
 EXPANSION_MIN_RERANK_SCORE = 0.5
-SPLIT_PART_MIN_RERANK_SCORE = 0.20
+SPLIT_PART_MIN_RERANK_SCORE = settings.RAG_SPLIT_PART_MIN_SCORE
 _MAX_EXPANSION_RERANK_CANDIDATES = 6
 
 
@@ -28,7 +28,7 @@ def _hit_key(hit: object) -> object:
 
 
 def _apply_prompt_budget(hits: list) -> list:
-    """Keep up to MAX_PROMPT_CHUNKS and total length <= MAX_PROMPT_CHARS (always keeping at least 3 chunks)."""
+    """Keep up to MAX_PROMPT_CHUNKS and total length <= MAX_PROMPT_CHARS (subject to the configured minimum)."""
     picked: list = []
     total_chars = 0
     for hit in hits:
@@ -37,7 +37,7 @@ def _apply_prompt_budget(hits: list) -> list:
         text_len = len(
             str((getattr(hit, "payload", None) or {}).get("text_content") or "")
         )
-        if picked and len(picked) >= 3 and total_chars + text_len > MAX_PROMPT_CHARS:
+        if picked and len(picked) >= settings.RAG_PROMPT_MIN_CHUNKS and total_chars + text_len > MAX_PROMPT_CHARS:
             continue
         picked.append(hit)
         total_chars += text_len

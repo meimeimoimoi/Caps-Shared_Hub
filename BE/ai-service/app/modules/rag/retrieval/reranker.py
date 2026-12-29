@@ -1,3 +1,4 @@
+from app.config import settings
 from app.core.legal_refs import extract_document_numbers
 from app.core.text_utils import strip_vietnamese_accents
 from app.modules.rag.retrieval.reranker_features import (  # noqa: F401
@@ -48,12 +49,12 @@ from app.modules.rag.retrieval.reranker_model import (  # noqa: F401
     warmup_reranker,
 )
 
-_RERANK_MIN_PROB = 0.05
-_MAX_CHUNKS_PER_DOCUMENT = 4
-_RERANK_SHORTLIST_SIZE = 8
-_MID_PERIOD_EXPIRED_PENALTY = 0.65
-_APPENDIX_NON_FORM_PENALTY = 0.25
-_SECTOR_MISMATCH_PENALTY = 0.5
+_RERANK_MIN_PROB = settings.RAG_RERANK_MIN_PROB
+_MAX_CHUNKS_PER_DOCUMENT = settings.RAG_MAX_CHUNKS_PER_DOCUMENT
+_RERANK_SHORTLIST_SIZE = settings.RAG_RERANK_SHORTLIST_SIZE
+_MID_PERIOD_EXPIRED_PENALTY = settings.RAG_MID_PERIOD_EXPIRED_PENALTY
+_APPENDIX_NON_FORM_PENALTY = settings.RAG_APPENDIX_NON_FORM_PENALTY
+_SECTOR_MISMATCH_PENALTY = settings.RAG_SECTOR_MISMATCH_PENALTY
 # Payload key holding the cross-encoder probability of a hit for the question it was ranked for.
 RERANK_SCORE_KEY = "rerank_score"
 
@@ -166,7 +167,7 @@ def _rerank_hits(
             is_form_hit = _hit_matches_form_codes(hit, asked_form_codes)
             is_line_item_hit = _hit_matches_line_items(hit, asked_line_items)
             is_doc_hit = (
-                _hit_matches_explicit_doc(hit, asked_doc_refs) and explicit_added < 6
+                _hit_matches_explicit_doc(hit, asked_doc_refs) and explicit_added < settings.RAG_EXPLICIT_HIT_LIMIT
             )
             if is_form_hit or is_line_item_hit or is_doc_hit:
                 shortlist_indices.append(idx)
@@ -198,26 +199,26 @@ def _rerank_hits(
         if _is_sector_mismatch(hit, ascii_query) and not is_explicit_doc:
             mult *= _SECTOR_MISMATCH_PENALTY
         if is_explicit_doc:
-            mult *= 1.25
+            mult *= settings.RAG_EXPLICIT_DOC_BOOST
         if not asks_appendix and _is_appendix_chunk(hit) and not is_explicit_doc:
             mult *= _APPENDIX_NON_FORM_PENALTY
         elif asked_form_codes:
             if _hit_matches_form_codes(hit, asked_form_codes):
-                mult *= 2.0
+                mult *= settings.RAG_FORM_MATCH_BOOST
                 # Prefer part 1 of a multi-part form appendix (contains title & applicability scope)
                 if int((getattr(hit, "payload", None) or {}).get("part_index") or 1) == 1:
-                    mult *= 1.25
+                    mult *= settings.RAG_FORM_START_BOOST
         elif asks_primary_return:
             if _is_primary_return_appendix(hit):
-                mult *= 1.35
+                mult *= settings.RAG_PRIMARY_FORM_BOOST
                 if int((getattr(hit, "payload", None) or {}).get("part_index") or 1) == 1:
-                    mult *= 1.15
+                    mult *= settings.RAG_PRIMARY_START_BOOST
             elif _is_sub_schedule_appendix(hit):
-                mult *= 0.75
+                mult *= settings.RAG_SUB_SCHEDULE_PENALTY
         if asked_line_items and _hit_matches_line_items(hit, asked_line_items):
-            mult *= 1.8
+            mult *= settings.RAG_LINE_ITEM_BOOST
             if _is_primary_return_appendix(hit):
-                mult *= 1.2
+                mult *= settings.RAG_PRIMARY_LINE_BOOST
         return mult
 
     scored_hits: list[tuple[float, int, object]] = []
@@ -235,11 +236,11 @@ def _rerank_hits(
             )
             if (
                 prob < _RERANK_MIN_PROB
-                and dense_score < 0.65
+                and dense_score < settings.RAG_DENSE_KEEP_SCORE
                 and not is_protected_explicit
             ):
                 continue
-            final_score = (0.80 * prob + 0.20 * rrf_scores[orig_idx]) * _hit_multiplier(
+            final_score = (settings.RAG_RERANK_WEIGHT * prob + (1 - settings.RAG_RERANK_WEIGHT) * rrf_scores[orig_idx]) * _hit_multiplier(
                 hit
             )
             scored_hits.append((final_score, -orig_idx, hit))
@@ -247,7 +248,7 @@ def _rerank_hits(
         if not scored_hits:
             scored_hits = [
                 (
-                    (0.80 * rerank_probs[pos] + 0.20 * rrf_scores[orig_idx])
+                    (settings.RAG_RERANK_WEIGHT * rerank_probs[pos] + (1 - settings.RAG_RERANK_WEIGHT) * rrf_scores[orig_idx])
                     * _hit_multiplier(hits[orig_idx]),
                     -orig_idx,
                     hits[orig_idx],
@@ -260,7 +261,7 @@ def _rerank_hits(
             raw_score = getattr(hit, "score", None)
             dense_score = float(raw_score) if raw_score is not None else 0.5
             final_score = (
-                0.70 * rrf_scores[orig_idx] + 0.30 * dense_score
+                settings.RAG_FALLBACK_RRF_WEIGHT * rrf_scores[orig_idx] + (1 - settings.RAG_FALLBACK_RRF_WEIGHT) * dense_score
             ) * _hit_multiplier(hit)
             scored_hits.append((final_score, -orig_idx, hit))
 

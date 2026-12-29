@@ -75,10 +75,10 @@ from app.schemas.statuses import DocumentStatus
 
 logger = logging.getLogger(__name__)
 
-_BASE_SCORE_FLOOR = 0.30
+_BASE_SCORE_FLOOR = settings.RAG_BASE_SCORE_FLOOR
 _DEFAULT_LIMIT = 6
 DRAFT_RETRIEVAL_LIMIT = 10
-_MIN_STRICT_HITS = 8
+_MIN_STRICT_HITS = settings.RAG_STRICT_MIN_HITS
 _MAX_EMBED_QUERY_CHARS = 2000
 _MID_PERIOD_QUOTA = 12
 _EMBED_CACHE_MAXSIZE = 128
@@ -613,7 +613,7 @@ class TemporalRetriever:
             (float(getattr(h, "score", 0) or 0) for h in strict_hits), default=0.0
         )
         max_merged = candidate_limit + len(explicit_hits) + len(mid_period_hits)
-        if len(merged) >= _MIN_STRICT_HITS or (strict_hits and strict_top >= 0.55):
+        if len(merged) >= _MIN_STRICT_HITS or (strict_hits and strict_top >= settings.RAG_STRICT_MIN_SCORE):
             return merged[:max_merged]
 
         # 4. Expanded fallback when results remain too sparse

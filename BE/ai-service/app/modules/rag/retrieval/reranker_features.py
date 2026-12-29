@@ -2,10 +2,11 @@ import re
 
 from rank_bm25 import BM25Plus
 
+from app.config import settings
 from app.core.legal_refs import extract_document_numbers
 from app.core.text_utils import strip_vietnamese_accents
 
-_RRF_K = 60
+_RRF_K = settings.RAG_RRF_K
 
 _QUESTION_NOISE_SUFFIX_RE = re.compile(
     r"(?:\b(?:có\s+đúng\s+không|đúng\s+hay\s+sai|đúng\s+không|phải\s+không|hay\s+không"
@@ -313,12 +314,12 @@ def _compute_hybrid_rrf(query: str, hits: list, passages: list[str]) -> list[flo
 
     max_rrf = 2.0 / (_RRF_K + 1)
     return [
-        0.50
+        settings.RAG_RRF_WEIGHT
         * (
             ((1.0 / (_RRF_K + dense_rank[i])) + (1.0 / (_RRF_K + bm25_rank[i])))
             / max_rrf
         )
-        + 0.50 * bm25_norm[i]
+        + (1 - settings.RAG_RRF_WEIGHT) * bm25_norm[i]
         for i in range(n)
     ]
 
