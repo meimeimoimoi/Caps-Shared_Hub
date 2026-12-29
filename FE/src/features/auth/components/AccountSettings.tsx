@@ -10,6 +10,7 @@ import { LanguageSwitcher } from '@/components/ui/layout/language-switcher'
 import { useAccount, type AccountRole } from '../hooks/useAccount'
 import { AvatarUploader } from './AvatarUploader'
 import { ChangePasswordForm } from './ChangePasswordForm'
+import { LoginHistory } from './LoginHistory'
 import { AccountProfileForm } from './AccountProfileForm'
 
 const sectionClass =
@@ -56,29 +57,45 @@ export function AccountSettings({ role }: { role: AccountRole }) {
   const isAdmin = role === 'admin'
   const cardClass = isAdmin
     ? 'bg-paper border-border-subtle min-w-0 rounded-sm border p-5 shadow-sm md:p-6'
-    : knowledge ? 'paper min-w-0 p-5 md:p-6' : sectionClass
+    : knowledge
+      ? 'paper min-w-0 p-5 md:p-6'
+      : sectionClass
   const titleClass = isAdmin
     ? 'text-fg-strong font-serif text-xl font-semibold'
-    : knowledge ? 'text-h3' : headingClass
+    : knowledge
+      ? 'text-h3'
+      : headingClass
 
   return (
     // Without side cards the title and cards share one narrow column, so they line up
     <div
       className={cn(
-        isAdmin ? 'min-w-0' : sideCards ? 'mx-auto max-w-6xl' : 'w-full min-w-0',
-        client && '[&_input]:h-12 [&_input]:border-border-subtle [&_input:focus]:border-accent [&_input:focus]:outline-none [&_input:focus-visible]:ring-2 [&_input:focus-visible]:ring-accent/20 [&_button.btn]:min-h-11',
+        isAdmin
+          ? 'min-w-0'
+          : sideCards
+            ? 'mx-auto max-w-6xl'
+            : 'w-full min-w-0',
+        client &&
+          '[&_input]:border-border-subtle [&_input:focus]:border-accent [&_input:focus-visible]:ring-accent/20 [&_button.btn]:min-h-11 [&_input]:h-12 [&_input:focus]:outline-none [&_input:focus-visible]:ring-2',
         knowledge &&
           '[&_input]:border-border-subtle [&_input:focus]:border-fg-muted [&_input:focus-visible]:border-fg-muted [&_button[role=combobox]]:border-border-subtle w-full max-w-none [&_button.btn]:min-h-11 [&_input]:h-12'
       )}
     >
-      <header className={cn("mb-6 flex items-center gap-2", isAdmin && "gap-3 md:mb-8")}>
+      <header
+        className={cn(
+          'mb-6 flex items-center gap-2',
+          isAdmin && 'gap-3 md:mb-8'
+        )}
+      >
         <h1
           className={
             isAdmin
               ? 'text-h1 text-fg-strong'
               : knowledge
-              ? 'text-h1'
-              : client ? 'text-fg-strong font-sans text-3xl font-semibold tracking-tight' : 'text-fg-strong font-sans text-2xl font-semibold tracking-tight'
+                ? 'text-h1'
+                : client
+                  ? 'text-fg-strong font-sans text-3xl font-semibold tracking-tight'
+                  : 'text-fg-strong font-sans text-2xl font-semibold tracking-tight'
           }
         >
           {t('accountSettings.title')}
@@ -94,16 +111,28 @@ export function AccountSettings({ role }: { role: AccountRole }) {
             ? isAdmin
               ? 'grid gap-6 xl:grid-cols-[minmax(0,1fr)_20rem] xl:items-start'
               : knowledge
-              ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]'
-              : 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start'
+                ? 'grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_320px]'
+                : 'grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] lg:items-start'
             : ''
         }
       >
-        <div className={client ? "grid min-w-0 gap-5 xl:grid-cols-2 xl:items-start" : "min-w-0 space-y-5"}>
+        <div
+          className={
+            client
+              ? 'grid min-w-0 gap-5 xl:grid-cols-2 xl:items-start'
+              : 'min-w-0 space-y-5'
+          }
+        >
           <section className={cardClass} aria-labelledby="account-profile">
             <div className="flex items-center gap-3">
-              {client && <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-xl"><UserRound size={20} aria-hidden="true" /></span>}
-              <h2 id="account-profile" className={titleClass}>{t('accountSettings.profile')}</h2>
+              {client && (
+                <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-xl">
+                  <UserRound size={20} aria-hidden="true" />
+                </span>
+              )}
+              <h2 id="account-profile" className={titleClass}>
+                {t('accountSettings.profile')}
+              </h2>
             </div>
             {/* Who the account is, next to its picture: name, email and role on one block */}
             <div className="border-border-subtle mt-4 border-b pb-5">
@@ -123,7 +152,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
                     {t('accountSettings.readOnlyBody')}
                   </HelpTip>
                 </div>
-                <span className="bg-accent-soft text-accent-text mt-1.5 inline-flex whitespace-nowrap rounded-control px-2.5 py-0.5 text-xs font-semibold">
+                <span className="bg-accent-soft text-accent-text rounded-control mt-1.5 inline-flex px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap">
                   {t(ROLE_LABEL[role])}
                 </span>
               </AvatarUploader>
@@ -142,7 +171,11 @@ export function AccountSettings({ role }: { role: AccountRole }) {
 
           <section className={cardClass} aria-labelledby="account-security">
             <div className="flex items-center gap-2">
-              {client && <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-xl"><ShieldCheck size={20} aria-hidden="true" /></span>}
+              {client && (
+                <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-xl">
+                  <ShieldCheck size={20} aria-hidden="true" />
+                </span>
+              )}
               <h2 id="account-security" className={titleClass}>
                 {t('changePassword.title')}
               </h2>
@@ -152,6 +185,8 @@ export function AccountSettings({ role }: { role: AccountRole }) {
             </div>
             <ChangePasswordForm client={client} />
           </section>
+
+          <LoginHistory className={cardClass} titleClass={titleClass} />
         </div>
 
         {sideCards && (

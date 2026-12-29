@@ -1,9 +1,9 @@
 import axios, { type AxiosRequestConfig, type InternalAxiosRequestConfig } from 'axios'
 import { SESSION_EXPIRED_EVENT, SESSION_REFRESHED_EVENT } from './session-events'
-import { clearPrivateQueries } from './query-client'
+import { clearPrivateQueries, queryClient } from './query-client'
 import { currentEpoch, getAccessToken, isSignedIn, setAccessToken } from './access-token'
 import { staffFingerprint, staffPasskey } from './staff-passkeys'
-import { i18n } from './i18n'
+import { requestStaffConfirmation, useStaffPrompt } from './staff-prompt'
 
 export class ApiError extends Error {
   readonly status?: number
@@ -17,6 +17,9 @@ export class ApiError extends Error {
     this.details = details
   }
 }
+
+export const requiresStaffVerification = (error: unknown) =>
+  error instanceof ApiError && error.code === 'STAFF_VERIFICATION_REQUIRED'
 
 /** The server has no such endpoint yet (404/501): a feature that is not open, not a network failure */
 export const isMissingEndpoint = (error: unknown) =>
@@ -50,6 +53,7 @@ export const apiClient = axios.create({
 // not an expired access token. Bearer-authenticated auth endpoints are exceptions.
 const canRefresh = (url: string) =>
   !url.includes('/api/v1/auth/') ||
+  url.includes('/staff-verification/state') ||
   url.endsWith('/api/v1/auth/resend-verification') ||
   url.endsWith('/api/v1/auth/logout')
 
@@ -161,16 +165,27 @@ apiClient.interceptors.response.use(
     if (status === 403 && data instanceof Blob) {
       data = await data.text().then((value) => JSON.parse(value)).catch(() => null)
     }
-    if (status === 403 && config && !url.includes('/staff-verification/begin')
-      && !url.includes('/staff-verification/finish')) {
+    if (status === 403 && config && !url.includes('/staff-verification/state') && !url.includes('/staff-verification/begin')
+      && !url.includes('/staff-verification/finish') && !url.includes('/staff-verification/activation')) {
       try {
         if (data?.code === 'STAFF_VERIFICATION_REQUIRED' && !config._staffSignIn) {
+          // The sign-in page owns initial verification. Background requests must not open a second dialog.
+          if (import.meta.env.VITE_STAFF_VERIFICATION === 'true' &&
+              !queryClient.getQueriesData({ queryKey: ['private', 'staff-state'], type: 'active' })
+                .some(([, state]) => state === 'VERIFIED')) {
+            throw new Error('Staff sign-in pending')
+          }
           config._staffSignIn = true
-          staffSignIn ??= Promise.resolve().then(() => {
-            if (!window.confirm(i18n.t('staffVerification.signInPrompt', { ns: 'admin' }))) {
+          staffSignIn ??= Promise.resolve().then(async () => {
+            if (!(await requestStaffConfirmation())) {
               throw new Error('Staff verification cancelled')
             }
-            return verifyStaffPasskey()
+            await verifyStaffPasskey()
+            ensureCurrent(config)
+            useStaffPrompt.setState({ deferred: null })
+            const staffState = { queryKey: ['private', 'staff-state'] }
+            await queryClient.cancelQueries(staffState)
+            await queryClient.invalidateQueries(staffState)
           }).finally(() => { staffSignIn = null })
           await staffSignIn
           return apiClient(config)
@@ -180,9 +195,11 @@ apiClient.interceptors.response.use(
           const resolved = new URL(apiClient.getUri(config), window.location.origin)
           const target = resolved.pathname + resolved.search
           const method = (config.method ?? 'GET').toUpperCase()
-          if (!window.confirm(i18n.t('staffVerification.actionPrompt', {
-            ns: 'admin', action: `${method} ${resolved.pathname}`,
-          }))) throw new Error('Staff verification cancelled')
+          if (!(await requestStaffConfirmation(`${method} ${resolved.pathname}`))) {
+            if (resolved.pathname.endsWith('/staff-verification/add-device'))
+              return Promise.reject(new DOMException('Device enrollment cancelled', 'AbortError'))
+            throw new Error('Staff verification cancelled')
+          }
           if (config.data != null && typeof config.data !== 'string') throw new Error('Unsupported request body')
           const fingerprint = await staffFingerprint(method, target, config.data ?? '')
           const proof = await staffPasskey(apiClient.post.bind(apiClient), { fingerprint })

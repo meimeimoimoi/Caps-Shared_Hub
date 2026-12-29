@@ -1,5 +1,6 @@
 import * as React from 'react'
-import { Outlet } from 'react-router-dom'
+import { useStaffState } from '@/features/auth/hooks/useStaffState'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import {
   hasAnyPermission,
   useAuthStore,
@@ -37,5 +38,24 @@ export function PermissionRoute({
   const scope = useAuthStore(s => s.sessionScope)
   if (gate) return gate
   if (!hasAnyPermission(user, anyOf)) return <ForbiddenPage />
-  return <Outlet key={scope} />
+  return import.meta.env.VITE_STAFF_VERIFICATION === 'true'
+    ? <StaffGate key={scope} />
+    : <Outlet key={scope} />
+}
+
+function StaffGate() {
+  const state = useStaffState()
+  const location = useLocation()
+  if (state.isPending) return null
+  if (state.data === 'VERIFIED') return <Outlet />
+  return (
+    <Navigate
+      replace
+      to="/login/verify"
+      state={{
+        from: location.pathname + location.search + location.hash,
+        fromState: location.state,
+      }}
+    />
+  )
 }

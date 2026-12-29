@@ -1,3 +1,5 @@
+import { waitForDevice } from './staff-prompt'
+
 type StaffOptions = {
   id: string
   options: PublicKeyCredentialCreationOptionsJSON | PublicKeyCredentialRequestOptionsJSON
@@ -13,17 +15,22 @@ export async function staffPasskey(
 ) {
   const challenge = await post<StaffOptions>(options.addDevice ? `${root}/add-device` : `${root}/begin`, options)
   const ceremony = challenge.data.data
-  const credential = options.enroll
-    ? await navigator.credentials.create({
-        publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(
-          ceremony.options as PublicKeyCredentialCreationOptionsJSON,
-        ),
+  const creation = options.enroll
+    ? PublicKeyCredential.parseCreationOptionsFromJSON(
+        ceremony.options as PublicKeyCredentialCreationOptionsJSON,
+      )
+    : undefined
+  // Prefer the current device without excluding other authenticators.
+  if (creation && !options.addDevice) Object.assign(creation, { hints: ['client-device'] })
+  const credential = await waitForDevice(() => creation
+    ? navigator.credentials.create({
+        publicKey: creation,
       })
-    : await navigator.credentials.get({
+    : navigator.credentials.get({
         publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(
           ceremony.options as PublicKeyCredentialRequestOptionsJSON,
         ),
-      })
+      }))
   if (!(credential instanceof PublicKeyCredential)) throw new Error('Passkey verification cancelled')
   const completion = await post<{ proof?: string }>(`${root}/finish`, {
     challenge: ceremony.id,

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { AlertTriangle, Check, X } from 'lucide-react'
+import { AlertTriangle, Check, Info, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useMotion } from '@/components/ui/motion'
 import type { ToastContent } from './toast-content'
@@ -8,6 +8,7 @@ interface ToastProps {
   message: ToastContent
   onDone: () => void
   duration?: number
+  placement?: 'top' | 'bottom'
 }
 
 /* One toast at a time. A success hides itself after `duration` ms. Hovering it, or
@@ -18,9 +19,9 @@ interface ToastProps {
  * dimmed and inert behind its backdrop. */
 const resumeAfter = 1500
 
-export function Toast({ message, onDone, duration = 4000 }: ToastProps) {
+export function Toast({ message, onDone, duration = 4000, placement = 'top' }: ToastProps) {
   const { t } = useTranslation('common')
-  const error = typeof message !== 'string'
+  const error = typeof message !== 'string' && message.tone === 'error'
   const text = typeof message === 'string' ? message : message.text
   const popover = useRef<HTMLDivElement>(null)
   const motion = useMotion({ preset: 'reveal', replayKey: text })
@@ -53,7 +54,7 @@ export function Toast({ message, onDone, duration = 4000 }: ToastProps) {
       ref={popover}
       popover="manual"
       // Top centre, inside the app header's empty middle band, so it never covers page content
-      className="inset-x-0 top-3.5 bottom-auto mx-auto my-0 w-fit overflow-visible border-0 bg-transparent p-0"
+      className={`inset-x-0 mx-auto my-0 w-fit overflow-visible border-0 bg-transparent p-0 ${placement === 'bottom' ? 'top-auto bottom-4' : 'top-3.5 bottom-auto'}`}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => {
         setHovered(false)
@@ -73,6 +74,8 @@ export function Toast({ message, onDone, duration = 4000 }: ToastProps) {
       >
         {error ? (
           <AlertTriangle size={16} aria-hidden="true" className="text-danger shrink-0" />
+        ) : typeof message !== 'string' ? (
+          <Info size={18} aria-hidden="true" className="text-accent-text shrink-0" />
         ) : (
           <span className="bg-success-soft text-success inline-flex size-5 shrink-0 items-center justify-center rounded-full">
             <Check size={13} strokeWidth={3} aria-hidden="true" />
