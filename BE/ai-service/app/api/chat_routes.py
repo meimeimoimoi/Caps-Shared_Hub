@@ -15,7 +15,8 @@ from app.api.dependencies import is_debug_trace_requested
 from app.core.concurrency import run_with_total_timeout
 from app.core.debug_trace import record_chunks, record_refusal, record_rewritten_question, request_trace, stage
 from app.modules.rag.query.chat_privacy import attachment_prompt, filter_text, relevant_history
-from app.modules.rag.query.tax_intent import query_intent, resolved_intent
+from app.modules.rag.query.tax_intent import intent_for, query_intent, resolved_intent
+from app.modules.rag.retrieval.part_evidence import retrieve_parts
 from app.schemas.ai_results import QueryIntent
 from app.modules.rag.query.cit_conversation import ExtractionUnavailable, extract_case
 from app.modules.rag.query.query_rewriter import RewriteResult, source_period
@@ -286,15 +287,21 @@ def _chat_query(
         p_start, p_end = analysis.period_start.isoformat(), analysis.period_end.isoformat()
         _emit_stage("retrieval")
         with stage("retrieval"):
-            retrieved = r.TemporalRetriever.retrieve_cit_evidence(
-                p_start, p_end, needs_base=case.taxable is None,
-            ) if case else r.TemporalRetriever.retrieve_for_chat(
-                effective_question,
-                p_start,
-                p_end,
-                canonical_query=canonical_query,
-                revenue_tier=business_context.revenue_tier if business_context else None,
-            )
+            parts = []
+            tier = business_context.revenue_tier if business_context else None
+            intent = intent_for(effective_question)
+            if case:
+                retrieved = r.TemporalRetriever.retrieve_cit_evidence(
+                    p_start, p_end, needs_base=case.taxable is None,
+                )
+            elif intent and intent.multipart:
+                retrieved, parts = retrieve_parts(
+                    r.TemporalRetriever, effective_question, intent, p_start, p_end, tier, deadline,
+                )
+            else:
+                retrieved = r.TemporalRetriever.retrieve_for_chat(
+                    effective_question, p_start, p_end, canonical_query=canonical_query, revenue_tier=tier,
+                )
         record_chunks(retrieved)
         if time.monotonic() >= deadline:
             raise TimeoutError("Chat request deadline exceeded after retrieval.")
@@ -327,6 +334,7 @@ def _chat_query(
                 used_default_period=getattr(analysis, "used_default_period", False),
                 attachment_context_block=attachment_prompt(excerpt) if excerpt else None,
                 attachment_text=excerpt or None,
+                **({"parts": parts} if parts else {}),
             )
         return ChatQueryResponse(
             scope_result=ScopeResult.IN_SCOPE,

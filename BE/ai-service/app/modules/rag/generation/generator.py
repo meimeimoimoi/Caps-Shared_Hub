@@ -60,6 +60,8 @@ from app.modules.rag.generation.prompts import (
     _has_multi_year_period_str,
     build_grounded_answer_prompt,
 )
+from app.modules.rag.generation.part_answers import answer_parts
+from app.modules.rag.retrieval.part_evidence import EvidencePart
 from app.modules.rag.generation.validation import (
     missing_answer_parts,
     missing_payroll_exception,
@@ -208,19 +210,20 @@ class GroundedGenerator:
         used_default_period: bool = False,
         attachment_context_block: str | None = None,
         attachment_text: str | None = None,
+        parts: list[EvidencePart] | None = None,
     ) -> dict:
         treatment = tax_treatment(question)
-        if treatment and (missing := missing_treatment_topics(treatment, retrieved_chunks)):
+        if not parts and treatment and (missing := missing_treatment_topics(treatment, retrieved_chunks)):
             record_refusal("missing_direct_tax_provision")
             return _outcome(
                 AnswerStatus.REJECTED,
                 f"Chưa đủ căn cứ đã duyệt để kết luận về thuế {treatment.tax} trong "
                 f"{' và '.join(missing)} khi tính thuế TNDN cho kỳ này.",
             )
-        if not retrieved_chunks:
+        if not retrieved_chunks and not parts:
             record_refusal("no_retrieved_chunks")
             return _outcome(AnswerStatus.REJECTED, INSUFFICIENT_KNOWLEDGE_ANSWER)
-        if only_listed_term(question, retrieved_chunks):
+        if not parts and only_listed_term(question, retrieved_chunks):
             record_refusal("term_listed_without_definition")
             return _outcome(
                 AnswerStatus.REJECTED,
@@ -379,6 +382,15 @@ class GroundedGenerator:
                 "<<<HET_TAI_LIEU_DINH_KEM>>>"
             )
 
+        if parts:
+            return answer_parts(
+                question, parts, retrieved_chunks, period_str, deadline=effective_deadline,
+                calc_hint=calc_hint, missing_calculation=missing_calculation,
+                business_context=business_context_block, assumptions=assumptions_arg,
+                note_figures=note_figures, attachment_block=effective_attachment_block,
+                attachment_text=attachment_text,
+            )
+
         attempt = 0
         max_attempts = 2
         while attempt < max_attempts:
@@ -478,7 +490,7 @@ class GroundedGenerator:
                         retry_note += " " + hint
                     attempt += 1
                     continue
-                if answer is not None and (
+                if not (intent and intent.tasks) and answer is not None and (
                     quoted := _quote_top_source(
                         question,
                         retrieved_chunks,
@@ -652,6 +664,9 @@ class GroundedGenerator:
                 build_citations(used_chunks, include_text=True),
             )
 
+        if intent and intent.tasks:
+            record_refusal("unverified_conclusion")
+            return _outcome(AnswerStatus.REJECTED, UNSUPPORTED_QUESTION_ANSWER)
         if quoted := _quote_top_source(
             question,
             retrieved_chunks,

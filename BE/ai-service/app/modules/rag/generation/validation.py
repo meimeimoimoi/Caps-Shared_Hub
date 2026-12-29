@@ -8,6 +8,7 @@ from app.core.cit_math import normalize_number_token
 from app.core.debug_trace import record_verdict
 from app.core.legal_refs import extract_document_numbers
 from app.modules.rag.query.tax_intent import TaxTreatment, folded, tax_treatment, taxes_in
+from app.modules.rag.guardrails.common import CITATION_MARKER_RE
 from app.modules.rag.guardrails import (
     affirms_unsupported_premise,
     allowed_document_numbers_from_chunks,
@@ -88,7 +89,8 @@ def missing_answer_parts(question: str, answer: str) -> list[str]:
 def _coverage_issue(question: str, conclusion: str, chunks: list) -> str | None:
     """Check the conclusion itself, excluding echoed facts and legal headers."""
     body = folded(re.split(r"(?i)kết luận\s*:", conclusion)[-1])
-    if re.sub(r"\[\d+\]", "", body).rstrip("?.! ") == folded(question).rstrip("?.! "):
+    content = CITATION_MARKER_RE.sub("", body).strip()
+    if content.rstrip("?.! ") == folded(question).rstrip("?.! ") or content.endswith("?"):
         return "Trả lời trực tiếp thay vì nhắc lại câu hỏi."
     if missing := missing_answer_parts(question, conclusion):
         return "Chưa trả lời đủ các ý về " + " và ".join(missing) + "."
@@ -106,8 +108,6 @@ def _coverage_issue(question: str, conclusion: str, chunks: list) -> str | None:
             if not ("hop dong" in body and "luong" in body and
                     re.search(r"(?:khong|chua) (?:bao gom|gom|bao ham)", body)):
                 return "Giữ nguyên ngoại lệ về hợp đồng lao động và điều kiện tiền lương trong căn cứ."
-        if body.endswith("?"):
-            return "Trả lời trực tiếp thay vì nhắc lại câu hỏi."
     return None
 
 
