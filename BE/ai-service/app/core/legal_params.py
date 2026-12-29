@@ -9,7 +9,10 @@ None and the calculator does not compute anything, so the model answers from the
 from dataclasses import dataclass
 import re
 
+from app.core.business_metadata import metadata
 from app.core.cit_math import UNIT_SCALE_VND, parse_numeric_scalar
+from app.core.text_utils import strip_vietnamese_accents
+from app.schemas.chat_dto import revenue_band
 
 _NUM = r"(\d+(?:[.,]\d+)?)"
 _MONEY_UNIT = r"(tỷ|triệu)"
@@ -60,7 +63,7 @@ _GENERAL_RATE_RE = re.compile(
 # Clauses are split on sentence ends and semicolons, but not on decimal points ("2.5 tỷ").
 _CLAUSE_SPLIT_RE = re.compile(r"(?<!\d)[.;](?!\d)|\n")
 _PERCENT_IN_CLAUSE_RE = re.compile(rf"{_NUM}\s*%")
-_ABOVE_RE = re.compile(rf"từ\s+trên\s+{_NUM}\s*{_MONEY_UNIT}")
+_ABOVE_RE = re.compile(rf"\btrên\s+{_NUM}\s*{_MONEY_UNIT}")
 _UP_TO_RE = re.compile(rf"(?:không\s+quá|đến(?:\s+không\s+quá)?)\s+{_NUM}\s*{_MONEY_UNIT}")
 
 
@@ -76,10 +79,13 @@ def _bracket_from_clause(clause: str) -> RateBracket | None:
         return None
     percents = _PERCENT_IN_CLAUSE_RE.findall(low)
     up_to_matches = list(_UP_TO_RE.finditer(low))
-    if len(percents) != 1 or not up_to_matches:
+    if len(percents) != 1 or len(up_to_matches) != 1:
         return None
     above_m = _ABOVE_RE.search(low)
-    rate = _number(percents[0])
+    # A partial range with an unrecognized lower bound must not become a zero-based bracket.
+    if above_m is None and up_to_matches[0].group(0).startswith("đến"):
+        return None
+    rate = float(percents[0].replace(",", "."))
     up_to = _money(up_to_matches[-1].group(1), up_to_matches[-1].group(2))
     above = _money(above_m.group(1), above_m.group(2)) if above_m else None
     if rate is None or up_to is None or not 0 < rate < 100 or (above is not None and above >= up_to):
@@ -90,27 +96,50 @@ def _bracket_from_clause(clause: str) -> RateBracket | None:
 def parse_rate_schedule(law_text: str) -> RateSchedule:
     """Rate brackets and the general rate stated in the retrieved law (empty when none is quoted)."""
     text = law_text or ""
-    general_m = _GENERAL_RATE_RE.search(text)
-    general = _number(general_m.group(1)) if general_m else None
-    brackets: dict[float, RateBracket] = {}
+    general_rates = set()
+    brackets: set[RateBracket] = set()
     for clause in _CLAUSE_SPLIT_RE.split(text):
         bracket = _bracket_from_clause(clause)
-        if bracket is not None and bracket.rate != general:
-            brackets.setdefault(bracket.rate, bracket)
-    ordered = tuple(sorted(brackets.values(), key=lambda b: b.up_to))
+        if bracket is not None:
+            brackets.add(bracket)
+        elif "doanh thu" not in clause.lower():
+            general_rates.update(float(raw.replace(",", ".")) for raw in _GENERAL_RATE_RE.findall(clause))
+    general = general_rates.pop() if len(general_rates) == 1 else None
+    if general is not None and not 0 < general <= 100:
+        general = None
+    ordered = tuple(sorted(brackets, key=lambda b: (b.up_to, b.rate, b.above or 0)))
     return RateSchedule(general, ordered)
 
 
 def rate_for_revenue(schedule: RateSchedule, revenue: float) -> float | None:
     """The bracket rate covering the revenue; the general rate above every bracket or when none is quoted."""
-    for bracket in schedule.brackets:
-        if bracket.covers(revenue):
-            return bracket.rate
+    matches = {b.rate for b in schedule.brackets if b.covers(revenue)}
+    if matches:
+        return matches.pop() if len(matches) == 1 else None
     if schedule.general_rate is not None and (
         not schedule.brackets or revenue > max(b.up_to for b in schedule.brackets)
     ):
         return schedule.general_rate
     return None
+
+
+def rate_for_tier(schedule: RateSchedule, tier: str) -> float | None:
+    """Verify the whole band, including gaps, overlaps and both sides of every change."""
+    band = revenue_band(tier)
+    if band is None or not schedule.brackets:
+        return None
+    # Rates are piecewise constant. Every change occurs immediately after an exclusive
+    # lower bound or inclusive upper bound. Never turn a profile into an actual revenue.
+    boundaries = {band.minimum}
+    for bracket in schedule.brackets:
+        for bound in (bracket.above, bracket.up_to):
+            if bound is None:
+                continue
+            following = int(bound) + 1
+            if following >= band.minimum and (band.maximum is None or following <= band.maximum):
+                boundaries.add(following)
+    rates = {rate_for_revenue(schedule, boundary) for boundary in boundaries}
+    return rates.pop() if len(rates) == 1 else None
 
 
 # ---------------------------------------------------------------------------
@@ -237,6 +266,14 @@ _VI_WORD_NUMBERS: dict[str, float] = {
     "mười": 10.0,
 }
 
+_COUNT_WORDS = {**_VI_WORD_NUMBERS, "mười một": 11, "mười hai": 12}
+COUNT_PATTERN = r"(?<![\d.,-])\b(\d+|" + "|".join(sorted(_COUNT_WORDS, key=len, reverse=True)) + r")\s*"
+
+
+def positive_counts(pattern: re.Pattern, text: str) -> set[int]:
+    return {int(n) if n.isdigit() else int(_COUNT_WORDS[n.lower()]) for n in pattern.findall(text)}
+
+
 _WELFARE_CAP_MONTHS_RE = re.compile(
     r"(?:không\s+(?:vượt\s+)?quá|vượt\s+(?:quá|trên)|tối\s+đa)\s+"
     r"(\d+(?:[.,]\d+)?|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)\s+tháng\s+lương",
@@ -246,24 +283,16 @@ _WELFARE_CAP_MONTHS_RE = re.compile(
 
 def parse_welfare_cap_months(law_text: str) -> float | None:
     """Return the statutory welfare cap in months of average salary, or None when absent."""
-    text = law_text or ""
-    if "phúc lợi" not in text.lower():
-        return None
-    for clause in _CLAUSE_SPLIT_RE.split(text):
+    values = set()
+    for clause in _CLAUSE_SPLIT_RE.split(law_text or ""):
         if "phúc lợi" not in clause.lower():
             continue
-        match = _WELFARE_CAP_MONTHS_RE.search(clause)
-        if match is not None:
+        for match in _WELFARE_CAP_MONTHS_RE.finditer(clause):
             raw = match.group(1).lower()
             value = _VI_WORD_NUMBERS[raw] if raw in _VI_WORD_NUMBERS else _number(raw)
             if value is not None and value > 0:
-                return float(value)
-    match = _WELFARE_CAP_MONTHS_RE.search(text)
-    if match is None:
-        return None
-    raw = match.group(1).lower()
-    value = _VI_WORD_NUMBERS[raw] if raw in _VI_WORD_NUMBERS else _number(raw)
-    return float(value) if value is not None and value > 0 else None
+                values.add(float(value))
+    return values.pop() if len(values) == 1 else None
 
 
 @dataclass(frozen=True)
@@ -272,6 +301,11 @@ class CarDepreciationCap:
 
     cap_vnd: float
     max_seats: int | None = None
+    exception_text: str | None = None
+
+    @property
+    def has_exceptions(self) -> bool:
+        return self.exception_text is not None
 
 
 _GROUPED_OR_DEC_NUM = r"(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)"
@@ -282,38 +316,54 @@ _CAR_CAP_RE = re.compile(
 _CAR_MAX_SEATS_RE = re.compile(r"từ\s+(\d+)\s+chỗ(?:\s+ngồi)?\s+trở\s+xuống", re.IGNORECASE)
 
 
+_CAR_EXCEPTION_RE = re.compile(
+    r"\b(?:trừ\s+(?=trường hợp|xe|ô tô)|ngoại trừ|ngoại lệ)\s*([^)]*)", re.I
+)
+
+
 def parse_car_depreciation_cap(law_text: str) -> CarDepreciationCap | None:
     """Parse passenger-car depreciation cap and optional seat threshold from retrieved law."""
     text = law_text or ""
     if "ô tô" not in text.lower():
         return None
-    target_clause = ""
-    cap_match = None
+    caps = set()
+    # A parenthesized list of uses may contain semicolons within the same rule.
+    text = re.sub(r"\([^()\n]*\)", lambda m: m[0].replace(";", ","), text)
     for clause in _CLAUSE_SPLIT_RE.split(text):
         if "ô tô" not in clause.lower():
             continue
-        m = _CAR_CAP_RE.search(clause)
-        if m is not None:
-            target_clause = clause
-            cap_match = m
-            break
-    if cap_match is None:
-        cap_match = _CAR_CAP_RE.search(text)
-        target_clause = text
-    if cap_match is None:
-        return None
-    cap_vnd = _money(cap_match.group(1), cap_match.group(2))
-    if cap_vnd is None or cap_vnd <= 0:
-        return None
-    seats_match = _CAR_MAX_SEATS_RE.search(target_clause) or _CAR_MAX_SEATS_RE.search(text)
-    max_seats = int(seats_match.group(1)) if seats_match is not None else None
-    return CarDepreciationCap(cap_vnd=cap_vnd, max_seats=max_seats)
+        limits = {int(value) for value in _CAR_MAX_SEATS_RE.findall(clause)}
+        if len(limits) > 1:
+            return None
+        for match in _CAR_CAP_RE.finditer(clause):
+            amount = _money(*match.groups())
+            if amount is not None and amount > 0:
+                exception = _CAR_EXCEPTION_RE.search(clause)
+                exceptions = " ".join(exception[1].lower().split()) if exception else None
+                caps.add(CarDepreciationCap(amount, next(iter(limits), None), exceptions))
+    return caps.pop() if len(caps) == 1 else None
 
 
 def parse_car_depreciation_cap_vnd(law_text: str) -> float | None:
     """Return the passenger-car original-cost cap in VND, or None when absent."""
     parsed = parse_car_depreciation_cap(law_text)
     return parsed.cap_vnd if parsed is not None else None
+
+
+def _expense_text(text: str) -> str:
+    normalized = " ".join(strip_vietnamese_accents(text.lower()).split())
+    for alias, term in metadata.term_aliases.items():
+        source = re.escape(strip_vietnamese_accents(alias))
+        normalized = re.sub(rf"\b{source}\b", strip_vietnamese_accents(term), normalized)
+    return normalized
+
+
+def expense_subject(text: str) -> str:
+    """Keep all distinguishing words, including modifiers of the expense."""
+    value = _expense_text(text)
+    value = re.split(r"\bchi\b(?:\s+phi\b)?", value)[-1]
+    value = re.sub(r"\b(?:bang tien|cho (?:moi )?(?:nguoi lao dong|nhan vien))\b", " ", value)
+    return " ".join(re.findall(r"[a-z]+", value))
 
 
 @dataclass(frozen=True)
@@ -326,15 +376,22 @@ class PerUnitExpenseCap:
     per_person: bool
     raw_clause: str
 
+    @property
+    def subject(self) -> str:
+        """Keep qualifiers attached to the subject before the limit, not other provisions."""
+        lead = _CAP_MARKER_RE.split(self.raw_clause.lower(), maxsplit=1)[0].strip()
+        return expense_subject(lead)
 
-_CAP_MARKERS = (
-    "vượt",
-    "tối đa",
-    "không quá",
-    "không vượt quá",
-    "không được trừ",
-    "không tính vào",
-)
+    def applies_to(self, question: str) -> bool:
+        name = self.subject
+        if not name:
+            return False
+        value = _expense_text(question)
+        if "bang tien" in _expense_text(self.raw_clause) and "hien vat" in value:
+            return False
+        return bool(re.search(rf"\b{re.escape(name)}\b", value))
+
+
 _CAP_MARKER_RE = re.compile(
     r"(?:vượt(?:\s+(?:trên|quá|mức))?|tối\s+đa|không\s+(?:vượt\s+)?quá|không\s+được\s+trừ|không\s+tính\s+vào)",
     re.IGNORECASE,
@@ -342,6 +399,9 @@ _CAP_MARKER_RE = re.compile(
 _PER_UNIT_QUALIFIERS = (
     "/người",
     "/tháng",
+    "mỗi tháng",
+    "hàng tháng",
+    "hằng tháng",
     "/năm",
     "mỗi người",
     "1 người",
@@ -396,25 +456,20 @@ def parse_per_unit_expense_caps(law_text: str) -> list[PerUnitExpenseCap]:
     results: list[PerUnitExpenseCap] = []
     seen: set[tuple[float, bool, bool, str]] = set()
     for clause in _iter_per_unit_clauses(text):
-        low = clause.lower()
+        low = re.sub(r"\s*/\s*", "/", clause.lower())
         if "ô tô" in low and "nguyên giá" in low:
             continue
         if "tháng lương" in low:
             continue
-        if not any(marker in low for marker in _CAP_MARKERS):
+        if not _CAP_MARKER_RE.search(low):
             continue
         if not any(qualifier in low for qualifier in _PER_UNIT_QUALIFIERS):
             continue
 
-        money_match = None
-        marker_match = _CAP_MARKER_RE.search(clause)
-        if marker_match is not None:
-            money_match = _PER_UNIT_MONEY_RE.search(clause, pos=marker_match.end())
-        if money_match is None:
-            money_match = _PER_UNIT_MONEY_RE.search(clause)
-        if money_match is None:
+        amounts = list(_PER_UNIT_MONEY_RE.finditer(clause))
+        if len(amounts) != 1:
             continue
-
+        money_match = amounts[0]
         value = _number(money_match.group(1))
         unit = money_match.group(2).lower()
         cap_vnd = value * UNIT_SCALE_VND[unit] if value is not None else None
@@ -429,7 +484,7 @@ def parse_per_unit_expense_caps(law_text: str) -> list[PerUnitExpenseCap]:
         )
         per_person = _PER_PERSON_RE.search(low) is not None
         expense_type = _classify_per_unit_expense(low)
-        key = (cap_vnd, per_month, per_person, expense_type)
+        key = (cap_vnd, per_month, per_person, low)
         if key in seen:
             continue
         seen.add(key)

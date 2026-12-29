@@ -1,5 +1,6 @@
 import re
 from typing import Any
+from decimal import Decimal
 
 NUMBER_TOKEN_RE = re.compile(r"\b\d{1,3}(?:[.,]\d{3})+\b|\b\d+(?:[.,]\d+)?\b")
 GROUPED_THOUSANDS_RE = re.compile(r"^\d{1,3}(?:[.,]\d{3})+$")
@@ -16,12 +17,30 @@ UNIT_SCALE_VND: dict[str, float] = {
     "đồng": 1.0,
     "vnd": 1.0,
     # Unaccented spellings typed without Vietnamese input ("doanh thu 2 ty").
+    "tỉ": 1_000_000_000.0,
+    "tr": 1_000_000.0,
+    "vnđ": 1.0,
     "ty": 1_000_000_000.0,
     "trieu": 1_000_000.0,
     "nghin": 1_000.0,
     "ngan": 1_000.0,
     "dong": 1.0,
 }
+
+
+VND_AMOUNT_PATTERN = (
+    r"(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*("
+    + "|".join(map(re.escape, UNIT_SCALE_VND)) + r")\b"
+)
+VND_AMOUNT_RE = re.compile(r"\b" + VND_AMOUNT_PATTERN, re.I)
+
+
+def stated_vnd(text: str) -> list[float]:
+    """Preserve repeated amounts. Each occurrence needs its own operand."""
+    return [
+        parse_numeric_scalar(match[1]) * UNIT_SCALE_VND[match[2].lower()]
+        for match in VND_AMOUNT_RE.finditer(text)
+    ]
 
 
 def normalize_number_token(raw: str) -> str:
@@ -49,7 +68,7 @@ def parse_numeric_scalar(value: Any) -> float | None:
     cleaned = value.strip().rstrip("%").strip()
     if not cleaned:
         return None
-    if GROUPED_THOUSANDS_RE.fullmatch(cleaned):
+    if not value.strip().endswith("%") and GROUPED_THOUSANDS_RE.fullmatch(cleaned):
         return float(re.sub(r"[.,]", "", cleaned))
     try:
         return float(cleaned.replace(",", "."))
@@ -100,14 +119,16 @@ def resolve_statutory_cit_rate(
     law_text: str,
     explicit_rate: float | None = None,
     *,
+    revenue_tier: str | None = None,
     allow_standard_without_revenue_when_sme_present: bool = True,
 ) -> float | None:
     """Resolve CIT rate (%) from explicit input or statutory revenue brackets in retrieved law."""
-    if explicit_rate is not None and 0 < explicit_rate <= 100:
-        return explicit_rate * 100 if explicit_rate < 1 else explicit_rate
+    # All callers supply percentage points, including values below one percent.
+    if explicit_rate is not None:
+        return explicit_rate if 0 < explicit_rate <= 100 else None
 
     # Imported here: legal_params builds on the number helpers of this module.
-    from app.core.legal_params import parse_rate_schedule, rate_for_revenue
+    from app.core.legal_params import parse_rate_schedule, rate_for_revenue, rate_for_tier
 
     if not (law_text or "").strip():
         return None
@@ -115,8 +136,21 @@ def resolve_statutory_cit_rate(
     schedule = parse_rate_schedule(law_text)
     if revenue_vnd is not None:
         return rate_for_revenue(schedule, revenue_vnd)
+    if revenue_tier:
+        return rate_for_tier(schedule, revenue_tier)
     if schedule.general_rate is not None and (
         not schedule.brackets or allow_standard_without_revenue_when_sme_present
     ):
         return schedule.general_rate
     return None
+
+
+def taxable_from_revenue(revenue: float, deductible: float, other: float, exempt: float, loss: float) -> float:
+    return max(revenue - deductible + other - exempt - loss, 0.0)
+
+
+def tax_before_reductions(taxable: float, rate_pct: float) -> Decimal:
+    """Compute once in percentage points. Each output contract applies its own rounding."""
+    if taxable < 0 or not 0 < rate_pct <= 100:
+        raise ValueError("Invalid tax base or percentage")
+    return Decimal(str(taxable)) * Decimal(str(rate_pct)) / 100

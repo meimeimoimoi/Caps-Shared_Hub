@@ -1,6 +1,7 @@
+from dataclasses import dataclass
 from datetime import date
 import re
-from typing import Any, List, Literal, Optional  # noqa: UP035
+from typing import get_args, Any, List, Literal, Optional  # noqa: UP035
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -8,6 +9,33 @@ from app.config import settings
 from app.schemas.statuses import AnswerStatus, ScopeResult
 
 RevenueTier = Literal["UNDER_3B", "FROM_3B_TO_50B", "OVER_50B"]
+
+@dataclass(frozen=True)
+class RevenueBand:
+    """Inclusive limits in whole VND, derived only from the validated UI tier contract."""
+
+    minimum: int
+    maximum: int | None
+    label: str
+
+
+def revenue_band(tier: str | None) -> RevenueBand | None:
+    code = (tier or "").strip().upper()
+    if code not in get_args(RevenueTier):
+        return None
+    unit = 10**9
+    match code.split("_"):
+        case ["UNDER", value]:
+            high = int(value.removesuffix("B"))
+            return RevenueBand(0, high * unit - 1, f"dưới {high} tỷ đồng/năm")
+        case ["FROM", first, "TO", last]:
+            low, high = int(first.removesuffix("B")), int(last.removesuffix("B"))
+            return RevenueBand(low * unit, high * unit, f"từ {low} đến {high} tỷ đồng/năm")
+        case ["OVER", value]:
+            low = int(value.removesuffix("B"))
+            return RevenueBand(low * unit + 1, None, f"trên {low} tỷ đồng/năm")
+    return None
+
 
 SuggestedActionType = Literal[
     "TRANSFER_TO_DRAFT",

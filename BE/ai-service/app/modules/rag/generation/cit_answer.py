@@ -1,7 +1,7 @@
 """Render simple annual estimates from validated amounts and period-filtered evidence."""
 from app.modules.rag.calculation.cit_calculator import CitEstimate, estimate_cit
 
-from app.core.cit_math import format_vnd_human
+from app.core.cit_math import format_vnd_human, taxable_from_revenue
 from app.core.legal_params import parse_rate_schedule
 from app.modules.rag.generation.formatting import (
     _ModelAnswer, _format_three_part_answer, _outcome, build_citations,
@@ -9,7 +9,6 @@ from app.modules.rag.generation.formatting import (
 from app.modules.rag.query.cit_conversation import CitCase
 from app.modules.rag.retrieval.rate_selector import _is_rate_definition_chunk
 from app.modules.rag.retrieval.retriever import is_cit_base, is_cit_method
-from app.modules.rag.tools.cit_tools import taxable_from_revenue
 from app.schemas.statuses import AnswerStatus
 
 
