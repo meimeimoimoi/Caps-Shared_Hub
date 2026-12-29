@@ -17,6 +17,14 @@ Khi phân loại phạm vi bằng Qwen, các nhãn được lấy cùng kết qu
 
 Chạy `python -m pytest tests/eval/test_cit_conversation.py -q` để kiểm tra cách dùng nhãn và xử lý khi mất kết nối. Đặt `RUN_CIT_OLLAMA_EVAL=1` để kiểm tra thêm với Ollama. Các bài kiểm thử mô phỏng không đo được độ chính xác của model.
 
+## Truy xuất và kiểm chứng câu hỏi nhiều ý
+
+Với mỗi ý, hệ thống đối chiếu chủ đề và cụm từ do Qwen tách ra với câu hỏi đã lọc, sau đó tìm nguồn trong cùng kỳ thuế. Với câu hỏi thông thường, tìm kiếm kết hợp từ khóa và vector để tránh chạy lại mô hình xếp hạng cho từng ý. Câu hỏi đích danh văn bản, nhiều kỳ, tính tiền hoặc xử lý sắc thuế khác vẫn dùng luồng truy xuất chuyên biệt. Các ý chia sẻ giới hạn số đoạn và số ký tự hiện có.
+
+Qwen trả các kết luận có đánh số trong một lần sinh. Mỗi kết luận phải dẫn đúng nhóm nguồn của ý đó và kèm trích đoạn kiểm chứng được. Hệ thống kiểm tra con số, điều kiện, trích dẫn, câu hỏi bị lặp và chỉ thử sửa các ý chưa đạt tối đa một lần. Nếu chỉ một phần có căn cứ, API trả \`ANSWERED\` kèm giới hạn ở từng ý còn thiếu. Nếu không xác minh được ý nào, API trả \`REJECTED\`. Giao diện cần hiển thị toàn bộ nội dung vì \`ANSWERED\` không đảm bảo tất cả các ý đều có căn cứ.
+
+Chạy \`python -m pytest tests/eval/test_multipart_chat.py -q\` để kiểm tra riêng. Đặt \`RUN_MULTIPART_RAG_EVAL=1\` để chạy thêm hội thoại thật với Qwen và Qdrant local có văn bản TNDN đã duyệt cho năm 2026. Kết quả phụ thuộc dữ liệu được lập chỉ mục. Không cần đặt biến này khi triển khai.
+
 ## Hội thoại tính thuế TNDN theo năm
 
 Biến môi trường `CIT_CONVERSATION_MODE` nhận ba giá trị. `active` là mặc định, `shadow` chạy phân loại và ghi log thời gian nhưng vẫn trả lời theo luồng cũ, `off` bỏ qua phân loại. Khi thay đổi biến, khởi động lại tiến trình với cấu hình mới.
