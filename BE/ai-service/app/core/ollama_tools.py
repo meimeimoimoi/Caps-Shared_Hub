@@ -300,7 +300,7 @@ def invoke_ollama_structured(
     *,
     timeout_seconds: float | None = None,
     num_ctx: int | None = None,
-    num_predict: int = 512,
+    num_predict: int | None = None,
     deadline: float | None = None,
 ) -> T:
     """Invoke Ollama /api/chat with native JSON-schema structured output validation."""
@@ -325,7 +325,7 @@ def invoke_ollama_structured(
             "temperature": 0.0,
             "seed": settings.OLLAMA_SEED,
             "num_ctx": effective_num_ctx,
-            "num_predict": num_predict,
+            "num_predict": settings.OLLAMA_STRUCTURED_TOKENS if num_predict is None else num_predict,
         },
     }
     if is_qwen3_model():

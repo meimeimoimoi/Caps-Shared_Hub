@@ -87,7 +87,7 @@ class ScopeRouterFastPathTests(unittest.TestCase):
 
     def test_fast_path_setting_default_and_scope_llm_model_budget(self):
         self.assertTrue(settings.SCOPE_ROUTER_FAST_PATH_ENABLED)
-        self.assertEqual(scope_llm_model.bound.num_predict, 192)
+        self.assertEqual(scope_llm_model.bound.num_predict, settings.RAG_SCOPE_TOKENS)
         self.assertEqual(scope_llm_model.bound.num_ctx, settings.OLLAMA_NUM_CTX)
         self.assertEqual(scope_llm_model.bound.num_ctx, 6144)
 

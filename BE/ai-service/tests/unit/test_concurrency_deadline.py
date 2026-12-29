@@ -154,7 +154,7 @@ def test_run_with_total_timeout_subtracts_semaphore_wait_and_skips_fn_when_expir
 
 def test_invoke_chat_ollama_clamps_timeout_preserves_seed_and_maps_requests_timeout(monkeypatch):
     client = create_chat_ollama(192)
-    assert scope_llm_model.bound.num_predict == 192
+    assert scope_llm_model.bound.num_predict == settings.RAG_SCOPE_TOKENS
     assert scope_llm_model.bound.num_ctx == settings.OLLAMA_NUM_CTX
 
     captured_timeouts: list[float | int | None] = []
