@@ -150,7 +150,17 @@ export interface ApplicationDocument {
   uploadedAt?: string
 }
 
+/** EV-01 identity image sent with the application; opened only by the reviewer holding the claim */
+export interface IdentityImage {
+  id: string
+  kind: 'IDENTITY_FRONT' | 'IDENTITY_BACK' | 'PASSPORT' | 'RESIDENCE'
+  uploadedAt: string
+  submittedAt: string | null
+}
+
 export interface ApplicationDetail extends ExpertApplication {
+  /** EV-01 identity images, kept apart from the documents (no file names) */
+  identity?: IdentityImage[]
   birthDate: string
   jobTitle: string
   company: string
@@ -251,10 +261,7 @@ export interface CriterionDeclaration {
 /* Gate 1 (eligibility) is decided per expert from EV-01…EV-06; the outcome is derived from the results.
  * NOT_APPLICABLE is allowed only on the criteria the policy lists and counts as PASS */
 export type EligibilityResult =
-  | 'PASS'
-  | 'FAIL'
-  | 'NEED_MORE_INFORMATION'
-  | 'NOT_APPLICABLE'
+  'PASS' | 'FAIL' | 'NEED_MORE_INFORMATION' | 'NOT_APPLICABLE'
 export type EligibilityOutcome =
   'ELIGIBLE' | 'NOT_ELIGIBLE' | 'NEED_MORE_INFORMATION'
 
@@ -287,9 +294,7 @@ export type FinalApprovalDecision = 'APPROVE' | 'RETURN_FOR_REVIEW'
 export type ServiceAccessAction = 'SUSPEND' | 'REINSTATE'
 export type CompetencyResult = 'PASS' | 'FAIL' | 'NEED_MORE_INFORMATION'
 export type CompetencyOutcome =
-  | 'PENDING_FINAL_APPROVAL'
-  | 'NEED_MORE_INFORMATION'
-  | 'FAIL'
+  'PENDING_FINAL_APPROVAL' | 'NEED_MORE_INFORMATION' | 'FAIL'
 
 /** One qualification in the Gate 2 queue */
 export interface QualificationRow {

@@ -1,7 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   addQualificationFile,
-  addQualificationLink,
   saveCompetencyDescription,
   setEvidenceCompetencies,
   submitQualification,
@@ -52,13 +51,8 @@ export function useQualification(id: string) {
     refetchOnWindowFocus: true,
   })
   const upload = useMutation({
-    mutationFn: (input: { file: File; competencies: string[] }) =>
-      addQualificationFile(id, input.file, input.competencies),
-    onSuccess: refresh,
-  })
-  const addLink = useMutation({
-    mutationFn: (input: { url: string; competencies: string[] }) =>
-      addQualificationLink(id, input.url, input.competencies),
+    mutationFn: (input: { file: File; competencies: string[]; onProgress?: (percent: number) => void }) =>
+      addQualificationFile(id, input.file, input.competencies, input.onProgress),
     onSuccess: refresh,
   })
   const tie = useMutation({
@@ -83,5 +77,5 @@ export function useQualification(id: string) {
     mutationFn: (note: string) => supplementQualification(id, note),
     onSuccess: refresh,
   })
-  return { ...query, upload, addLink, tie, describe, submit, remove, supplement }
+  return { ...query, upload, tie, describe, submit, remove, supplement }
 }

@@ -21,7 +21,9 @@ vm.runInThisContext(`(function(module,exports){${readinessCode}\n})`)(readinessM
 const registrationConstants = { exports: {} }
 const constantsCode = ts.transpileModule(fs.readFileSync(new URL('../src/features/expert-registration/constants.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText
 vm.runInThisContext(`(function(module,exports){${constantsCode}\n})`)(registrationConstants, registrationConstants.exports)
+let signingData = { enabled: false }
 const dependencies = {
+  './SigningPanel': { useSigning: () => ({ query: { data: signingData } }), SigningPanel: () => 'agreement-panel' },
   'react-i18next': { useTranslation: (namespace) => ({ t: (key) => translate(namespace, key) }), Trans: () => null },
   '@/components/ui/layout/page-header': { PageHeader: ({ title, badge }) => element('header', null, title, badge) },
   'react-router-dom': { Link: ({ to, children, ...props }) => element('a', { href: to, ...props }, children) },
@@ -176,6 +178,18 @@ test('suspension without an access reason does not reuse an unrelated decision n
 const approvedService = { serviceId: 'verification', qualificationStatus: 'APPROVED_FOR_SERVICE', pricing: null, availability: false, bookingAllowed: false, reasons: ['PRICING_PENDING', 'CAPACITY_NOT_SET'] }
 const approvedContext = { applicationStatus: 'ELIGIBLE', portalAccess: { allowed: true, capabilities: ['application.view', 'services.manage'] }, services: [approvedService] }
 const approved = (context = approvedContext, state = {}) => render(undefined, { stage: 'approved', approvedSetup: { serviceCode: 'verification', context, loading: false, failed: false, ...state } })
+
+test('unsigned demo experts see the agreement before service setup', () => {
+  signingData = { enabled: true, digest: 'test' }
+  try {
+    const html = approved()
+    assert.ok(html.includes('agreement-panel'))
+    assert.ok(!html.includes('href="/expert/availability"'))
+    assert.ok(!html.includes('href="/expert/pricing"'))
+  } finally {
+    signingData = { enabled: false }
+  }
+})
 
 test('approval shows only missing setup steps and leads to the exact pricing page first', () => {
   const html = approved()

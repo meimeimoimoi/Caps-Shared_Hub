@@ -140,7 +140,7 @@ export default function ExpertQualificationPage() {
   const preparing = data.status === 'PREPARING'
   // Gate 2 and final approval read as one review to the expert; evidence is locked meanwhile (D4, D5)
   const underReview = isQualificationUnderReview(data.status)
-  const busy = q.upload.isPending || q.remove.isPending || q.supplement.isPending || q.addLink.isPending || q.tie.isPending || q.describe.isPending || q.submit.isPending
+  const busy = q.upload.isPending || q.remove.isPending || q.supplement.isPending || q.tie.isPending || q.describe.isPending || q.submit.isPending
 
   const blocker = supplementBlocker(data, note, editorState.dirty, busy || editorState.pending)
   const history = applicantQualificationHistory(data)

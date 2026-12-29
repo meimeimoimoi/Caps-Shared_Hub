@@ -14,6 +14,7 @@ import type {
   ExpertViolations,
   ExcuseRequest,
   CriterionDeclaration,
+  IdentityImage,
   InformationRounds,
   ReviewClaimState,
   ScreeningPointAction,
@@ -100,11 +101,14 @@ interface ReviewApplication {
   claim?: ReviewClaimState
   rounds?: InformationRounds
   screening?: ScreeningRun | null
+  identity?: IdentityImage[] | null
 }
 
 const toQueueRow = (a: ReviewQueueItem): ExpertApplication => ({
   id: a.id,
-  name: a.displayName ?? (a.applicantUserId || `#${a.id.slice(0, 8).toUpperCase()}`),
+  name:
+    a.displayName ??
+    (a.applicantUserId || `#${a.id.slice(0, 8).toUpperCase()}`),
   years: a.yearsExperience ?? 0,
   aiFlags: a.openScreeningPoints ?? 0,
   screeningStatus: a.screeningStatus ?? null,
@@ -133,6 +137,7 @@ function toDetail(a: ReviewApplication): ApplicationDetail {
     fields: p.fields,
     highlights: p.highlights ?? '',
     screening: a.screening ?? null,
+    identity: a.identity ?? [],
     documents: a.evidence.map((e) => ({
       code: e.code,
       name: e.sourceUrl || e.fileName,
@@ -207,6 +212,14 @@ export async function getEvidenceFile(id: string, evidenceId: string) {
   })
 }
 
+/** One EV-01 identity image for on-screen viewing; needs the claim and a passkey check, and each open is logged */
+export async function getIdentityImage(id: string, docId: string) {
+  return api.get<Blob>(`${REVIEW_BASE}/${id}/identity/${docId}`, {
+    responseType: 'blob',
+    timeout: 60_000,
+  })
+}
+
 /** Records the Gate 1 decision; the server derives the outcome from the results */
 export async function decideEligibility(
   id: string,
@@ -221,7 +234,9 @@ export async function decideEligibility(
 
 /** Takes the application from the shared queue; REVIEW_CLAIMED when another reviewer won */
 export async function claimApplication(id: string): Promise<ApplicationDetail> {
-  const res = await api.post<Envelope<ReviewApplication>>(`${REVIEW_BASE}/${id}/claim`)
+  const res = await api.post<Envelope<ReviewApplication>>(
+    `${REVIEW_BASE}/${id}/claim`
+  )
   return toDetail(res.data)
 }
 
@@ -266,7 +281,8 @@ export async function assignSupplementGroup(
 
 /* ── Expert management: one row per Expert–Service past final approval ── */
 const MANAGED = '/api/v1/admin/experts/managed'
-const SERVICE_ACCESS = (id: string) => `/api/v1/admin/experts/approvals/${id}/service-access`
+const SERVICE_ACCESS = (id: string) =>
+  `/api/v1/admin/experts/approvals/${id}/service-access`
 
 interface ManagedExpert {
   id: string
@@ -285,7 +301,13 @@ interface ManagedExpert {
   activeCases: number
   approvedAt: string | null
   competencyReviewer: string | null
-  history: { actor: string; fromStatus: string | null; toStatus: string; note: string | null; at: string }[]
+  history: {
+    actor: string
+    fromStatus: string | null
+    toStatus: string
+    note: string | null
+    at: string
+  }[]
 }
 
 /** Approved services count as active only when the Marketplace can list them (priced, accepting, capacity) */
@@ -311,14 +333,21 @@ const historyText = (h: ManagedExpert['history'][number]) => {
     h.fromStatus === 'SUSPENDED' && h.toStatus === 'APPROVED_FOR_SERVICE'
       ? 'reinstated'
       : (HISTORY_KEYS[h.toStatus as keyof typeof HISTORY_KEYS] ?? 'changed')
-  const text = i18n.t(`experts.historyText.${key}`, { ns: 'admin', status: h.toStatus })
-  return h.note ? `${text} ${i18n.t('experts.historyText.note', { ns: 'admin', note: h.note })}` : text
+  const text = i18n.t(`experts.historyText.${key}`, {
+    ns: 'admin',
+    status: h.toStatus,
+  })
+  return h.note
+    ? `${text} ${i18n.t('experts.historyText.note', { ns: 'admin', note: h.note })}`
+    : text
 }
 
 /** SYSTEM and ADMIN are placeholders from the API for actors without a name */
 const historyActor = (actor: string) =>
   actor === 'SYSTEM' || actor === 'ADMIN'
-    ? i18n.t(`experts.actor.${actor === 'SYSTEM' ? 'system' : 'admin'}`, { ns: 'admin' })
+    ? i18n.t(`experts.actor.${actor === 'SYSTEM' ? 'system' : 'admin'}`, {
+        ns: 'admin',
+      })
     : actor
 
 const toExpert = (m: ManagedExpert): Expert => ({
@@ -336,9 +365,16 @@ const toExpert = (m: ManagedExpert): Expert => ({
   capacity: m.capacity,
   approvedAt: m.approvedAt ?? '',
   experienceYears: m.yearsExperience ?? 0,
-  schedule: i18n.t(m.acceptingRequests ? 'experts.accepting.on' : 'experts.accepting.off', { ns: 'admin' }),
+  schedule: i18n.t(
+    m.acceptingRequests ? 'experts.accepting.on' : 'experts.accepting.off',
+    { ns: 'admin' }
+  ),
   reviewer: m.competencyReviewer ?? '—',
-  history: m.history.map((h) => ({ at: h.at, actor: historyActor(h.actor), text: historyText(h) })),
+  history: m.history.map((h) => ({
+    at: h.at,
+    actor: historyActor(h.actor),
+    text: historyText(h),
+  })),
 })
 
 export async function getExperts(signal?: AbortSignal) {
@@ -371,18 +407,33 @@ export async function setExpertServiceStatus(
 }
 
 /** Takes one field off the expert's profile (reason required); the server refuses one an approved service needs */
-export async function revokeExpertField(profileId: string, field: string, reason: string) {
+export async function revokeExpertField(
+  profileId: string,
+  field: string,
+  reason: string
+) {
   await api.post(`${MANAGED}/${profileId}/fields/${field}/revoke`, { reason })
 }
 
-const VIOLATIONS = (expertId: string) => `/api/v1/admin/experts/${expertId}/violations`
+const VIOLATIONS = (expertId: string) =>
+  `/api/v1/admin/experts/${expertId}/violations`
 
 /** Violation points of one expert (unanswered request or fix +1, late +1, withdrew +2, never delivered +3, counted 90 days) */
-export async function getExpertViolations(expertId: string, signal?: AbortSignal) {
+export async function getExpertViolations(
+  expertId: string,
+  signal?: AbortSignal
+) {
   if (isExpertDemo) {
-    return { points: 0, excusesLeft: 2, windowDays: 90, items: [] } satisfies ExpertViolations
+    return {
+      points: 0,
+      excusesLeft: 2,
+      windowDays: 90,
+      items: [],
+    } satisfies ExpertViolations
   }
-  const res = await api.get<Envelope<ExpertViolations>>(VIOLATIONS(expertId), { signal })
+  const res = await api.get<Envelope<ExpertViolations>>(VIOLATIONS(expertId), {
+    signal,
+  })
   return res.data
 }
 
@@ -418,16 +469,26 @@ export async function declineExcuse(
 /** Excuse requests from every expert waiting for a decision, oldest first */
 export async function getExcuseRequests(signal?: AbortSignal) {
   if (isExpertDemo) return [] satisfies ExcuseRequest[]
-  const res = await api.get<Envelope<ExcuseRequest[]>>('/api/v1/admin/experts/excuse-requests', {
-    signal,
-  })
+  const res = await api.get<Envelope<ExcuseRequest[]>>(
+    '/api/v1/admin/experts/excuse-requests',
+    {
+      signal,
+    }
+  )
   return res.data
 }
 
 /** One evidence file of an excuse request, as a blob the page saves or opens */
-export async function getExcuseFile(expertId: string, reviewCaseId: string, fileId: string) {
-  return api.get<Blob>(`${VIOLATIONS(expertId)}/${reviewCaseId}/files/${fileId}`, {
-    responseType: 'blob',
-    timeout: 60_000,
-  })
+export async function getExcuseFile(
+  expertId: string,
+  reviewCaseId: string,
+  fileId: string
+) {
+  return api.get<Blob>(
+    `${VIOLATIONS(expertId)}/${reviewCaseId}/files/${fileId}`,
+    {
+      responseType: 'blob',
+      timeout: 60_000,
+    }
+  )
 }

@@ -6,6 +6,7 @@ import {
   History,
   Inbox,
   Layers,
+  SlidersHorizontal,
   UserRound,
 } from 'lucide-react'
 import { AppHeader } from '@/components/ui/layout/app-header'
@@ -17,7 +18,7 @@ import { useDialogMotion } from '@/components/ui/motion'
 import { queuePath } from '@/features/reviewer/queueContext'
 import { useReviewerCounts } from '@/features/reviewer/useReviewerQueue'
 import { fieldKeys, getPendingFieldChanges } from '@/features/expert-fields/api/fieldsApi'
-import { useAccount } from '@/features/auth'
+import { hasAnyPermission, Permission, useAccount, useAuthStore } from '@/features/auth'
 import { StaffPasskeyPanel } from '@/features/auth/components/StaffPasskeyPanel'
 import { useNotifications } from '@/features/notifications'
 
@@ -31,6 +32,7 @@ function ReviewerShell() {
   const bell = useNotifications({ staffAccountPath: '/reviewer/account' })
   const location = useLocation()
   const account = useAccount('reviewer')
+  const user = useAuthStore((s) => s.user)
   const [collapsed, setCollapsed] = useState(false)
   const drawer = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
@@ -98,6 +100,19 @@ function ReviewerShell() {
           icon: <History size={18} />,
           active: isHistory,
         },
+        // Development-only FIX-06 fixture, like the admin data-policy item.
+        ...(import.meta.env.DEV &&
+        hasAnyPermission(user, [Permission.PrivacyPolicyApprove, Permission.AccountClosureApprove])
+          ? [
+              {
+                id: 'data-policy',
+                to: '/reviewer/data-policy',
+                label: 'Chính sách bảo vệ dữ liệu',
+                icon: <SlidersHorizontal size={18} />,
+                active: location.pathname.endsWith('/data-policy'),
+              },
+            ]
+          : []),
       ],
     },
     {

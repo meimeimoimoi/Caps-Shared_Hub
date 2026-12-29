@@ -1,8 +1,10 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal } from '@/components/ui/feedback/modal'
 import type { Declaration } from '../../api/applicationApi'
+import { DocumentText, PrintDocument } from '../DocumentText'
 import { Trans, useTranslation } from 'react-i18next'
 import {
+  Check,
   Loader2,
   CircleCheck,
   ShieldCheck,
@@ -41,6 +43,8 @@ export interface SupportingDocumentsProps {
   onCriterionSelect: (criterion: string) => void
   onFilesSelected: (criterion: string, files: FileList | null) => void
   onRemoveFile: (criterion: string, index: number) => void
+  /** Replaces the file uploader of EV-01: identity images go to their own store */
+  identityPanel?: ReactNode
 }
 
 export function SupportingDocuments({
@@ -57,12 +61,24 @@ export function SupportingDocuments({
   onCriterionSelect,
   onFilesSelected,
   onRemoveFile,
+  identityPanel,
 }: SupportingDocumentsProps) {
   const { t } = useTranslation('expertRegistration')
   const format = useFormatters()
   const [showCommitment, setShowCommitment] = useState(false)
   const openCommitment = () => setShowCommitment(true)
   const conduct = declarations.find((d) => d.code === 'PROFESSIONAL_CONDUCT')
+  const sections = conduct?.text.split(/\r?\n\r?\n/) ?? []
+  const grouped = sections.length === 2
+  const printText = grouped
+    ? [
+        t('criteria.ethics'),
+        sections[0],
+        '',
+        t('criteria.confidentiality'),
+        sections[1],
+      ].join('\n')
+    : (conduct?.text ?? '')
   const conductAgreed = !!conduct && agreed.includes(conduct.code)
   const documentCriteria = criteria.filter(
     (c) => !DECLARED_CRITERIA.includes(evidenceCode(c))
@@ -71,6 +87,9 @@ export function SupportingDocuments({
     ? activeCriterion
     : documentCriteria[0]!
   const key = criterionKey(selectedCriterion)
+  const showIdentity =
+    !!identityPanel && evidenceCode(selectedCriterion) === 'EV-01'
+  const compactPanel = showIdentity || !!files[selectedCriterion]?.length
   const title = key ? t(key) : selectedCriterion
   const helpKey = key ? CRITERION_HELP[key] : undefined
   const requiredGroups = criteria.filter((c) =>
@@ -90,16 +109,26 @@ export function SupportingDocuments({
     !!requested && !(criterion in requested)
 
   const root = useRef<HTMLDivElement>(null)
-  const scrollSnapshot = useRef<{ element: Element; top: number; left: number }[]>([])
+  const scrollSnapshot = useRef<
+    { element: Element; top: number; left: number }[]
+  >([])
   const selectCriterion = (criterion: string) => {
     if (criterion === selectedCriterion) return
     // Preserve every scrolling ancestor, including the document, before changing panel content.
     const elements = new Set<Element>()
     if (document.scrollingElement) elements.add(document.scrollingElement)
-    for (let element: HTMLElement | null = root.current; element; element = element.parentElement) {
+    for (
+      let element: HTMLElement | null = root.current;
+      element;
+      element = element.parentElement
+    ) {
       if (element.scrollHeight > element.clientHeight) elements.add(element)
     }
-    scrollSnapshot.current = [...elements].map(element => ({ element, top: element.scrollTop, left: element.scrollLeft }))
+    scrollSnapshot.current = [...elements].map((element) => ({
+      element,
+      top: element.scrollTop,
+      left: element.scrollLeft,
+    }))
     onCriterionSelect(criterion)
   }
   useLayoutEffect(() => {
@@ -115,7 +144,10 @@ export function SupportingDocuments({
       {heading && (
         <div className="expert-documents-heading expert-registration-title-row">
           {heading}
-          <HelpTip className="expert-registration-title-help" label={t('helpFor', { label: t('documents.sectionTitle') })}>
+          <HelpTip
+            className="expert-registration-title-help"
+            label={t('helpFor', { label: t('documents.sectionTitle') })}
+          >
             {t('documents.lead')}
           </HelpTip>
         </div>
@@ -188,8 +220,13 @@ export function SupportingDocuments({
                   }
                   onClick={() => selectCriterion(c)}
                 >
-                  <span className="expert-doc-nav-label" title={t(criterionKey(c)!)}>
-                    {evidenceCode(c) === 'EV-03' ? t('documents.developmentTab') : t(criterionKey(c)!)}
+                  <span
+                    className="expert-doc-nav-label"
+                    title={t(criterionKey(c)!)}
+                  >
+                    {evidenceCode(c) === 'EV-03'
+                      ? t('documents.developmentTab')
+                      : t(criterionKey(c)!)}
                     {(isRequired(c) || isDeclared(c)) && (
                       <span className="text-danger" aria-hidden="true">
                         {' '}
@@ -204,7 +241,15 @@ export function SupportingDocuments({
                     )}
                   </span>
                   <span className="expert-doc-nav-count">
-                    {uploading ? <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : done ? <CircleCheck size={13} aria-hidden="true" /> : null}
+                    {uploading ? (
+                      <Loader2
+                        size={13}
+                        aria-hidden="true"
+                        className="animate-spin motion-reduce:animate-none"
+                      />
+                    ) : done ? (
+                      <CircleCheck size={13} aria-hidden="true" />
+                    ) : null}
                     {uploading
                       ? t('files.uploading')
                       : requested && !isLocked(c)
@@ -232,21 +277,21 @@ export function SupportingDocuments({
         {/* Main Content Area */}
         <section
           id="evidence-panel"
-          className="expert-pro-section expert-evidence-panel"
+          className={`expert-pro-section expert-evidence-panel ${compactPanel ? '!min-h-0 self-start' : ''}`}
           role="tabpanel"
           aria-labelledby={`evidence-tab-${criteria.indexOf(selectedCriterion)}`}
         >
           <div className="expert-pro-section-header">
             <h3 className="expert-pro-section-title">
               {title}
-              {isRequired(selectedCriterion) && (
+              {!showIdentity && isRequired(selectedCriterion) && (
                 <span className="text-danger ml-1" aria-hidden="true">
                   *
                 </span>
               )}
             </h3>
             <span
-              className={`registration-evidence-badge ${isRequired(selectedCriterion) ? 'text-accent-text bg-accent-soft' : 'text-fg-muted bg-sunken'}`}
+              className={`registration-evidence-badge ${showIdentity ? 'order-last ml-auto first-letter:uppercase' : ''} ${isRequired(selectedCriterion) ? 'text-accent-text bg-accent-soft' : 'text-fg-muted bg-sunken'}`}
             >
               {t(
                 isRequired(selectedCriterion)
@@ -257,7 +302,9 @@ export function SupportingDocuments({
             {/* What this group needs (EV-01…EV-05); accepted document types follow the approved policy */}
             <HelpTip label={t('helpFor', { label: title })}>
               {helpKey && <p className="!text-ex-ink !mb-2">{t(helpKey)}</p>}
-              <p className="text-ex-muted !mb-0">{t('documents.evidence')}</p>
+              <p className="text-ex-muted !mb-0">
+                {t(showIdentity ? 'identity.help' : 'documents.evidence')}
+              </p>
               <p className="!mt-2 !mb-0">
                 {t(
                   isRequired(selectedCriterion)
@@ -285,18 +332,22 @@ export function SupportingDocuments({
               {t('documents.lockedGroup')}
             </p>
           )}
-          <FileUploader
-            id={selectedCriterion}
-            centered
-            showFilePreview
-            categoryLabel={title}
-            error={formErrors[selectedCriterion]}
-            files={files[selectedCriterion] ?? []}
-            quota={uploadQuota}
-            disabled={isLocked(selectedCriterion)}
-            onFilesSelected={(f) => onFilesSelected(selectedCriterion, f)}
-            onRemoveFile={(i) => onRemoveFile(selectedCriterion, i)}
-          />
+          {showIdentity ? (
+            identityPanel
+          ) : (
+            <FileUploader
+              id={selectedCriterion}
+              centered
+              showFilePreview
+              categoryLabel={title}
+              error={formErrors[selectedCriterion]}
+              files={files[selectedCriterion] ?? []}
+              quota={uploadQuota}
+              disabled={isLocked(selectedCriterion)}
+              onFilesSelected={(f) => onFilesSelected(selectedCriterion, f)}
+              onRemoveFile={(i) => onRemoveFile(selectedCriterion, i)}
+            />
+          )}
         </section>
       </div>
       <section
@@ -373,103 +424,122 @@ export function SupportingDocuments({
             title={t('commitment.sectionTitle')}
             onClose={() => setShowCommitment(false)}
             footer={
-              conductAgreed ? (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => {
-                      onAgreedChange(conduct.code, false)
-                      setShowCommitment(false)
-                    }}
-                  >
-                    {t('commitment.withdraw')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => setShowCommitment(false)}
-                  >
-                    {t('commitment.close')}
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button
-                    type="button"
-                    className="btn btn-ghost"
-                    onClick={() => setShowCommitment(false)}
-                  >
-                    {t('commitment.later')}
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => {
-                      onAgreedChange(conduct.code, true)
-                      setShowCommitment(false)
-                    }}
-                  >
-                    {t('commitment.accept')}
-                  </button>
-                </>
-              )
+              <div className="flex w-full flex-wrap items-center justify-end gap-2 max-sm:gap-1.5">
+                <button
+                  type="button"
+                  className={`btn btn-ghost !min-h-11 !px-4 !text-sm ring-1 ring-(--ui-border) ring-inset max-sm:!px-2 ${conductAgreed ? 'text-danger' : ''}`}
+                  onClick={() => {
+                    if (conductAgreed) onAgreedChange(conduct.code, false)
+                    setShowCommitment(false)
+                  }}
+                >
+                  {t(
+                    conductAgreed ? 'commitment.withdraw' : 'commitment.later'
+                  )}
+                </button>
+                <PrintDocument
+                  compact
+                  title={t('commitment.sectionTitle')}
+                  text={printText}
+                />
+                <button
+                  type="button"
+                  className="btn btn-primary !min-h-11 !px-5 !text-sm max-sm:grow max-sm:!px-2"
+                  onClick={() => {
+                    if (!conductAgreed) onAgreedChange(conduct.code, true)
+                    setShowCommitment(false)
+                  }}
+                >
+                  {!conductAgreed && (
+                    <Check
+                      size={17}
+                      className="max-[380px]:hidden"
+                      aria-hidden="true"
+                    />
+                  )}
+                  {t(conductAgreed ? 'commitment.close' : 'commitment.accept')}
+                </button>
+              </div>
             }
           >
-            <div className="expert-commitment-full">
-              <div className="expert-commitment-details">
-              <section>
-                <div className="expert-commitment-section-heading">
-                  <h3>
-                    <ShieldCheck size={20} aria-hidden="true" />
-                    {t('criteria.ethics')}
-                  </h3>
-                  <HelpTip
-                    label={t('helpFor', { label: t('criteria.ethics') })}
-                  >
-                    {t('commitment.ethicsIntro')}
-                  </HelpTip>
+            {!grouped ? (
+              <DocumentText text={conduct.text} />
+            ) : (
+              <div className="expert-commitment-full">
+                <div className="expert-commitment-details">
+                  <section>
+                    <div className="expert-commitment-section-heading">
+                      <h3>
+                        <ShieldCheck size={20} aria-hidden="true" />
+                        {t('criteria.ethics')}
+                      </h3>
+                      <HelpTip
+                        label={t('helpFor', { label: t('criteria.ethics') })}
+                      >
+                        {t('commitment.ethicsIntro')}
+                      </HelpTip>
+                    </div>
+                    <ul className="list-disc space-y-2 pl-5">
+                      {sections[0].split(/\r?\n/).map((line, index) => {
+                        const item = ([1, 2, 3, 4, 5] as const)[index]
+                        const label =
+                          item && (`commitment.ethics${item}` as const)
+                        return (
+                          <li key={index}>
+                            {label &&
+                            t(label).replace(/<\/?b>/g, '') === line ? (
+                              <Trans
+                                t={t}
+                                i18nKey={label}
+                                components={{ b: <strong /> }}
+                              />
+                            ) : (
+                              line
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </section>
+                  <section>
+                    <div className="expert-commitment-section-heading">
+                      <h3>
+                        <LockKeyhole size={20} aria-hidden="true" />
+                        {t('criteria.confidentiality')}
+                      </h3>
+                      <HelpTip
+                        label={t('helpFor', {
+                          label: t('criteria.confidentiality'),
+                        })}
+                      >
+                        {t('commitment.privacyIntro')}
+                      </HelpTip>
+                    </div>
+                    <ul className="list-disc space-y-2 pl-5">
+                      {sections[1].split(/\r?\n/).map((line, index) => {
+                        const item = ([1, 2, 3, 4, 5] as const)[index]
+                        const label =
+                          item && (`commitment.privacy${item}` as const)
+                        return (
+                          <li key={index}>
+                            {label &&
+                            t(label).replace(/<\/?b>/g, '') === line ? (
+                              <Trans
+                                t={t}
+                                i18nKey={label}
+                                components={{ b: <strong /> }}
+                              />
+                            ) : (
+                              line
+                            )}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </section>
                 </div>
-                <ul className="list-disc space-y-2 pl-5">
-                  {([1, 2, 3, 4, 5] as const).map((i) => (
-                    <li key={i}>
-                      <Trans
-                        t={t}
-                        i18nKey={`commitment.ethics${i}`}
-                        components={{ b: <strong /> }}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-              <section>
-                <div className="expert-commitment-section-heading">
-                  <h3>
-                    <LockKeyhole size={20} aria-hidden="true" />
-                    {t('criteria.confidentiality')}
-                  </h3>
-                  <HelpTip
-                    label={t('helpFor', {
-                      label: t('criteria.confidentiality'),
-                    })}
-                  >
-                    {t('commitment.privacyIntro')}
-                  </HelpTip>
-                </div>
-                <ul className="list-disc space-y-2 pl-5">
-                  {([1, 2, 3, 4, 5] as const).map((i) => (
-                    <li key={i}>
-                      <Trans
-                        t={t}
-                        i18nKey={`commitment.privacy${i}`}
-                        components={{ b: <strong /> }}
-                      />
-                    </li>
-                  ))}
-                </ul>
-              </section>
               </div>
-            </div>
+            )}
           </Modal>
         </div>
       )}

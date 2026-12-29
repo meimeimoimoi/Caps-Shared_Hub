@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RegistrationJourney } from '@/features/expert-registration/components/RegistrationJourney'
+import { useSigning } from '@/features/expert-registration/components/SigningPanel'
 import { ApprovedSetup } from '@/features/expert-registration/components/ApprovedSetup'
 import { useExpertContext } from '@/features/expert-context'
 import { PageHeader } from '@/components/ui/layout/page-header'
@@ -21,6 +22,7 @@ const isKnownError = (code?: string): code is AvailabilityError =>
 export default function ExpertAvailabilityPage() {
   const { t } = useTranslation('expert')
   const context = useExpertContext()
+  const { blocked } = useSigning(!!context.data?.services.some(s => s.qualificationStatus === 'APPROVED_FOR_SERVICE'))
   const writeLock = useRef(false)
   const [saved, setSaved] = useState(false)
   const display = useExpertPresentation()
@@ -189,7 +191,7 @@ export default function ExpertAvailabilityPage() {
                       role="switch"
                       aria-checked={on}
                       aria-label={s.serviceName}
-                      disabled={busy || !s.canTurnOn}
+                      disabled={busy || blocked || !s.canTurnOn}
                       onClick={() => {
                         if (writeLock.current || busy) return
                         writeLock.current = true
