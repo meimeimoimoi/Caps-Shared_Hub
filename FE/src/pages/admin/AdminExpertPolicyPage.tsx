@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { useTableSort } from '@/hooks/useTableSort'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { Pagination } from '@/components/ui/navigation/pagination'
@@ -711,14 +712,12 @@ export default function AdminExpertPolicyPage() {
                     ))}
                   </tbody>
                 </table>
+              ) : history.isLoading ? (
+                <p role="status" className="text-fg-muted px-5 py-8 text-center text-sm">{t('common:loading')}</p>
+              ) : history.error ? (
+                <EmptyState tone="error" title={t('common:states.loadFailed')} />
               ) : (
-                <p className="text-fg-muted px-5 py-8 text-center text-sm">
-                  {history.isLoading
-                    ? t('common:loading')
-                    : history.error
-                      ? t('common:states.loadFailed')
-                      : t('admin:expertPolicy.history.empty')}
-                </p>
+                <EmptyState appearance="accent" title={t('admin:expertPolicy.history.empty')} />
               )}
             </div>
             {!history.isLoading && !history.error && historyPaged.total > 0 && (

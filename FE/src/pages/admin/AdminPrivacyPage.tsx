@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { PrivacyOperations } from '@/features/privacy/components/PrivacyOperations'
 import { ClosureQueue } from '@/features/privacy/components/ClosureQueue'
 import { useState } from 'react'
@@ -141,7 +142,7 @@ function PolicyPanel({ query, reviewer }: { query: ReturnType<typeof usePolicy>;
         {...editing} close={() => setEditing(undefined)} saved={saved} />}
       {review.isError && <p role="alert">Không thể duyệt. Kiểm tra quyền, phiên bản và thời gian báo trước. Nếu số liệu đã đổi, từ chối đề xuất và lập lại bản kiểm kê.</p>}
       {view === 'Chính sách' && data && (history ? <section className="space-y-3">
-        {!data.changes.length && <p>Chưa có thay đổi.</p>}
+        {!data.changes.length && <EmptyState appearance="accent" title="Chưa có thay đổi nào" />}
         {data.changes.map(change => {
           const entry = data.rules.find(row => row.rule.key === change.input.key)
           if (!entry) return null
@@ -163,7 +164,7 @@ function PolicyPanel({ query, reviewer }: { query: ReturnType<typeof usePolicy>;
                 Đề xuất giá trị cũ</button>}
           </article>
         })}
-      </section> : <>
+      </section> : !data.rules.length ? <EmptyState appearance="accent" title="Chưa có quy tắc bảo vệ dữ liệu" /> : <>
         <div className="overflow-x-auto rounded-xl border">
           <table className="w-full text-left text-sm">
             <thead className="bg-muted"><tr>{['Tham số', 'Mốc tính', 'Áp dụng', 'Phiên bản tham số', 'Hiệu lực', 'Mặc định', 'Giới hạn', ''].map(label =>

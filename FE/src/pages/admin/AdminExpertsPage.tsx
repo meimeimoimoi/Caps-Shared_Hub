@@ -306,8 +306,8 @@ export default function AdminExpertsPage() {
                       className="[&_.btn-secondary]:bg-accent [&_.btn-secondary]:text-on-accent [&_.btn-secondary]:border-transparent"
                     />
                   ) : (
-                    <EmptyState
-                      title={t('admin:experts.noResults')}
+                    <EmptyState appearance="accent"
+                      title={t(filtered ? 'admin:experts.noResults' : 'admin:experts.none')}
                       actions={
                         filtered ? (
                           <button

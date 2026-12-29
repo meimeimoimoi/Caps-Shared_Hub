@@ -150,7 +150,7 @@ export default function AdminQualificationsPage({
             <LoadError error={error} />
           ) : review ? undefined : (
             // Say which filter is empty and where earlier files are, instead of a bare "no files"
-            <EmptyState
+            <EmptyState appearance="accent"
               title={
                 query.trim()
                   ? t('finalApproval.emptySearch', { query: query.trim() })

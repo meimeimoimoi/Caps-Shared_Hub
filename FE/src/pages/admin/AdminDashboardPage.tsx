@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import {
   useState,
   useCallback,
@@ -457,7 +458,7 @@ export default function AdminDashboardPage() {
                 ? t('dashboard.kpi.failed')
                 : loading
                   ? t('dashboard.loading')
-                  : t('dashboard.noData')
+                  : <EmptyState appearance="accent" title={t('dashboard.noData')} />
             }
             rows={moneyRows.map((r) => ({
               key: r.key,
@@ -502,6 +503,8 @@ export default function AdminDashboardPage() {
                   </li>
                 ))}
               </ul>
+            ) : !fees.isLoading && !fees.error ? (
+              <EmptyState appearance="accent" title={t('dashboard.upcoming.empty')} />
             ) : (
               <div
                 role="status"

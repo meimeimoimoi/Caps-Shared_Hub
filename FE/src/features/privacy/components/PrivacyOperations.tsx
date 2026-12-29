@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { IdentityQueue } from './IdentityQueue'
 import { ClosureQueue } from './ClosureQueue'
@@ -93,7 +94,7 @@ export function PrivacyOperations({ queue, canOperate, actor }: {
         <time>{date(row.at)}</time>
       </li>)}</ul>
     {canOperate && <RequestLog actor={actor} />}
-    {!events.length && <p>Chưa có lần chạy nào.</p>}
+    {!events.length && <EmptyState appearance="accent" title="Chưa có lần chạy nào" />}
   </section>
 }
 
@@ -115,7 +116,7 @@ function RequestLog({ actor }: { actor: string }) {
   return <section className="space-y-3">
     <section className="space-y-2 rounded-xl border p-4">
       <h2 className="font-semibold">Diễn tập sao lưu và phục hồi local</h2>
-      {!backup ? <p>Chưa có kết quả diễn tập.</p> : !backup.verified
+      {!backup ? <EmptyState appearance="accent" title="Chưa có kết quả diễn tập" /> : !backup.verified
         ? <p role="alert">Chưa xác minh được lần diễn tập gần nhất.</p>
         : <>
           <p>Đã kiểm tra phục hồi lúc {date(backup.at)} · {backup.bytes.toLocaleString('vi-VN')} byte dữ liệu mẫu</p>

@@ -422,8 +422,8 @@ export default function AdminReviewAssignmentsPage() {
                       className="[&_.btn-secondary]:bg-accent [&_.btn-secondary]:text-on-accent [&_.btn-secondary]:border-transparent"
                     />
                   ) : (
-                    <EmptyState
-                      title={t('admin:assignments.empty')}
+                    <EmptyState appearance="accent"
+                      title={t(filtered ? 'admin:assignments.noResults' : 'admin:assignments.empty')}
                       actions={
                         filtered ? (
                           <button

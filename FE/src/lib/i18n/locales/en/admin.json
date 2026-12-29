@@ -498,6 +498,7 @@
       "approvedAt": "Approved At",
       "service": "Service"
     },
+    "none": "No experts yet.",
     "noResults": "No Expert matches the filter.",
     "drawer": {
       "suspend": "Suspend service",
@@ -1612,6 +1613,7 @@
     "view": "View details",
     "viewLabel": "View {{name}}",
     "expertName": "Expert name: {{name}}",
+    "none": "No accounts yet.",
     "empty": "No accounts match these filters.",
     "drawer": {
       "phone": "Phone number",
@@ -2459,6 +2461,7 @@
     "until": "until {{time}}",
     "reassign": "Reassign",
     "done": "Review reassigned",
+    "noResults": "No reviews match these filters.",
     "empty": "No open reviews.",
     "pagination": "Review assignments pagination",
     "dialog": {

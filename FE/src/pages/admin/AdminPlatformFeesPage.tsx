@@ -876,7 +876,7 @@ export default function AdminPlatformFeesPage() {
             {query.error ? (
               <LoadError error={query.error} />
             ) : (
-              <EmptyState title={t('admin:platformFees.empty')} />
+              <EmptyState appearance="accent" title={t('admin:platformFees.empty')} />
             )}
           </div>
         )}

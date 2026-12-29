@@ -270,8 +270,8 @@ export default function AdminEscrowPage() {
                 <LoadError error={escrows.error} />
               </div>
             ) : !escrows.isLoading && !paged.rows.length ? (
-              <EmptyState
-                title={t('escrow.noMatch')}
+              <EmptyState appearance="accent"
+                title={t(filtered ? 'escrow.noMatch' : 'escrow.empty')}
                 actions={
                   filtered ? (
                     <button

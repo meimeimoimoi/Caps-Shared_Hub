@@ -130,7 +130,7 @@ export function ChatReports() {
             <LoadError error={list.error} />
           </div>
         ) : !rows.length ? (
-          <EmptyState
+          <EmptyState appearance="accent"
             title={t(
               status === 'open'
                 ? 'chatReports.none'

@@ -304,8 +304,8 @@ export default function AdminUsersPage() {
                         {users.error ? (
                           <LoadError error={users.error} />
                         ) : (
-                          <EmptyState
-                            title={t('users.empty')}
+                          <EmptyState appearance="accent"
+                            title={t(filtered ? 'users.empty' : 'users.none')}
                             actions={
                               filtered ? (
                                 <button

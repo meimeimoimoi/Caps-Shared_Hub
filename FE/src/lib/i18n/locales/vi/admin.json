@@ -492,6 +492,7 @@
       "approvedAt": "Ngày duyệt",
       "service": "Dịch vụ"
     },
+    "none": "Chưa có chuyên gia nào.",
     "noResults": "Không có chuyên gia nào khớp bộ lọc.",
     "drawer": {
       "suspend": "Tạm ngưng dịch vụ",
@@ -1602,6 +1603,7 @@
     "view": "Xem chi tiết",
     "viewLabel": "Xem chi tiết {{name}}",
     "expertName": "Tên chuyên gia: {{name}}",
+    "none": "Chưa có tài khoản nào.",
     "empty": "Không có tài khoản nào khớp bộ lọc.",
     "drawer": {
       "phone": "Số điện thoại",
@@ -2448,6 +2450,7 @@
     "until": "đến {{time}}",
     "reassign": "Chuyển người chấm",
     "done": "Đã chuyển người chấm",
+    "noResults": "Không có hồ sơ nào khớp bộ lọc.",
     "empty": "Không có hồ sơ đang mở.",
     "pagination": "Phân trang danh sách phân công",
     "dialog": {

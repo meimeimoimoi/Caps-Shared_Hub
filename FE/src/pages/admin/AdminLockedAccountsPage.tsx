@@ -164,7 +164,7 @@ export default function AdminLockedAccountsPage() {
         </p>
       ) : !locked.length ? (
         <section className="paper mt-5 py-8">
-          <EmptyState
+          <EmptyState appearance="accent"
             title={t(filtered ? 'listUi.noAccounts' : 'locked.none')}
             actions={
               filtered ? (

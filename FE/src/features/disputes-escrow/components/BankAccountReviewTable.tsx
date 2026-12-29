@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
 import { useCallback, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
@@ -253,9 +254,9 @@ export function BankAccountReviewTable({
                 <tr>
                   <td
                     colSpan={5}
-                    className="text-fg-muted px-5 py-16 text-center"
+                    className="px-5"
                   >
-                    {q ? t('bankReview.ui.noMatches') : t(`${copy}.empty`)}
+                    <EmptyState appearance="accent" title={q ? t('bankReview.ui.noMatches') : t(`${copy}.empty`)} />
                   </td>
                 </tr>
               )}

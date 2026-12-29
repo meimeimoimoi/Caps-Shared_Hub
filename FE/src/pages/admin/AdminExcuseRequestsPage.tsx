@@ -187,9 +187,9 @@ export default function AdminExcuseRequestsPage() {
                   {requests.isError ? (
                     <LoadError error={requests.error} />
                   ) : all.length > 0 ? (
-                    <EmptyState title={t('excuseRequests.noResults')} />
+                    <EmptyState appearance="accent" title={t('excuseRequests.noResults')} />
                   ) : (
-                    <EmptyState title={t('excuseRequests.empty')} />
+                    <EmptyState appearance="accent" title={t('excuseRequests.empty')} />
                   )}
                 </td>
               </tr>

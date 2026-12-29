@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -108,7 +109,7 @@ export default function AdminReviewChecklistsPage() {
       {showApproved && approved.data && (
         <section className="paper mt-5 overflow-x-auto">
           {!approved.data.length ? (
-            <p className="p-5">{t('templateApproval.approvedEmpty')}</p>
+            <EmptyState appearance="accent" title={t('templateApproval.approvedEmpty')} />
           ) : (
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="text-fg-muted">
@@ -154,7 +155,7 @@ export default function AdminReviewChecklistsPage() {
       {!id && !showApproved && queue.data && (
         <section className="paper divide-border-subtle mt-5 divide-y">
           {!queue.data.length && (
-            <p className="p-5">{t('templateApproval.empty')}</p>
+            <EmptyState appearance="accent" title={t('templateApproval.empty')} />
           )}
           {queue.data.map((item) => (
             <button
