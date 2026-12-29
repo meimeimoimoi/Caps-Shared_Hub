@@ -230,3 +230,199 @@ def test_app_has_no_literal_tax_decisions():
 ])
 def test_decision_audit_detects_regressions(source):
     assert list(_hardcoded_decisions(ast.parse(source)))
+
+
+NEGATED_SCOPE = "Tôi không hỏi ưu đãi đầu tư. Chi phí khấu hao dự án có được trừ khi tính thuế TNDN năm 2026 không?"
+
+
+def test_excluded_topic_is_not_an_automatic_refusal():
+    reply = SimpleNamespace(content='{"is_cit":true,"period_start":null,"period_end":null,"needs_clarification":false}')
+    with patch("app.modules.rag.query.router.invoke_chat_ollama", return_value=reply) as classify:
+        result = ScopeRouter.analyze(NEGATED_SCOPE, "2026", require_intent=True)
+    assert result.is_cit and result.period_start.year == 2026
+    classify.assert_called_once()
+
+
+def test_scope_timeout_does_not_become_a_business_refusal():
+    with patch("app.modules.rag.query.router.invoke_chat_ollama", side_effect=TimeoutError):
+        with pytest.raises(TimeoutError):
+            ScopeRouter.analyze(NEGATED_SCOPE, "2026", require_intent=True)
+
+
+@pytest.mark.skipif(not os.getenv("RUN_CIT_OLLAMA_EVAL"), reason="opt-in local Ollama")
+@pytest.mark.parametrize("question,expected", [
+    (NEGATED_SCOPE, True),
+    ("Doanh nghiệp mới đầu tư tại khu công nghệ cao có được ưu đãi miễn thuế theo dự án không?", False),
+    ("Doanh nghiệp khấu trừ thuế TNCN cho nhân viên như thế nào?", False),
+])
+def test_live_scope_uses_actual_request(question, expected):
+    result = ScopeRouter.analyze(question, "2026", require_intent=True)
+    assert result.is_cit is expected
+
+
+def test_ui_boundary_and_gaps_are_not_lost():
+    law = "\n".join(schedule())
+    assert resolve_statutory_cit_rate(3_000_000_000, law) == 12
+    assert resolve_statutory_cit_rate(3_000_000_001, law) == 18
+    assert resolve_statutory_cit_rate(None, law, revenue_tier="FROM_3B_TO_50B") is None
+    gap = schedule(2, 65)
+    gap[-1] = gap[-1].replace("trên 2", "trên 4")
+    assert rate_for_tier(parse_rate_schedule("\n".join(gap)), "FROM_3B_TO_50B") is None
+
+def test_structured_missing_goal_overrides_debt_words():
+    q = "Doanh nghiệp nợ thuế 7 tỷ trong kỳ."
+    intent = QueryIntent(tasks=("case",), goal="other", missing="debt_goal", tax_item="none",
+                         treatment="none", employee=False)
+    with query_intent(q, intent):
+        assert "(1)" in detect_missing_case_clarification(q, [])
+    with query_intent(q, intent.model_copy(update={"missing": "none"})):
+        assert detect_missing_case_clarification(q, []) is None
+
+
+def test_ambiguous_metadata_fails_validation():
+    from app.core.business_metadata import BusinessMetadata, metadata
+    raw = metadata.model_dump()
+    raw["draft_roles"]["tax_amount"].append("revenue")
+    with pytest.raises(ValidationError):
+        BusinessMetadata.model_validate(raw)
+
+
+def test_legacy_field_identifier_cannot_override_a_declared_role():
+    from app.modules.drafting.draft_postprocess import _reconcile_tax_amount_fields
+    schema = [{"id": "tax_amount", "semanticRole": "revenue"}, {"id": "result", "semanticRole": "tax_amount"}]
+    values = {"tax_amount": 700}
+    _reconcile_tax_amount_fields(values, {"tax_amount": 700}, schema, {"calculated_tax_amount": 35})
+    assert values == {"tax_amount": 700, "result": 35}
+
+
+def test_general_rate_lookup_does_not_request_company_revenue():
+    q = "Công ty tôi muốn tìm hiểu biểu thuế suất chung."
+    intent = QueryIntent(tasks=("lookup",), goal="rate", missing="none",
+                         tax_item="none", treatment="none", employee=False)
+    hits = [SimpleNamespace(payload={"text_content": c}) for c in schedule()]
+    with query_intent(q, intent):
+        assert detect_missing_case_clarification(q, hits) is None
+
+
+def test_document_variants_follow_declared_type_or_code():
+    assert resolve_document_metadata("12/2030/QH20", "Nghị quyết về doanh nghiệp", None) == ("Nghị quyết Quốc hội", 2)
+    assert resolve_document_metadata("12/2030/QH20", "", "Bộ luật") == ("Bộ luật", 2)
+    assert resolve_document_metadata("12/2030/QĐ-TTg", "", None) == ("Quyết định Thủ tướng", 5)
+
+
+@pytest.mark.parametrize("seats,expected", [(7, "0 đồng"), (8, "200 triệu đồng")])
+def test_car_fallback_and_tool_use_the_same_source_seat_limit(seats, expected):
+    from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
+    from app.modules.rag.tools.cap_tools import CarDepreciationCapArgs, _execute_car_depreciation_cap
+
+    text = f"Ô tô từ {seats} chỗ ngồi trở xuống có nguyên giá vượt trên 2 tỷ đồng."
+    hits = [SimpleNamespace(payload={"text_content": text})]
+    question = "Ô tô 8 chỗ nguyên giá 3 tỷ, khấu hao 5 năm"
+    args = CarDepreciationCapArgs(original_cost=3e9, seat_count=8, depreciation_years=5)
+    result = _execute_car_depreciation_cap(args, TaxToolContext.from_chunks(question, hits))
+    assert result.expected_tax_label == expected
+    assert compute_cap_excess_hint(question, hits) == result
+
+
+def test_welfare_fallback_tracks_source_and_abstains_on_conflict():
+    from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
+
+    question = "Lương bình quân tháng 100 triệu, chi phúc lợi 350 triệu"
+    hits = [SimpleNamespace(payload={"text_content": f"Chi phúc lợi không quá {n} tháng lương."})
+            for n in (2, 3)]
+    assert compute_cap_excess_hint(question, hits[:1]).expected_tax_label == "150 triệu đồng"
+    assert compute_cap_excess_hint(question, hits[1:]).expected_tax_label == "50 triệu đồng"
+    assert compute_cap_excess_hint(question, hits) is None
+    assert compute_cap_excess_hint(question, []) is None
+
+
+def test_draft_explains_bracket_membership_instead_of_comparing_to_constant():
+    from app.modules.drafting.calculation_note import build_calculation_note
+
+    data = {"applicable_tax_rate_percent": 23, "calculated_taxable_income": 100, "calculated_tax_amount": 23}
+    law = "Thuế suất 23% áp dụng đối với doanh nghiệp có doanh thu không quá 6 tỷ."
+    assert "đủ điều kiện" in build_calculation_note({}, [], data, None, 5e9, law)
+    assert "đủ điều kiện" not in build_calculation_note({}, [], data, None, 7e9, law)
+
+
+def test_display_text_does_not_select_late_payment_logic():
+    from app.modules.rag.calculation.formula_math import MissingFacts
+    from app.modules.rag.generation.generator import _should_bypass_missing_facts
+
+    opts = dict(is_multi_year=True, period_str="2025..2026")
+    assert _should_bypass_missing_facts(MissingFacts((), "Cần bổ sung dữ kiện.", category="late_payment"), **opts)
+    assert not _should_bypass_missing_facts(MissingFacts((), "tiền chậm nộp"), **opts)
+
+
+def test_verified_steps_do_not_depend_on_request_wording():
+    base = "Doanh thu 10 tỷ, chi phí được trừ 6 tỷ, thuế suất 17%. Tính thuế TNDN phải nộp "
+    for suffix in ("từng bước", "và giải thích chi tiết theo trình tự", "kèm phép tính"):
+        hint = compute_chat_cit_hint(base + suffix, [])
+        assert "680 triệu" in hint.calculation_steps
+
+
+@pytest.mark.skipif(not os.getenv("RUN_CIT_OLLAMA_EVAL"), reason="opt-in local Ollama")
+@pytest.mark.parametrize("question,role", [
+    ("thuế TNCN của nhân viên có bao gồm trong revenue để tính thuế TNDN không", "revenue"),
+    ("PIT có tính vào revenue để tính CIT không?", "revenue"),
+    ("khi trừ cost ra để tính lợi nhuận chịu thuế thì có trừ thuế TNCN của nhân viên ra không", "expense"),
+    ("Thuế TNCN có tính vào doanh thu và có được trừ vào chi phí khi tính TNDN không?", "both"),
+])
+def test_live_cross_tax_role(question, role):
+    result = ScopeRouter.analyze(question, "2026", require_intent=True)
+    assert result.is_cit and result.intent.tax_item == "TNCN"
+    assert result.intent.treatment == role
+    if role == "both":
+        assert set(result.intent.tasks) == {"case", "deductibility"}
+
+
+def test_loss_requires_explicit_treatment_when_taxable_income_is_given():
+    from app.modules.rag.calculation.formula_math import MissingFacts
+
+    ctx = TaxToolContext.from_chunks("Thu nhập tính thuế 1 tỷ, lỗ kết chuyển 200 triệu, thuế suất 17%", [])
+    args = CitPayableArgs(taxable_income=1e9, loss_carry_forward=2e8, explicit_rate_pct=17)
+    assert isinstance(_execute_cit_payable(args, ctx), MissingFacts)
+    for included, expected in [(True, "170 triệu đồng"), (False, "136 triệu đồng")]:
+        updated = args.model_copy(update={"loss_already_deducted": included})
+        assert _execute_cit_payable(updated, ctx).expected_tax_label == expected
+
+
+def test_welfare_limit_and_excess_are_separate_requests():
+    from app.modules.rag.tools.cap_tools import WelfareCapArgs, _execute_welfare_cap
+    from app.modules.rag.calculation.formula_math import MissingFacts
+
+    hits = [SimpleNamespace(payload={"text_content": "Chi phúc lợi không quá hai tháng lương."})]
+    ctx = TaxToolContext.from_chunks("Lương bình quân 100 triệu", hits)
+    args = WelfareCapArgs(avg_monthly_salary=1e8)
+    assert isinstance(_execute_welfare_cap(args, ctx), MissingFacts)
+    result = _execute_welfare_cap(args.model_copy(update={"cap_only": True}), ctx)
+    assert result.expected_tax_label == "200 triệu đồng"
+
+
+def test_aliases_match_whole_terms_without_changing_quote_or_numbers():
+    from app.modules.rag.guardrails.common import canonical_terms
+
+    assert canonical_terms("Đồng phục 25 triệu") == canonical_terms("Trang phục 25 triệu")
+    assert canonical_terms("bên bán hàng") == "người bán hàng"
+    assert canonical_terms("nhà cung cấp") != canonical_terms("người mua")
+
+
+@pytest.mark.skipif(not os.getenv("RUN_CIT_OLLAMA_EVAL"), reason="opt-in local Ollama")
+@pytest.mark.parametrize("subject", ["thuế nhân viên phải đóng", "thuế mà người lao động có nghĩa vụ nộp"])
+def test_live_tax_followup_skips_intervening_topic(subject):
+    from app.modules.rag.query.query_rewriter import QueryRewriter
+    from app.schemas.chat_dto import ChatHistoryTurn
+
+    period = dict(period_start="2026-01-01", period_end="2026-12-31")
+    history = [
+        ChatHistoryTurn(role="user", content="thuế TNCN của nhân viên có bao gồm trong revenue để tính thuế TNDN không"),
+        ChatHistoryTurn(role="assistant", content="Doanh thu gồm phụ trội theo Điều 8, Khoản 1.", **period),
+        ChatHistoryTurn(role="user", content="phụ trội là gì"),
+        ChatHistoryTurn(role="assistant", content="Phụ trội theo Điều 8, Khoản 1.", **period),
+    ]
+    text = "khi trừ cost ra để tính lợi nhuận chịu thuế thì có trừ " + subject + " ra không"
+    rewrite = QueryRewriter.rewrite(text, history, None)
+    assert rewrite.effective_tax_period == "2026-01-01..2026-12-31"
+    assert "Điều 8" not in rewrite.effective_question
+    scope = ScopeRouter.analyze(rewrite.effective_question, rewrite.effective_tax_period, require_intent=True)
+    assert scope.is_cit and scope.intent.tax_item == "TNCN" and scope.intent.treatment == "expense"
