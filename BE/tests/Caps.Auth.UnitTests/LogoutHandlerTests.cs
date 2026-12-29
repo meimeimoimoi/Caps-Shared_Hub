@@ -37,6 +37,13 @@ public sealed class LogoutHandlerTests
         Assert.Equal((fixture.User.Id, 1), Assert.Single(fixture.Outbox.Accounts));
         Assert.Equal("access-jti", Assert.Single(fixture.Outbox.TokenIds));
         Assert.Equal("access-jti", Assert.Single(fixture.Revocations.TokenIds));
+        Assert.Equal(
+            [
+                ("SESSION_REVOKED", fixture.User.Id, "REFRESH_TOKEN_REUSED"),
+                ("LOGOUT", fixture.User.Id, null),
+            ],
+            fixture.Log.Entries
+        );
     }
 
     [Fact]
@@ -53,6 +60,7 @@ public sealed class LogoutHandlerTests
         Assert.Empty(fixture.Outbox.Accounts);
         Assert.Equal("access-jti", Assert.Single(fixture.Outbox.TokenIds));
         Assert.Equal("access-jti", Assert.Single(fixture.Revocations.TokenIds));
+        Assert.Equal([("LOGOUT", fixture.User.Id, null)], fixture.Log.Entries);
     }
 
     [Fact]
@@ -115,6 +123,7 @@ public sealed class LogoutHandlerTests
         public FakeUnitOfWork UnitOfWork { get; } = new();
         public FakeRevocations Revocations { get; }
         public FakeRevocationOutbox Outbox { get; } = new();
+        public RecordingAuthenticationLog Log { get; } = new();
         public RefreshSessionHandler RefreshHandler { get; }
         private LogoutHandler Handler { get; }
 
@@ -132,6 +141,7 @@ public sealed class LogoutHandlerTests
                 unused,
                 Tokens,
                 outbox,
+                Log,
                 new AuthOptions(),
                 clock
             );
@@ -151,7 +161,8 @@ public sealed class LogoutHandlerTests
                 outbox,
                 Revocations,
                 UnitOfWork,
-                clock
+                clock,
+                Log
             );
         }
 

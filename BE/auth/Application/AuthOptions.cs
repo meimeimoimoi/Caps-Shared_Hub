@@ -18,4 +18,10 @@ public sealed class AuthOptions
 
     /// <summary>OAuth client id of the SPA in Google Cloud; Google ID tokens must be issued for it. Empty disables Google sign-in.</summary>
     public string GoogleClientId { get; set; } = "";
+
+    /// <summary>
+    /// Accounts designated to see full addresses and source ports of the authentication log and to hold it
+    /// (Auth:AuthenticationLogInvestigators); they also need AuthenticationLogInvestigate and a passkey.
+    /// </summary>
+    public List<Guid> AuthenticationLogInvestigators { get; set; } = [];
 }

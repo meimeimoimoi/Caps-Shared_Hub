@@ -3,6 +3,7 @@ using Caps.Auth.Application.Abstractions.Security;
 using Caps.Auth.Application.Common;
 using Caps.Auth.Application.DTOs.Responses;
 using Caps.Auth.Domain;
+using Caps.Auth.Domain.Sessions;
 using Caps.Auth.Domain.Verification;
 using Caps.Common.Application;
 
@@ -55,7 +56,7 @@ public sealed class ChangePasswordHandler(
         user.ChangePassword(hasher.Hash(command.NewPassword), now);
         await tokens.InvalidateUnusedAsync(user.Id, VerificationPurpose.ResetPassword, now, ct);
         // Sign out every other device; the current device gets a new session right below.
-        await sessions.RevokeAllAsync(user, ct);
+        await sessions.RevokeAllAsync(user, AuthenticationLog.Reasons.PasswordChanged, ct);
         var session = await sessions.IssueAsync(user, ct);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

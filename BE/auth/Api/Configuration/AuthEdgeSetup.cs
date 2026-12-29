@@ -1,4 +1,5 @@
 using System.Threading.RateLimiting;
+using Caps.Auth.Application.Abstractions.Security;
 using Microsoft.AspNetCore.HttpOverrides;
 
 namespace Caps.Auth.Api.Configuration;
@@ -15,9 +16,17 @@ public static class AuthEdgeSetup
         services.Configure<ForwardedHeadersOptions>(o =>
         {
             o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-            foreach (var proxy in config.GetSection("Auth:KnownProxies").Get<string[]>() ?? [])
+            var proxies = config.GetSection("Auth:KnownProxies").Get<string[]>() ?? [];
+            if (proxies.Length > 0)
+            {
+                o.KnownNetworks.Clear();
+                o.KnownProxies.Clear();
+            }
+            foreach (var proxy in proxies)
                 o.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
         });
+        services.AddHttpContextAccessor();
+        services.AddScoped<IRequestOrigin, HttpRequestOrigin>();
         services.AddRateLimiter(o =>
         {
             o.RejectionStatusCode = 429;

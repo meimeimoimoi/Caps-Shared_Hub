@@ -1,5 +1,6 @@
 using Caps.Auth.Application.Abstractions.Persistence;
 using Caps.Auth.Application.Common;
+using Caps.Auth.Domain.Sessions;
 using Caps.Common.Application;
 
 namespace Caps.Auth.Application.Features.Sessions;
@@ -22,7 +23,8 @@ public sealed class LogoutHandler(
     ISessionRevocationOutbox outbox,
     ISessionRevocationStore revocations,
     IUnitOfWork unitOfWork,
-    TimeProvider clock
+    TimeProvider clock,
+    IAuthenticationLog authenticationLog
 ) : ICommandHandler<LogoutCommand>
 {
     public async Task HandleAsync(LogoutCommand command, CancellationToken ct)
@@ -46,12 +48,23 @@ public sealed class LogoutHandler(
         if (revokeAll)
         {
             // A copied token may already have a live successor on another client.
-            await sessions.RevokeAllAsync(user, ct);
+            await sessions.RevokeAllAsync(
+                user,
+                command.RevokeStaffSessions
+                    ? AuthenticationLog.Reasons.SignedOutEverywhere
+                    : AuthenticationLog.Reasons.RefreshTokenReused,
+                ct
+            );
         }
         else
         {
             current?.Revoke(now);
         }
+        authenticationLog.Record(
+            AuthenticationLog.Events.Logout,
+            user.Id,
+            sessionReference: current?.SessionId
+        );
         var revokeAccess =
             !string.IsNullOrEmpty(command.TokenId)
             && command.TokenExpiresAt is { } expiry

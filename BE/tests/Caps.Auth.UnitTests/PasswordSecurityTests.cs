@@ -104,7 +104,7 @@ public sealed class PasswordSecurityTests
     {
         public bool Revoked { get; private set; }
 
-        public Task RevokeAllAsync(User user, CancellationToken ct)
+        public Task RevokeAllAsync(User user, string reason, CancellationToken ct)
         {
             Revoked = true;
             user.RevokeAllSessions();
@@ -134,7 +134,8 @@ public sealed class PasswordSecurityTests
                         )
                     ),
                     "refresh",
-                    Now.AddDays(7)
+                    Now.AddDays(7),
+                    Guid.Empty
                 )
             );
     }

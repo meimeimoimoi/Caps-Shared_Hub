@@ -8,6 +8,9 @@
 
     handle /api/* {
         reverse_proxy gateway:8080 {
+            # FIX-06 4B: address and source port of this very connection, overwriting anything the client sent
+            header_up X-Forwarded-For {remote_host}
+            header_up X-Client-Port {remote_port}
             flush_interval -1
             transport http {
                 read_timeout 300s

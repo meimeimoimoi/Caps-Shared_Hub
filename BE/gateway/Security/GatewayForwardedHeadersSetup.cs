@@ -15,14 +15,25 @@ public static class GatewayForwardedHeadersSetup
         services.Configure<ForwardedHeadersOptions>(o =>
         {
             o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-            foreach (var proxy in config.GetSection("Gateway:KnownProxies").Get<string[]>() ?? [])
+            var proxies = config.GetSection("Gateway:KnownProxies").Get<string[]>() ?? [];
+            if (proxies.Length > 0)
             {
-                if (IPAddress.TryParse(proxy, out var ip))
-                {
-                    o.KnownProxies.Add(ip);
-                }
+                o.KnownNetworks.Clear();
+                o.KnownProxies.Clear();
+            }
+            foreach (var proxy in proxies)
+            {
+                o.KnownProxies.Add(IPAddress.Parse(proxy));
             }
         });
         return services;
+    }
+
+    /// <summary>Checks the client port against the direct sender first, then applies the forwarded headers.</summary>
+    public static WebApplication UseGatewayForwardedHeaders(this WebApplication app)
+    {
+        app.UseMiddleware<ClientPortMiddleware>();
+        app.UseForwardedHeaders();
+        return app;
     }
 }

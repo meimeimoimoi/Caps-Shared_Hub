@@ -12,6 +12,7 @@ public sealed class SessionIssuer(
     IAccessTokenIssuer accessTokens,
     IRefreshTokenRepository refreshTokens,
     ISessionRevocationOutbox revocationOutbox,
+    IAuthenticationLog authenticationLog,
     AuthOptions options,
     TimeProvider clock
 ) : ISessionIssuer
@@ -54,12 +55,17 @@ public sealed class SessionIssuer(
                 sessionId
             )
         );
-        return new(new(access.Value, access.ExpiresInSeconds, me, isNew), raw, expiry);
+        return new(new(access.Value, access.ExpiresInSeconds, me, isNew), raw, expiry, sessionId);
     }
 
-    public async Task RevokeAllAsync(User user, CancellationToken ct)
+    public async Task RevokeAllAsync(User user, string reason, CancellationToken ct)
     {
         user.RevokeAllSessions();
+        authenticationLog.Record(
+            AuthenticationLog.Events.SessionRevoked,
+            user.Id,
+            reasonCode: reason
+        );
         revocationOutbox.RevokeAll(
             user.Id,
             user.TokenVersion,

@@ -2,6 +2,7 @@ using Caps.Auth.Application.Abstractions.Persistence;
 using Caps.Auth.Application.Common;
 using Caps.Auth.Application.DTOs.Responses;
 using Caps.Auth.Domain;
+using Caps.Auth.Domain.Sessions;
 using Caps.Common.Application;
 
 namespace Caps.Auth.Application.Features.Sessions;
@@ -42,7 +43,11 @@ public sealed class RefreshSessionHandler(
             // refreshing on its own does not kick out the user's new session.
             if (await refreshTokens.HasSuccessorAsync(current.Id, ct))
             {
-                await sessions.RevokeAllAsync(user, ct);
+                await sessions.RevokeAllAsync(
+                    user,
+                    AuthenticationLog.Reasons.RefreshTokenReused,
+                    ct
+                );
                 await unitOfWork.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
                 await revocations.RevokeAllAsync(user.Id, user.TokenVersion, ct);

@@ -1,7 +1,10 @@
+using Caps.Auth.Application.Abstractions.Messaging;
 using Caps.Auth.Application.Abstractions.Persistence;
 using Caps.Auth.Application.Abstractions.Security;
 using Caps.Auth.Application.Common;
 using Caps.Auth.Domain;
+using Caps.Auth.Domain.Sessions;
+using Caps.Auth.Domain.Users;
 using Caps.Auth.Domain.Verification;
 using Caps.Common.Application;
 
@@ -13,6 +16,8 @@ public sealed record ResetPasswordCommand(string Token, string Password);
 /// <summary>Sets the new password, lifts any lockout and signs out every session.</summary>
 public sealed class ResetPasswordHandler(
     IVerificationTokenRedeemer redeemer,
+    IUserRepository users,
+    IAccountEventOutbox events,
     IVerificationTokenRepository tokens,
     IPasswordHasher hasher,
     ISessionIssuer sessions,
@@ -40,9 +45,20 @@ public sealed class ResetPasswordHandler(
         }
         var now = clock.GetUtcNow();
         user.ResetPassword(hasher.Hash(command.Password), now);
+        if (
+            user.IsPendingVerification
+            && (
+                await users.HasRoleAsync(user.Id, RoleCodes.AuthorReviewer, ct)
+                || await users.HasRoleAsync(user.Id, RoleCodes.KnowledgeAdmin, ct)
+            )
+        )
+        {
+            user.VerifyEmail(now);
+            events.StatusChanged(user);
+        }
         token.MarkUsed(now);
         // Anyone holding an old session or another reset link is signed out
-        await sessions.RevokeAllAsync(user, ct);
+        await sessions.RevokeAllAsync(user, AuthenticationLog.Reasons.PasswordReset, ct);
         await tokens.InvalidateUnusedAsync(user.Id, VerificationPurpose.ResetPassword, now, ct);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
