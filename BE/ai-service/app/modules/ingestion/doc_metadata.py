@@ -1,6 +1,8 @@
 import re
 from typing import Any
 
+from app.core.business_metadata import metadata
+
 # Clause suffix patterns supporting amended numbering: 1, 15, 1a, 2b, 10đ...
 _CLAUSE_NUM_PATTERN = r"\d{1,3}[a-zđ]?"
 _POINT_NUM_PATTERN = r"[a-zđ]\d*"
@@ -36,50 +38,30 @@ _VALID_PART_RE = re.compile(
 )
 
 
-def _infer_doc_type_and_rank(doc_number: str, doc_title: str = "") -> tuple[str, int]:
-    """Infer Vietnamese legal document type and hierarchy rank (smaller rank = higher authority)."""
-    num_u = (doc_number or "").upper()
-    title_l = (doc_title or "").lower()
+def resolve_document_metadata(number: str, title: str, declared: str | None) -> tuple[str, int]:
+    """Prefer declared types, then specific document codes, then unnumbered titles."""
+    label = (declared or "").strip()
+    by_label = {doc.label.casefold(): doc for doc in metadata.documents}
+    if known := by_label.get(label.casefold()):
+        return known.label, known.rank
 
-    if "hiến pháp" in title_l:
-        return ("Hiến pháp", 1)
-    if "/QH" in num_u:
-        if "nghị quyết" in title_l or "/NQ-" in num_u:
-            return ("Nghị quyết Quốc hội", 2)
-        if "bộ luật" in title_l:
-            return ("Bộ luật", 2)
-        return ("Luật", 2)
-    if "/UBTVQH" in num_u:
-        return ("Pháp lệnh / Nghị quyết UBTVQH", 3)
-    if "/NĐ-CP" in num_u or "/ND-CP" in num_u:
-        return ("Nghị định", 4)
-    if "/NQ-CP" in num_u:
-        return ("Nghị quyết Chính phủ", 4)
-    if "/VBHN-" in num_u:
-        return ("Văn bản hợp nhất", 4)
-    if "/QĐ-TTG" in num_u or "/QD-TTG" in num_u:
-        return ("Quyết định Thủ tướng", 5)
-    if "/TTLT-" in num_u:
-        return ("Thông tư liên tịch", 6)
-    if "/TT-" in num_u:
-        return ("Thông tư", 6)
-    if "/QĐ-" in num_u or "/QD-" in num_u:
-        return ("Quyết định", 7)
-    if "/NQ-" in num_u:
-        return ("Nghị quyết", 7)
-    if "/CV-" in num_u or "công văn" in title_l:
-        return ("Công văn", 8)
-    # Fallback for older unnumbered documents ("Thông tư không số...", "Quyết định không số...")
-    num_l = (doc_number or "").lower()
-    if "luật" in num_l or title_l.startswith("luật "):
-        return ("Luật", 2)
-    if "nghị định" in num_l or title_l.startswith("nghị định "):
-        return ("Nghị định", 4)
-    if "thông tư" in num_l or title_l.startswith("thông tư "):
-        return ("Thông tư", 6)
-    if "quyết định" in num_l or title_l.startswith("quyết định "):
-        return ("Quyết định", 7)
-    return ("Văn bản khác", 9)
+    code = (number or "").upper()
+    heading = (title or "").strip().casefold()
+    candidates = [(len(token), doc) for doc in metadata.documents for token in doc.codes
+                  if token.upper() in code]
+    inferred = max(candidates, key=lambda item: item[0])[1] if candidates else None
+    if inferred:
+        for selector, variant in inferred.variants.items():
+            if heading.startswith(selector.casefold()) or selector.upper() in code:
+                inferred = by_label[variant.casefold()]
+                break
+    if not inferred:
+        inferred = max(
+            (doc for name, doc in by_label.items()
+             if heading.startswith(name) or (number or "").casefold().startswith(name)),
+            key=lambda doc: len(doc.label), default=metadata.unknown_document,
+        )
+    return label or inferred.label, inferred.rank
 
 
 def _format_prefix(prefix: str, value: str | None) -> str | None:

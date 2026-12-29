@@ -15,7 +15,7 @@ from app.modules.ingestion.doc_metadata import (
     _amended_target,
     _extract_unit_point,
     _format_prefix,
-    _infer_doc_type_and_rank,
+    resolve_document_metadata,
     _sanitize_part_header,
     infer_missing_clause_and_point,
 )
@@ -50,8 +50,8 @@ class LegalChunker:
     def prepare_ingest_chunks(req: IngestDocRequest) -> list[dict[str, Any]]:
         """Build normalized chunks from pre-split items or content_json and validate effective dates."""
         chunks_to_index: list[dict[str, Any]] = []
-        doc_type, legal_rank = _infer_doc_type_and_rank(
-            req.document_number, req.title or ""
+        doc_type, legal_rank = resolve_document_metadata(
+            req.document_number, req.title or "", req.doc_type
         )
 
         if req.chunks and len(req.chunks) > 0:
@@ -122,9 +122,9 @@ class LegalChunker:
         eff_to = data.get("effective_to")
         content_json = data.get("content_json") or {}
 
-        doc_type, legal_rank = _infer_doc_type_and_rank(doc_num, doc_title)
-        if data.get("document_type"):
-            doc_type = str(data["document_type"])
+        doc_type, legal_rank = resolve_document_metadata(
+            doc_num, doc_title, data.get("doc_type") or data.get("document_type"),
+        )
 
         doc_header = (
             f"Văn bản: {doc_num} - {doc_title}" if doc_title else f"Văn bản: {doc_num}"
