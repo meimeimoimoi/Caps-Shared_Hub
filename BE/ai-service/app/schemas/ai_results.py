@@ -9,6 +9,8 @@ IntentTask = Literal["definition", "eligibility", "deductibility", "lookup", "co
 
 class QueryIntent(BaseModel):
     tasks: tuple[IntentTask, ...] = Field(default=(), max_length=6)
+    subjects: tuple[str, ...] = Field(default=(), max_length=6)
+    fragments: tuple[str, ...] = Field(default=(), max_length=6)
     goal: Literal["rule", "payable", "complex", "deemed", "rate", "other"]
     missing: Literal["none", "base", "revenue", "sector", "expense", "loss", "incentive"]
     tax_item: Literal["none", "TNCN", "GTGT"]
@@ -27,6 +29,8 @@ class QueryIntent(BaseModel):
 
 
 class ClassifiedIntent(QueryIntent):
+    subjects: tuple[str, ...] = Field(max_length=6)
+    fragments: tuple[str, ...] = Field(max_length=6)
     tasks: tuple[IntentTask, ...] = Field(min_length=1, max_length=6)
 
 

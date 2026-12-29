@@ -77,6 +77,9 @@ def test_live_semantics(text,labels):
     else:
         assert turns[0].labels == labels
         assert case.rate and not case.missing()
+        if text == CASES[4][0]:
+            assert case.other == case.loss == 0
+            assert case.evidence["other"].quote in text and case.evidence["loss"].quote in text
 
 
 def _method():
@@ -401,7 +404,7 @@ def test_ambiguous_context_asks_for_subject_before_retrieval():
 ])
 def test_task_drives_calculation_and_can_be_used_by_fast_scope(task):
     question = "Khoản chi 20 triệu khi tính thuế TNDN được xử lý thế nào?"
-    intent = ClassifiedIntent(tasks=[task], goal="payable" if task == "calculation" else "rule",
+    intent = ClassifiedIntent(tasks=[task], subjects=(), fragments=(), goal="payable" if task == "calculation" else "rule",
                               missing="none", tax_item="none", treatment="none", employee=False)
     with patch("app.modules.rag.query.router.invoke_ollama_structured", return_value=intent) as classify_intent:
         analysis = ScopeRouter.analyze(question, "2026", require_intent=True)

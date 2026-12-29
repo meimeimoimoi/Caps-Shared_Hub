@@ -30,7 +30,7 @@ for key in ("out_of_scope_msg", "used_default_period"):
     del _scope_format["properties"][key]
 _scope_format["properties"]["intent"] = ClassifiedIntent.model_json_schema()
 _scope_format["required"] = list(_scope_format["properties"])
-scope_llm_model = scope_llm_model.bind(format=_scope_format)
+scope_llm_model = scope_llm_model.bound.model_copy(update={"num_predict": 384}).bind(**scope_llm_model.kwargs, format=_scope_format)
 
 # Snapshot original model references so unit tests patching router.llm_model or router.scope_llm_model remain compatible.
 _ORIG_LLM_MODEL = llm_model
@@ -293,7 +293,7 @@ def _enrich_fast_scope(fast: ScopeAnalysis, question: str, deadline: float | Non
         intent = invoke_ollama_structured(
             [{"role": "system", "content": "Chỉ phân loại yêu cầu TNDN, không trả lời. " + INTENT_INSTRUCTIONS},
              {"role": "user", "content": normalize_terms(question)}],
-            ClassifiedIntent, deadline=deadline, num_predict=128,
+            ClassifiedIntent, deadline=deadline, num_predict=256,
         )
     except (httpx.HTTPError, TimeoutError, ValueError):
         return fast

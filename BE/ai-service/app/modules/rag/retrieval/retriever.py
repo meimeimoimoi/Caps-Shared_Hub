@@ -447,6 +447,23 @@ class TemporalRetriever:
         return _protect_multi_year_selection(selected, hits, period_start, period_end)
 
     @staticmethod
+    def retrieve_for_part(question: str, period_start: str, period_end: str, *, revenue_tier: str | None):
+        """Bound per-part work while retaining explicit-document and period protections."""
+        if (tax_treatment(question) or asks_payable(question) or extract_document_numbers(question)
+                or _EXPLICIT_ARTICLE_RE.search(question) or is_multi_year_period(period_start, period_end)):
+            return TemporalRetriever.retrieve_for_chat(
+                question, period_start, period_end, revenue_tier=revenue_tier,
+            )
+        query = normalize_terms(question)
+        candidates = TemporalRetriever._search(
+            _prepare_search_query(query), period_start, period_end, max(_DEFAULT_LIMIT * 6, 40), raw_query=query,
+        )
+        ranked = _rerank_hits(query, candidates, _DEFAULT_LIMIT, use_cross_encoder=False, period_end=period_end)
+        ranked = drop_personal_tax_articles(query, ranked)
+        parts = _fetch_split_part_siblings(ranked, period_start, period_end) if ranked else []
+        return _apply_prompt_budget(_dedup_hits(ranked + parts))
+
+    @staticmethod
     def retrieve_cit_evidence(period_start: str, period_end: str, *, needs_base: bool) -> list:
         """Retrieve each calculation dependency separately under the same temporal filter."""
         plan = [(_METHOD_QUERY, is_cit_method), (_RATE_CLAUSE_QUERY, _is_cit_rate)]

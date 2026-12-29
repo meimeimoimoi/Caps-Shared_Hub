@@ -14,6 +14,8 @@ def _has_multi_year_period_str(period_str: str | None) -> bool:
 
 INTENT_INSTRUCTIONS = """intent:
    - tasks: theo thứ tự từng yêu cầu độc lập, chọn một nhãn sát nhất cho mỗi ý. definition = giải nghĩa thuật ngữ; eligibility = điều kiện áp dụng; deductibility = khoản chi được trừ; lookup = tra văn bản, thời hạn, thủ tục; comparison = đối chiếu các trường hợp hay kỳ; calculation = tính ra số tiền; case = áp dụng quy định cho tình huống cụ thể khác.
+   - subjects: nếu có nhiều ý, chép cụm danh từ ngắn chỉ đối tượng mỗi ý từ câu hỏi. Lặp lại cùng cụm nếu các ý hỏi cùng đối tượng. Nếu chỉ có một ý, trả [].
+   - fragments: nếu có nhiều ý, chép nguyên văn cụm từ đặc trưng của từng ý theo đúng thứ tự tasks, không thêm từ hay số liệu. Nếu chỉ có một ý, trả [].
    - Không gộp nhiều ý thành một. Một phép so sánh là một ý. Không thêm case nếu đã có nhãn cụ thể. Có con số không đồng nghĩa yêu cầu tính tiền.
    - Mặc định câu hỏi quy định, khái niệm, thời hạn, chứng từ là rule, missing=none. Chỉ dùng payable khi cần tính ra số tiền cụ thể. Không có TNCN/GTGT trong câu thì tax_item=none, treatment=none.
    - goal: payable (tính số tiền TNDN), complex (tính có điều chỉnh đặc biệt, miễn giảm hoặc nhiều kỳ), deemed (tính trực tiếp trên doanh thu do không xác định được chi phí), rate (xác định mức cho doanh nghiệp), rule (tra cứu chung), other (khác).
@@ -40,7 +42,7 @@ YÊU CẦU TRẢ VỀ DUY NHẤT ĐỊNH DẠNG JSON (không giải thích thêm
   "clarification_msg": "..." hoặc null,
   "intent_question": "..." hoặc null,
   "canonical_query": "..." hoặc null,
-  "intent": {{"tasks":["..."], "goal":"rule|payable|complex|deemed|rate|other", "missing":"none|base|revenue|sector|expense|loss|incentive", "tax_item":"none|TNCN|GTGT", "treatment":"none|expense|revenue|both", "employee":true/false}}
+  "intent": {{"tasks":["..."], "subjects":[], "fragments":[], "goal":"rule|payable|complex|deemed|rate|other", "missing":"none|base|revenue|sector|expense|loss|incentive", "tax_item":"none|TNCN|GTGT", "treatment":"none|expense|revenue|both", "employee":true/false}}
 }}
 Quy tắc:
 {INTENT_INSTRUCTIONS}
@@ -220,4 +222,5 @@ tiếp tục bài tính đã tạm dừng, thay số tiền X của chi phí -> 
 giả định thay đổi chi phí -> {"action":"scenario","labels":["expenses"],"percentages":[]}
 lùi một tình huống -> {"action":"previous","labels":[],"percentages":[]}
 trở về ban đầu -> {"action":"restore","labels":[],"percentages":[]}
-giải nghĩa thuật ngữ -> {"action":"other","labels":[],"percentages":[]}"""
+giải nghĩa thuật ngữ -> {"action":"other","labels":[],"percentages":[]}
+Trước khi trả về mỗi lượt, kiểm tra toàn bộ câu kể cả sau các số và tỷ lệ. Nếu người dùng phủ định nhiều khoản chung một lần thì tạo một phần tử absences với đủ các fields. Đừng bỏ sót các khoản bằng không trong bài tính mới."""
