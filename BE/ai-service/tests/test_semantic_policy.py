@@ -426,3 +426,170 @@ def test_live_tax_followup_skips_intervening_topic(subject):
     assert "Điều 8" not in rewrite.effective_question
     scope = ScopeRouter.analyze(rewrite.effective_question, rewrite.effective_tax_period, require_intent=True)
     assert scope.is_cit and scope.intent.tax_item == "TNCN" and scope.intent.treatment == "expense"
+
+
+def _legal_hits(*texts):
+    return [SimpleNamespace(payload={"text_content": text}) for text in texts]
+
+
+def test_shortened_expense_label_cannot_cross_insurance_products():
+    from app.modules.rag.tools.cap_tools import StatutoryExpenseCapArgs, _execute_statutory_expense_cap
+
+    question = "Chi bảo hiểm y tế 12 triệu cho 2 người trong 2 tháng."
+    law = "Chi bảo hiểm hưu trí tự nguyện tối đa 2 triệu đồng/người/tháng."
+    ctx = TaxToolContext.from_chunks(question, _legal_hits(law))
+    for label in ("bảo hiểm", "bảo hiểm y tế", "bảo hiểm hưu trí tự nguyện"):
+        args = StatutoryExpenseCapArgs(expense_label=label, actual_spending=12e6)
+        assert _execute_statutory_expense_cap(args, ctx) is None
+
+
+@pytest.mark.parametrize("duration,expected", [
+    ("2 tháng", "4 triệu đồng"), ("hai tháng", "4 triệu đồng"), ("cả năm", "0 đồng"),
+])
+def test_duration_is_evidence_not_a_model_default(duration, expected):
+    from app.modules.rag.tools.cap_tools import StatutoryExpenseCapArgs, _execute_statutory_expense_cap
+
+    ctx = TaxToolContext.from_chunks(f"Chi đồng phục 12 triệu cho hai nhân viên trong {duration}.",
+                                    _legal_hits("Chi trang phục tối đa 2 triệu đồng/người/tháng."))
+    args = StatutoryExpenseCapArgs(expense_label="trang phục", actual_spending=12e6)
+    assert _execute_statutory_expense_cap(args, ctx).expected_tax_label == expected
+
+
+@pytest.mark.parametrize("duration,expected", [
+    ("6 tháng", "100 triệu đồng"), ("tám tháng", "150 triệu đồng"), ("cả năm", "200 triệu đồng"),
+    ("", None), ("6 tháng hoặc 8 tháng", None),
+])
+def test_welfare_average_uses_actual_payroll_period(duration, expected):
+    from app.modules.rag.tools.cap_tools import WelfareCapArgs, _execute_welfare_cap
+    from app.modules.rag.calculation.formula_math import MissingFacts
+
+    question = f"Hoạt động {duration}, quỹ lương năm 1,2 tỷ, chi phúc lợi 300 triệu."
+    ctx = TaxToolContext.from_chunks(question, _legal_hits("Chi phúc lợi tối đa một tháng lương."))
+    result = _execute_welfare_cap(WelfareCapArgs(annual_payroll=1.2e9, welfare_spending=3e8), ctx)
+    if expected:
+        assert result.expected_tax_label == expected
+    else:
+        assert isinstance(result, MissingFacts)
+
+
+@pytest.mark.parametrize("use", [
+    "dùng làm xe cứu thương hay chở hàng", "dùng làm xe cứu thương giả định",
+    "dùng cho mục đích gì chưa rõ", "dùng làm xe cấp cứu",
+])
+def test_uncertain_vehicle_use_is_not_a_verdict(use):
+    from app.modules.rag.tools.cap_tools import CarDepreciationCapArgs, _execute_car_depreciation_cap
+    from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
+    from app.modules.rag.calculation.formula_math import MissingFacts
+
+    hits = _legal_hits("Ô tô từ 7 chỗ ngồi trở xuống có nguyên giá vượt trên 2 tỷ đồng, trừ xe cứu thương.")
+    question = f"Ô tô 6 chỗ {use}, nguyên giá 3 tỷ, khấu hao 5 năm."
+    args = CarDepreciationCapArgs(original_cost=3e9, seat_count=6, depreciation_years=5)
+    assert isinstance(_execute_car_depreciation_cap(args, TaxToolContext.from_chunks(question, hits)), MissingFacts)
+    assert compute_cap_excess_hint(question, hits) is None
+
+
+@pytest.mark.parametrize("extra", ["1 tỷ", "7 tỷ", "1.000.000.000 đồng"])
+def test_tool_does_not_silently_drop_an_adjustment(extra):
+    from app.modules.rag.tools import dispatch_tax_tools
+    from app.core.ollama_tools import ToolCall, ToolCallResponse
+
+    text = f"Doanh thu 10 tỷ, tổng chi phí 7 tỷ trong đó có chi phí không được trừ {extra}, thuế suất 17%."
+    args = {"revenue": 10e9, "total_expenses": 7e9, "explicit_rate_pct": 17}
+    def dispatch():
+        call = ToolCall(name="calc_cit_payable", arguments=args)
+        response = ToolCallResponse(tool_calls=[call], latency_ms=1)
+        with patch("app.modules.rag.tools.dispatcher.invoke_ollama_tools", return_value=response):
+            return dispatch_tax_tools(text, []).hint
+
+    assert dispatch().formula_only
+    args["non_deductible_expenses"] = 7e9 if extra == "7 tỷ" else 1e9
+    assert dispatch().expected_tax_label == ("1,7 tỷ đồng" if extra == "7 tỷ" else "680 triệu đồng")
+
+
+def test_coverage_checks_duplicated_operands_without_negative_keywords():
+    question = "Doanh thu 10 tỷ, chi phí 7 tỷ, khoản bổ sung 7 tỷ, thuế suất 17%."
+    result = _execute_cit_payable(CitPayableArgs(revenue=10e9, total_expenses=7e9, explicit_rate_pct=17),
+                                  TaxToolContext.from_chunks(question, []))
+    assert result.formula_only
+
+
+def test_cash_limit_uses_only_one_matching_provision_regardless_of_order():
+    from app.modules.rag.guardrails.polarity import contradicts_non_deductible_rule
+
+    unrelated = "Chương trình thưởng từ 2 triệu đồng trở lên cần phê duyệt."
+    rule = "Mua hàng từ 8 triệu đồng trở lên cần chứng từ thanh toán không dùng tiền mặt."
+    question = "Công ty mua hàng 4 triệu đồng, thanh toán bằng tiền mặt có được trừ không?"
+    answer = "Có, khoản chi được trừ khi tính thuế TNDN."
+    for sources in ((unrelated, rule), (rule, unrelated)):
+        assert contradicts_non_deductible_rule(question, answer, _legal_hits(*sources)) is None
+        assert contradicts_non_deductible_rule(question.replace("4 triệu", "9 triệu"), answer, _legal_hits(*sources))
+    assert contradicts_non_deductible_rule(question, answer, _legal_hits(rule, rule.replace("8 triệu", "3 triệu"))) is None
+
+
+@pytest.mark.parametrize("absent", ["không có lãi vay", "không có tiền phạt", "không phát sinh chi phí lãi vay"])
+def test_absent_adjustments_do_not_override_structured_intent(absent):
+    from app.modules.rag.query.cit_conversation import Turn, replay
+
+    text = f"Doanh thu 10 tỷ, chi phí được trừ 6 tỷ, {absent}, thuế suất 17%. Tính thuế TNDN phải nộp."
+    intent = QueryIntent(goal="payable", tasks=["calculation"], tax_item="none",
+                         treatment="none", missing="none", employee=False)
+    with query_intent(text, intent):
+        assert compute_chat_cit_hint(text, []).expected_tax_label == "680 triệu đồng"
+    with query_intent(text, intent.model_copy(update={"goal": "complex"})):
+        assert compute_chat_cit_hint(text, []).formula_only
+    assert replay([text], [Turn(action="new", labels=["revenue", "expenses"])]).expenses == 6e9
+
+
+def test_payroll_exception_is_clause_bound():
+    from app.modules.rag.query.tax_intent import TaxTreatment
+
+    treatment = TaxTreatment("TNCN", True, False, True)
+    condition = "hợp đồng lao động quy định tiền lương không bao gồm thuế thu nhập cá nhân"
+    for marker in ("trừ trường hợp", "ngoại trừ trường hợp"):
+        assert treatment.payroll_exception(f"Thuế TNCN, {marker} {condition}.") == condition
+        assert treatment.payroll_exception(f"Thuế TNCN. Thuế GTGT, {marker} {condition}.") is None
+
+
+def test_custom_rate_field_is_recognized_by_calculation_note():
+    from app.modules.drafting.calculation_note import build_calculation_note
+
+    law = "Thuế suất 23% áp dụng đối với doanh nghiệp có doanh thu không quá 6 tỷ."
+    data = {"applicable_tax_rate_percent": 23, "calculated_taxable_income": 100, "calculated_tax_amount": 23}
+    def note(key):
+        schema = [{"id": key, "semanticRole": "tax_rate", "fillMode": "user_input"}]
+        return build_calculation_note({key: 23}, schema, data, None, 5e9, law)
+
+    assert note("custom") == note("tax_rate")
+    assert "xác định theo tổng doanh thu" not in note("custom")
+
+
+def test_history_limits_follow_settings(monkeypatch):
+    from app.config import settings
+    from app.modules.rag.query.chat_privacy import relevant_history
+    from app.schemas.chat_dto import ChatHistoryTurn
+
+    monkeypatch.setattr(settings, "CIT_HISTORY_MAX_TURNS", 1)
+    monkeypatch.setattr(settings, "CHAT_HISTORY_TURN_CHARS", 3)
+    history = [ChatHistoryTurn(role="user", content=text) for text in ("one", "two", "three")]
+    assert [turn.content for turn in relevant_history("", history)] == ["thr"]
+    assert [turn.content for turn in relevant_history("", history, limit=2)] == ["two", "thr"]
+
+
+def test_revenue_still_selects_the_rate_when_taxable_income_is_given():
+    question = "Doanh thu 2 tỷ, thu nhập tính thuế 300 triệu, tính thuế TNDN phải nộp."
+    ctx = TaxToolContext.from_chunks(question, _legal_hits(*schedule()))
+    result = _execute_cit_payable(CitPayableArgs(revenue=2e9, taxable_income=300e6), ctx)
+    assert result.expected_tax_label == "36 triệu đồng"
+
+def test_distinct_tax_facets_take_precedence_over_a_generic_lookup():
+    from app.modules.rag.query.router import _resolve_facets
+    from app.schemas.ai_results import ScopeAnalysis, TaxFacets
+
+    question = "TNCN trong doanh thu và chi phí TNDN?"
+    intent = QueryIntent(goal="rule", tasks=["lookup"], missing="none", tax_item="TNCN",
+                         treatment="both", employee=True)
+    analysis = ScopeAnalysis(domain="corporate_tax", is_cit=True, needs_clarification=False,
+                             period_start=None, period_end=None, intent=intent,
+                             facets=TaxFacets(revenue=True, expense=True, payroll=False, employee=True))
+    resolved = _resolve_facets(analysis, question)
+    assert resolved.intent.tasks == ("case", "deductibility")
