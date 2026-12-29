@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from app.core.cit_math import normalize_number_token
 from app.core.debug_trace import record_verdict
 from app.core.legal_refs import extract_document_numbers
-from app.modules.rag.query.tax_intent import TaxTreatment, folded, tax_treatment, taxes_in
-from app.modules.rag.guardrails.common import CITATION_MARKER_RE
+from app.modules.rag.query.tax_intent import TaxTreatment, folded, has_clear_request, intent_for, tax_treatment, taxes_in
+from app.modules.rag.guardrails.common import CITATION_MARKER_RE, _topic_phrases
 from app.modules.rag.guardrails import (
     affirms_unsupported_premise,
     allowed_document_numbers_from_chunks,
@@ -70,20 +70,25 @@ def missing_payroll_exception(treatment: TaxTreatment, conclusion: str, chunks: 
 
 
 def missing_answer_parts(question: str, answer: str) -> list[str]:
-    """Check separate requests for a rate, deadline or filing documents, not terms in a scenario."""
-    parts = re.split(r"\s+(?:va|dong thoi)\s+|[?;]", folded(question))
-    required = {}
-    for part in parts:
-        if re.search(r"\bthue suat\b.*\b(?:bao nhieu|nao|may|la gi)\b", part):
-            required["thuế suất"] = r"\d\s*%|thue suat"
-        if re.search(r"\b(?:thoi han|han nop|khi nao phai nop|nop khi nao)\b", part):
-            required["thời hạn"] = r"\b(?:ngay|thang|quy|cham nhat|thoi han|han nop)\b"
-        if re.search(r"\b(?:ho so|chung tu)\b.*\b(?:gi|nao)\b", part):
-            required["hồ sơ"] = r"\b(?:ho so|chung tu|to khai|mau so|hoa don)\b"
-    if len(required) < 2:
+    """Structured answers are verified per task. Never certify a flat reply for known multiple tasks."""
+    intent = intent_for(question)
+    if intent and intent.tasks:
+        if not intent.multipart:
+            return []
+        return [f"ý {i}" for i in range(1, len(intent.tasks) + 1)]
+
+    # Offline fallback: require overlap on distinct topics in independent questions.
+    parts = re.split(r"\s+(?:và|va|đồng thời|dong thoi)\s+|[?;]", question.lower())
+    requests = [part.strip() for part in parts if has_clear_request(part)]
+    if len(requests) < 2:
         return []
     body = folded(re.split(r"(?i)kết luận\s*:", answer)[-1])
-    return [label for label, pattern in required.items() if not re.search(pattern, body)]
+    missing = []
+    for part in requests:
+        topics = _topic_phrases(part, 2)
+        if topics and not any(folded(term) in body for term in topics):
+            missing.append(part)
+    return missing
 
 
 def _coverage_issue(question: str, conclusion: str, chunks: list) -> str | None:

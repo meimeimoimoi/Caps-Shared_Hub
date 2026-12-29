@@ -5,6 +5,7 @@ embedding model is faked. The request body has the shape ingestion (.NET) sends 
 content_json as the crawler parser writes it.
 """
 
+import os
 from pathlib import Path
 import sys
 import unittest
@@ -126,6 +127,29 @@ class KbApproveEndToEndTests(unittest.TestCase):
 
     def stored_points(self) -> int:
         return self.qdrant.count(settings.QDRANT_COLLECTION, exact=True).count
+
+    @unittest.skipUnless(os.getenv("RUN_LOCAL_CHAT_EVAL") == "1", "requires local Ollama with chat and embedding models")
+    def test_local_chat_over_approved_chunks(self):
+        """Use real Ollama models and an isolated Qdrant collection, never the configured KB."""
+        from app.core.models import embedding_model
+
+        with (
+            patch("app.modules.ingestion.indexer.embedding_model", embedding_model),
+            patch("app.modules.rag.retrieval.retriever.embedding_model", embedding_model),
+            patch.object(settings, "REQUEST_TIMEOUT_SECONDS", 180),
+            patch.object(settings, "RAG_RERANKER_ENABLED", False),
+        ):
+            self.approve()
+            response = self.client.post("/api/v1/chat/query", json={
+                "question": "Thuế suất phổ thông của thuế TNDN là bao nhiêu và phương pháp tính thuế phải nộp là gì?",
+                "user_tax_period": "2026",
+            })
+        self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual(result["answer_status"], "ANSWERED", result["answer"])
+        self.assertIn("20%", result["answer"])
+        self.assertIn("thu nhập tính thuế", result["answer"].lower())
+        self.assertGreaterEqual(len(result["citations"]), 2)
 
     def test_approved_document_is_chunked_indexed_and_retrievable(self):
         body = self.approve()

@@ -169,3 +169,18 @@ def test_live_multipart_definition_and_conditions():
     body = result.answer.split("Kết luận:")[-1]
     assert "Giải thích thuật ngữ" in body and "Điều kiện áp dụng" in body
     assert "Chưa đủ căn cứ" not in body and "Chưa xác minh" not in body
+
+
+def test_distinct_subjects_cannot_borrow_a_sibling_source():
+    q = "Khấu hao là gì và chuyển lỗ là gì?"
+    intent = INTENT.model_copy(update={
+        "tasks": ("definition", "definition"),
+        "subjects": ("Khấu hao", "chuyển lỗ"),
+        "fragments": ("Khấu hao là gì", "chuyển lỗ là gì"),
+    })
+    retriever = Mock()
+    retriever.retrieve_for_part.return_value = [hit(1, "Khấu hao là phân bổ giá trị tài sản.")]
+    with query_intent(q, intent):
+        _, parts = retrieve_parts(retriever, q, intent, "2026-01-01", "2026-12-31", None, time.monotonic()+5)
+    assert parts[0].sources == (1,) and parts[1].sources == ()
+    assert parts[1].subject == "chuyển lỗ"

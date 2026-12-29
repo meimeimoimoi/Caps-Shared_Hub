@@ -3,8 +3,9 @@ from dataclasses import dataclass
 from itertools import zip_longest
 import time
 
+from app.config import settings
 from app.core.legal_refs import extract_document_numbers
-from app.modules.rag.guardrails.common import _topic_phrases
+from app.modules.rag.guardrails.common import _topic_phrases, canonical_terms
 from app.modules.rag.query.tax_intent import folded, normalize_terms, query_intent, tax_treatment
 from app.modules.rag.retrieval.context_budget import _apply_prompt_budget, _hit_key
 from app.schemas.ai_results import IntentTask, QueryIntent
@@ -27,6 +28,7 @@ class EvidencePart:
     question: str
     sources: tuple[int, ...]
     treatment: str = "none"
+    subject: str = ""
 
 
 def _unique_hits(pools):
@@ -42,21 +44,25 @@ def _grounded_span(spans, index, count, question):
     if len(spans) != count:
         return ""
     value = spans[index].strip()
-    if not value or len(value) > 240 or value.casefold() not in question.casefold():
+    if not value or len(value) > settings.RAG_PART_MAX_CHARS or value.casefold() not in question.casefold():
         return ""
     return value
+
+
+def _topic_key(text):
+    return folded(canonical_terms(text))
 
 
 def _prefer_subject(pool, subject):
     if not subject:
         return pool
-    term = folded(subject)
-    focused = [hit for hit in pool if term in folded(hit.payload.get("text_content", ""))]
+    term = _topic_key(subject)
+    focused = [hit for hit in pool if term in _topic_key(hit.payload.get("text_content", ""))]
     # Prefer provisions about the subject over incidental references in exceptions.
     headings = []
     for hit in focused:
         header, separator, _ = hit.payload["text_content"].partition("Nội dung:")
-        if separator and header.strip() and term in folded(header.strip().splitlines()[-1]):
+        if separator and header.strip() and term in _topic_key(header.strip().splitlines()[-1]):
             headings.append(hit)
     return headings or focused or pool
 
@@ -70,7 +76,8 @@ def retrieve_parts(retriever, question: str, intent: QueryIntent, start: str, en
                 for i in range(len(intent.tasks))]
     # Generic actors are not distinct legal topics. Inherit only an unambiguous subject.
     specific = [s for s in subjects if _topic_phrases(s, 1)]
-    shared = specific[0] if len({folded(s) for s in specific}) == 1 else ""
+    shared = specific[0] if len({_topic_key(s) for s in specific}) == 1 else ""
+    distinct = len({_topic_key(s) for s in specific}) > 1
     pools = {}
     parts = []
     for i, task in enumerate(intent.tasks):
@@ -93,16 +100,20 @@ def retrieve_parts(retriever, question: str, intent: QueryIntent, start: str, en
                     original, hits, start, end
                 ):
                     hits = []
+                # A shared result pool may include a sibling topic. Only let a distinct
+                # subject use passages that actually identify it.
+                if distinct and subject:
+                    hits = [hit for hit in hits if _topic_key(subject) in _topic_key(hit.payload.get("text_content", ""))]
                 pools[search] = _prefer_subject(hits, subject)
         title = label
         if intent.tasks.count(task) > 1:
             title = f"{label} · {subject or fragment or str(i + 1)}"
-        parts.append((task, title, fragment or original, facet, pools[search]))
+        parts.append((task, title, fragment or original, facet, pools[search], subject if distinct else ""))
     hits = _apply_prompt_budget(list(_unique_hits(pools.values())))
     indexes = {_hit_key(hit): i for i, hit in enumerate(hits, 1)}
     return hits, [
         EvidencePart(task, label, source, tuple(dict.fromkeys(
             indexes[key] for hit in pool if (key := _hit_key(hit)) in indexes
-        )), facet)
-        for task, label, source, facet, pool in parts
+        )), facet, subject)
+        for task, label, source, facet, pool, subject in parts
     ]
