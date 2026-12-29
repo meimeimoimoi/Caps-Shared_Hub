@@ -8,10 +8,13 @@ using Caps.Common.Api;
 using Caps.Common.Application;
 using Caps.Common.Security;
 using Caps.Expert.Api.Controllers;
+using Caps.Notification.Data;
+using Caps.Notification.Features.AuditLogs;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.IdentityModel.Tokens;
@@ -24,6 +27,15 @@ public sealed class SensitiveReadSessionTests
     private static readonly SymmetricSecurityKey Key = new(
         Encoding.UTF8.GetBytes("dummy-test-signing-key-not-a-real-secret-12345678")
     );
+
+    [Theory]
+    [InlineData(Permission.AuthenticationLogRead)]
+    [InlineData(Permission.AuthenticationLogInvestigate)]
+    [InlineData(Permission.AuditLogRead)]
+    [InlineData(Permission.SensitiveAuditRead)]
+    public void Log_permissions_require_verified_staff_sessions_when_enabled(
+        Permission permission
+    ) => Assert.True(StaffVerification.IsStaffPermission(permission));
 
     [Fact]
     public void Qualification_final_decision_requires_session_check_and_mandatory_staff_verification()
@@ -84,7 +96,11 @@ public sealed class SensitiveReadSessionTests
         }
     }
 
-    private static WebApplication CreateApp(string scenario, bool includeApprovals = false)
+    private static WebApplication CreateApp(
+        string scenario,
+        bool includeApprovals = false,
+        string? auditDb = null
+    )
     {
         var builder = WebApplication.CreateBuilder(
             new WebApplicationOptions { EnvironmentName = "Production" }
@@ -97,6 +113,17 @@ public sealed class SensitiveReadSessionTests
         {
             builder.Configuration["StaffVerification:Enabled"] = "false";
             mvc.AddApplicationPart(typeof(QualificationApprovalsController).Assembly);
+        }
+        if (auditDb is not null)
+        {
+            builder.Configuration["StaffVerification:Enabled"] = "false";
+            mvc.AddApplicationPart(typeof(AuditLogsController).Assembly);
+            builder.Services.AddHttpContextAccessor();
+            builder.Services.AddScoped<ICurrentUser, HttpContextCurrentUser>();
+            builder.Services.AddSingleton(TimeProvider.System);
+            builder.Services.AddDbContext<NotificationDbContext>(options =>
+                options.UseNpgsql(auditDb)
+            );
         }
         builder.Services.AddProblemDetails();
         builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -134,6 +161,63 @@ public sealed class SensitiveReadSessionTests
         app.UseAuthorization();
         app.MapControllers();
         return app;
+    }
+
+    internal static async Task CheckActivityEndpointAsync(string connection)
+    {
+        foreach (var scenario in new[] { "valid", "unavailable" })
+        {
+            await using var app = CreateApp(scenario, auditDb: connection);
+            await app.StartAsync();
+            try
+            {
+                using var client = new HttpClient { BaseAddress = new Uri(app.Urls.Single()) };
+                foreach (var permission in new[] { Permission.UserManage, Permission.AuditLogRead })
+                {
+                    var token = new JwtSecurityToken(
+                        claims:
+                        [
+                            new("sub", Owner.ToString()),
+                            new("token_version", "0"),
+                            new("jti", "fixture-audit"),
+                            new("permission", permission.ToString()),
+                        ],
+                        expires: DateTime.UtcNow.AddMinutes(5),
+                        signingCredentials: new SigningCredentials(
+                            Key,
+                            SecurityAlgorithms.HmacSha256
+                        )
+                    );
+                    client.DefaultRequestHeaders.Authorization = new(
+                        "Bearer",
+                        new JwtSecurityTokenHandler().WriteToken(token)
+                    );
+                    using var response = await client.GetAsync("/api/v1/admin/audit-logs");
+                    if (permission == Permission.UserManage)
+                    {
+                        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+                    }
+                    else if (scenario == "unavailable")
+                    {
+                        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+                    }
+                    else
+                    {
+                        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                        var body = await response.Content.ReadAsStringAsync();
+                        Assert.Contains("AI_ANSWER_FAILED", body);
+                        Assert.DoesNotContain("SENSITIVE_REVIEW_ACCESS", body);
+                        Assert.DoesNotContain("AUTHENTICATION_LOG_INVESTIGATED", body);
+                        Assert.DoesNotContain("PRIVATE_MARKER", body);
+                        Assert.True(response.Headers.CacheControl?.NoStore);
+                    }
+                }
+            }
+            finally
+            {
+                await app.StopAsync();
+            }
+        }
     }
 
     [Theory]

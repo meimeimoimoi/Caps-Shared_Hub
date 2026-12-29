@@ -488,16 +488,88 @@ public sealed class Phase4AiChatTests
         DraftCreditCost = 2_000,
     };
 
+    private sealed class Receipts : IChatActivity
+    {
+        public int Failures { get; private set; }
+        public int CompletedTurns { get; private set; }
+
+        public void Completed(
+            Guid userId,
+            ChatMessage question,
+            ChatMessage answer,
+            int attachments
+        ) => CompletedTurns++;
+
+        public Task FailedAsync(Guid userId, ChatMessage question, int attachments, bool cancelled)
+        {
+            Failures++;
+            return Task.CompletedTask;
+        }
+
+        public Task DraftPreparedAsync(
+            Guid userId,
+            Guid conversationId,
+            Guid messageId,
+            CancellationToken ct
+        ) => throw new NotSupportedException();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Failed_stream_has_one_receipt_only_for_an_ordinary_chat(bool temporary)
+    {
+        var receipts = new Receipts();
+        var store = new Store
+        {
+            NextStreamEvents =
+            [
+                new RagStreamEvent("stage", Stage: "one"),
+                new RagStreamEvent("stage", Stage: "two"),
+                new RagStreamEvent("error", ErrorStatus: 503),
+            ],
+        };
+        var chat = store.AddConversation(Owner, "fixture");
+        var continuation = temporary
+            ? new ChatContinuation(
+                new(Owner, Guid.NewGuid(), chat.Id, true),
+                Guid.NewGuid(),
+                [],
+                [],
+                []
+            )
+            : null;
+        await Assert.ThrowsAsync<AppException>(() =>
+            SendHandler(store, activity: receipts)
+                .HandleAsync(
+                    new(
+                        chat.Id,
+                        Owner,
+                        "fixture",
+                        Jan1,
+                        Dec31,
+                        OnStage: (_, _) => Task.CompletedTask,
+                        Continuation: continuation
+                    ),
+                    default
+                )
+        );
+        Assert.Equal(temporary ? 0 : 1, receipts.Failures);
+        Assert.Equal(0, receipts.CompletedTurns);
+        Assert.False(store.Saved);
+    }
+
     private static SendChatMessage.SendChatMessageHandler SendHandler(
         Store store,
         AiBillingSettings? settings = null,
-        TimeProvider? clock = null
+        TimeProvider? clock = null,
+        IChatActivity? activity = null
     )
     {
         var billing = settings ?? FreeBillingSettings;
         var time = clock ?? new FixedClock();
         var chargeService = new AiCreditChargeService(store, store, store, store, billing, time);
-        return new(store, store, store, chargeService, store, time, store);
+        return new(store, store, store, chargeService, store, time, store, activity: activity);
     }
 
     private static ClarifyChatMessage.ClarifyChatMessageHandler ClarifyHandler(

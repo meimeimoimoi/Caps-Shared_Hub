@@ -32,9 +32,9 @@ public sealed class AuditLogsController(
     /// <response code="200">The page with the total number of matching entries.</response>
     /// <response code="400">A filter is out of range, or from is not before to.</response>
     /// <response code="401">Missing, invalid or revoked access token.</response>
-    /// <response code="403">Missing the UserManage permission.</response>
+    /// <response code="403">Missing the AuditLogRead permission.</response>
     [HttpGet]
-    [RequirePermission(Permission.UserManage)]
+    [RequirePermission(Permission.AuditLogRead), RequireSessionCheck]
     public async Task<IActionResult> List(
         CancellationToken ct,
         [FromQuery, MaxLength(64)] string? entityType = null,
@@ -48,12 +48,14 @@ public sealed class AuditLogsController(
         [FromQuery, Range(1, 100)] int pageSize = 20
     )
     {
+        Response.Headers.CacheControl = "private, no-store";
         var query = db
             .AuditLogs.AsNoTracking()
             .Where(x =>
                 x.Action != SensitiveAuditPolicy.Access
                 && x.Action != SensitiveAuditPolicy.DownloadAlert
                 && x.Action != AuditConsulted
+                && !x.Action.StartsWith("AUTHENTICATION_LOG_")
             );
         return await ListAsync(
             query,
@@ -66,6 +68,7 @@ public sealed class AuditLogsController(
             to,
             page,
             pageSize,
+            false,
             ct
         );
     }
@@ -82,6 +85,7 @@ public sealed class AuditLogsController(
         [FromQuery] Guid? entityId = null,
         [FromQuery] Guid? actorUserId = null,
         [FromQuery] Guid? alertId = null,
+        [FromQuery] string? purpose = null,
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
         [FromQuery, Range(1, 1000000)] int page = 1,
@@ -94,7 +98,10 @@ public sealed class AuditLogsController(
         {
             return Forbid();
         }
-        if (entityId is null && actorUserId is null && alertId is null)
+        if (
+            purpose is not ("DISPUTE" or "ALERT" or "ACCESS_REVIEW")
+            || (entityId is null && actorUserId is null && alertId is null)
+        )
         {
             return BadRequest();
         }
@@ -146,6 +153,7 @@ public sealed class AuditLogsController(
             to,
             page,
             20,
+            true,
             ct
         );
         db.AuditLogs.Add(
@@ -162,6 +170,8 @@ public sealed class AuditLogsController(
                         entityId,
                         actorUserId,
                         alertId,
+                        purpose,
+                        resultCode = (result as ObjectResult)?.StatusCode,
                         from,
                         to,
                         page,
@@ -214,10 +224,11 @@ public sealed class AuditLogsController(
         DateTimeOffset? to,
         int page,
         int pageSize,
+        bool fullDetail,
         CancellationToken ct
     )
     {
-        if (from >= to)
+        if (from >= to || (long)(page - 1) * pageSize > int.MaxValue)
         {
             throw new AppException(
                 ErrorType.Validation,
@@ -264,7 +275,12 @@ public sealed class AuditLogsController(
                 x.EntityId,
                 x.Action,
                 x.ActorUserId,
-                x.Detail == null ? null : JsonDocument.Parse(x.Detail).RootElement.Clone(),
+                // The general list never returns the raw detail (FIX-06 4C); the sensitive tab needs its own fields
+                fullDetail
+                    ? x.Detail == null
+                        ? null
+                        : ActivityDetail.AccessFields(x.Detail)
+                    : ActivityDetail.Safe(x.Detail),
                 x.CreatedAt
             ))
             .ToArray();

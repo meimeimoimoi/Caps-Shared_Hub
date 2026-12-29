@@ -78,7 +78,9 @@ public sealed class AiChatHandlerTests
         var db = new Store();
         var clock = new VolatileClock();
         var journal = new Infrastructure.Persistence.LocalPrivacyJournal(
-            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()),
+            Infrastructure.Persistence.PolicyHistory.File(
+                Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())
+            ),
             [],
             [],
             clock
@@ -180,7 +182,9 @@ public sealed class AiChatHandlerTests
         var db = new Store();
         var clock = new VolatileClock();
         var journal = new Infrastructure.Persistence.LocalPrivacyJournal(
-            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()),
+            Infrastructure.Persistence.PolicyHistory.File(
+                Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())
+            ),
             [],
             [],
             clock
@@ -230,7 +234,9 @@ public sealed class AiChatHandlerTests
         var db = new Store();
         var clock = new VolatileClock();
         var journal = new Infrastructure.Persistence.LocalPrivacyJournal(
-            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()),
+            Infrastructure.Persistence.PolicyHistory.File(
+                Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())
+            ),
             [],
             [],
             clock
@@ -306,7 +312,12 @@ public sealed class AiChatHandlerTests
         var chat = db.AddConversation(Owner, "Synthetic");
         var clock = new VolatileClock();
         var path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString());
-        var journal = new Infrastructure.Persistence.LocalPrivacyJournal(path, [], [], clock);
+        var journal = new Infrastructure.Persistence.LocalPrivacyJournal(
+            Infrastructure.Persistence.PolicyHistory.File(path),
+            [],
+            [],
+            clock
+        );
         using var cache = new Infrastructure.Persistence.TemporaryChatStore(clock, journal);
         var scope = new ChatScope(Owner, Guid.NewGuid(), chat.Id, false);
         var first = cache.Begin(scope, []);
@@ -380,7 +391,9 @@ public sealed class AiChatHandlerTests
             .HandleAsync(new(chat.Id, Owner, "sample", Jan1, Dec31), default);
         var clock = new VolatileClock();
         var journal = new Infrastructure.Persistence.LocalPrivacyJournal(
-            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()),
+            Infrastructure.Persistence.PolicyHistory.File(
+                Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())
+            ),
             [],
             [],
             clock
