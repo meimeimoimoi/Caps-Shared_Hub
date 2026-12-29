@@ -184,6 +184,164 @@ await using (var provider = expertServices.BuildServiceProvider())
         !await db.ExpertEvidences.AnyAsync(e => e.Id == cv.Id),
         "expired CV and extraction cleared after SeaweedFS confirmation"
     );
+    // An identity image stored before a restart opens afterwards with the same key ring, never with another one.
+    var keyRing = Directory.CreateTempSubdirectory("fix06-keys-");
+    var otherRing = Directory.CreateTempSubdirectory("fix06-keys-");
+    static ExpertEvidenceProtection Keys(DirectoryInfo ring) =>
+        ExpertEvidenceProtection.FromConfiguration(
+            new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                    new Dictionary<string, string?>
+                    {
+                        ["EvidenceProtection:KeyRingPath"] = ring.FullName,
+                    }
+                )
+                .Build(),
+            new Microsoft.Extensions.Hosting.Internal.HostingEnvironment
+            {
+                EnvironmentName = "Development",
+            }
+        );
+    IdentityDocumentStorage IdentityStore(ExpertEvidenceProtection keys) =>
+        new(
+            Options.Create(
+                new StorageOptions
+                {
+                    ServiceUrl = storageOptions.Value.ServiceUrl,
+                    AccessKey = storageOptions.Value.AccessKey,
+                    SecretKey = storageOptions.Value.SecretKey,
+                    IdentityBucket = connection.Database + "-identity",
+                    CreateBucket = true,
+                    AllowUnscannedIdentity = true,
+                }
+            ),
+            NullLogger<S3ObjectStorage>.Instance,
+            scanner,
+            keys
+        );
+    var identityKey = $"identity/{Guid.NewGuid():N}";
+    var identityImage = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2, 3 };
+    using (var beforeRestart = IdentityStore(Keys(keyRing)))
+    {
+        await beforeRestart.PutAsync(identityKey, identityImage, "image/png", default);
+    }
+    using (var afterRestart = IdentityStore(Keys(keyRing)))
+    {
+        await using var reopened = await afterRestart.OpenAsync(identityKey, default);
+        using var copy = new MemoryStream();
+        await reopened.CopyToAsync(copy);
+        Check(
+            copy.ToArray().AsSpan().SequenceEqual(identityImage),
+            "an identity image saved before a restart opens again with the same key ring"
+        );
+    }
+    using (var wrongKeys = IdentityStore(Keys(otherRing)))
+    {
+        var refused = false;
+        try
+        {
+            await using var _ = await wrongKeys.OpenAsync(identityKey, default);
+        }
+        catch (AppException error) when (error.Code == "EXPERT_EVIDENCE_PROTECTION_UNAVAILABLE")
+        {
+            refused = true;
+        }
+        Check(refused, "another key ring cannot open the identity image and stops safely");
+    }
+    // The reviewer opens a submitted image only while holding the application; unsent or erased ones stay closed.
+    using (var reviewStore = IdentityStore(Keys(keyRing)))
+    {
+        var applicantId = Guid.NewGuid();
+        var reviewProfile = ExpertProfile.Create(applicantId, "Identity review fixture", now);
+        var reviewApp = ExpertApplication
+            .Open(reviewProfile.Id, null, applicantId, now)
+            .Application;
+        var sent = IdentityDocument.Create(
+            reviewApp,
+            applicantId,
+            IdentityDocument.Passport,
+            "image/png",
+            identityImage.Length,
+            now
+        );
+        var unsent = IdentityDocument.Create(
+            reviewApp,
+            applicantId,
+            IdentityDocument.Residence,
+            "image/png",
+            identityImage.Length,
+            now
+        );
+        await reviewStore.PutAsync(sent.StorageKey, identityImage, "image/png", default);
+        db.ExpertProfiles.Add(reviewProfile);
+        db.ExpertApplications.Add(reviewApp);
+        db.ExpertApplicationEvents.Add(reviewApp.Submit(applicantId, now));
+        sent.MarkSubmitted(now);
+        db.IdentityDocuments.AddRange(sent, unsent);
+        db.Entry(reviewApp).Property(x => x.ClaimedAt).CurrentValue = now;
+        db.Entry(reviewApp).Property(x => x.ClaimedByUserId).CurrentValue = reviewer;
+        await db.SaveChangesAsync();
+        var openForReview =
+            new Caps.Expert.Application.Features.Identity.OpenIdentityDocumentForReviewHandler(
+                new ExpertApplicationRepository(db),
+                new IdentityDocumentRepository(db),
+                reviewStore,
+                new ExpertPolicyProvider(db, new ExpertPolicyOptions()),
+                clock
+            );
+        async Task<string?> Refusal(Guid documentId, Guid who)
+        {
+            try
+            {
+                var file = await openForReview.HandleAsync(
+                    new(reviewApp.Id, documentId, who),
+                    default
+                );
+                await file.Content.DisposeAsync();
+                return null;
+            }
+            catch (AppException error)
+            {
+                return error.Code;
+            }
+        }
+        var opened = await openForReview.HandleAsync(new(reviewApp.Id, sent.Id, reviewer), default);
+        using var shown = new MemoryStream();
+        await opened.Content.CopyToAsync(shown);
+        await opened.Content.DisposeAsync();
+        Check(
+            shown.ToArray().AsSpan().SequenceEqual(identityImage),
+            "the reviewer holding the application opens the submitted identity image"
+        );
+        Check(
+            await Refusal(sent.Id, stranger) == "REVIEW_NOT_CLAIMED"
+                && await Refusal(unsent.Id, reviewer) == "EVIDENCE_NOT_FOUND",
+            "another reviewer and an unsent identity image are refused"
+        );
+        sent.MarkErased(IdentityDocument.EraseReasons.PurposeEnded, now);
+        db.IdentityDocuments.Update(sent);
+        await db.SaveChangesAsync();
+        Check(
+            await Refusal(sent.Id, reviewer) == "EVIDENCE_NOT_FOUND",
+            "an erased identity image cannot be opened, even by the reviewer"
+        );
+        await reviewStore.DeleteAsync(sent.StorageKey, default);
+    }
+    using (var holdStore = IdentityStore(Keys(keyRing)))
+    {
+        await IdentityHoldFixture.RunAsync(
+            connection.ConnectionString,
+            holdStore,
+            identityImage,
+            Check
+        );
+    }
+    using (var cleanup = IdentityStore(Keys(keyRing)))
+    {
+        await cleanup.DeleteAsync(identityKey, default);
+    }
+    keyRing.Delete(true);
+    otherRing.Delete(true);
     var options = new StorageOptions();
     var identityProtection = new ExpertEvidenceProtection(new EphemeralDataProtectionProvider());
     LocalIdentityVault Vault(TimeProvider providerClock) =>
@@ -234,10 +392,22 @@ await using (var provider = expertServices.BuildServiceProvider())
     const string back = EvidenceRetention.Back;
     var second = await Upload(back);
     var secondPath = Path.Combine(Path.GetDirectoryName(path)!, $"{app.Id:N}-{back}.json");
-    db.ExpertApplicationEvents.Add(app.Submit(owner, clock.GetUtcNow()));
+    var submittedEvent = app.Submit(owner, clock.GetUtcNow());
+    db.ExpertApplicationEvents.Add(submittedEvent);
     db.Entry(app).Property(x => x.ClaimedAt).CurrentValue = clock.GetUtcNow();
     db.Entry(app).Property(x => x.ClaimedByUserId).CurrentValue = reviewer;
     await db.SaveChangesAsync();
+    var queued = await db
+        .NotificationOutbox.AsNoTracking()
+        .SingleOrDefaultAsync(x => x.Id == submittedEvent.Id);
+    Check(
+        queued?.MessageType == nameof(AuditRecordedEvent)
+            && queued.Payload.Contains(
+                "\"APPLICATION_" + submittedEvent.ToStatus + "\"",
+                StringComparison.Ordinal
+            ),
+        "a Gate 1 submission queues one activity event under its history row's id (4C)"
+    );
     await Denied(() => vault.PreviewAsync(app.Id, owner, kind, false, default));
     await Denied(() => vault.PreviewAsync(app.Id, stranger, kind, true, default));
     var view = await vault.PreviewAsync(app.Id, reviewer, kind, true, default);
@@ -440,6 +610,7 @@ await using (var provider = billingServices.BuildServiceProvider())
 var authServices = new ServiceCollection();
 authServices.AddLogging();
 authServices.AddSingleton(clock);
+authServices.AddSingleton<IRequestOrigin, NoRequestOrigin>();
 authServices.AddAuthInfrastructure(connection.ConnectionString);
 await using (var provider = authServices.BuildServiceProvider())
 {
@@ -464,6 +635,7 @@ await using (var provider = authServices.BuildServiceProvider())
         null!,
         provider.GetRequiredService<IRefreshTokenRepository>(),
         provider.GetRequiredService<ISessionRevocationOutbox>(),
+        provider.GetRequiredService<IAuthenticationLog>(),
         options,
         clock
     );
@@ -671,6 +843,41 @@ await using (var provider = authServices.BuildServiceProvider())
         workflowProtection
     );
     await workflow.Database.MigrateAsync();
+    // 4C: an AI chat turn and its deletion reach the activity log as ids and codes, never as the text typed
+    var chat = new Caps.Workflow.Domain.Workspace.Conversation
+    {
+        UserId = plain.Id,
+        Title = "Secret title 4C",
+    };
+    var asked = Caps.Workflow.Domain.Workspace.ChatMessage.CreateUserMessage(
+        chat.Id,
+        "My tax code 0312345678",
+        null,
+        null,
+        DateTimeOffset.UtcNow
+    );
+    workflow.Conversations.Add(chat);
+    workflow.ChatMessages.Add(asked);
+    await workflow.SaveChangesAsync();
+    workflow.Conversations.Remove(chat);
+    await workflow.SaveChangesAsync();
+    var chatEvents = await workflow
+        .EventOutbox.AsNoTracking()
+        .Where(x =>
+            x.MessageType == typeof(AuditRecordedEvent).FullName
+            && x.Payload.Contains(chat.Id.ToString())
+        )
+        .ToListAsync();
+    Check(
+        chatEvents.Count == 3
+            && chatEvents.Any(x => x.Id == chat.Id)
+            && chatEvents.Any(x => x.Id == asked.Id && x.Payload.Contains("AI_QUESTION_SENT"))
+            && chatEvents.Any(x => x.Payload.Contains("AI_CONVERSATION_DELETED"))
+            && chatEvents.All(x =>
+                !x.Payload.Contains("0312345678") && !x.Payload.Contains("Secret title")
+            ),
+        "an AI chat question and its deletion are logged without the question or the title (4C)"
+    );
     await ArchiveFixture.RunAsync(
         workflow,
         workflowProtection,
@@ -854,6 +1061,14 @@ if (
 internal sealed class FixtureClock(DateTimeOffset instant) : TimeProvider
 {
     public override DateTimeOffset GetUtcNow() => instant;
+}
+
+/// <summary>Outside a request there is no client address, port or trace.</summary>
+internal sealed class NoRequestOrigin : IRequestOrigin
+{
+    public IPAddress? IpAddress => null;
+    public int? SourcePort => null;
+    public string? CorrelationId => null;
 }
 
 internal sealed class TestRevocations : ISessionRevocationStore

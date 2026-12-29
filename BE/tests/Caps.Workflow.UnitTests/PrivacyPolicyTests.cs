@@ -18,11 +18,28 @@ public sealed class PrivacyPolicyTests
     {
         var closed = new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero);
         var settled = closed.AddDays(9);
-        var dates = ArchiveWindow.Evaluate(closed, settled, 180, 10, 7);
+        var ended = settled.AddDays(40);
+        var dates = ArchiveWindow.Evaluate(closed, settled, ended, 180, 5, 7);
         Assert.Equal(closed.AddDays(180), dates.Working);
         Assert.Equal(settled.AddYears(5), dates.Download);
+        // A stored lower value never cuts below the 10-year minimum
         Assert.Equal(settled.AddYears(10), dates.Official);
-        Assert.Equal(settled.AddYears(7), dates.Evidence);
+        Assert.Equal(ended.AddYears(10), dates.Evidence);
+        Assert.Null(ArchiveWindow.Evaluate(closed, settled, null, 180, 10, 10).Evidence);
+        Assert.Null(ArchiveWindow.LastClosure([ended, null]));
+        Assert.Equal(ended, ArchiveWindow.LastClosure([settled, ended]));
+        Assert.Null(
+            ArchiveWindow
+                .Evaluate(closed, settled, ArchiveWindow.LastClosure([ended, null]), 180, 10, 10)
+                .Evidence
+        );
+        var later = ended.AddYears(9);
+        Assert.Equal(
+            later.AddYears(10),
+            ArchiveWindow
+                .Evaluate(closed, settled, ArchiveWindow.LastClosure([later, ended]), 180, 10, 10)
+                .Evidence
+        );
         Assert.False(ArchiveWindow.CanDownload(null, closed));
         Assert.True(ArchiveWindow.CanDownload(settled, settled.AddYears(5).AddTicks(-1)));
         Assert.False(ArchiveWindow.CanDownload(settled, settled.AddYears(5)));
@@ -32,13 +49,140 @@ public sealed class PrivacyPolicyTests
     public void Draft_renewal_restarts_the_window_only_before_expiry()
     {
         DraftRetention At(int day, DateTimeOffset? renewed = null) =>
-            DraftRetention.Evaluate(Now.AddDays(day), Now, renewed, 90, 14, 3, true);
+            DraftRetention.Evaluate(Now.AddDays(day), Now, Now, renewed, 90, 14, 3, true);
         Assert.False(At(75).FirstNotice);
         Assert.True(At(76).FirstNotice);
         Assert.False(At(86).LastNotice);
         Assert.True(At(87).LastNotice);
         Assert.False(At(90).CanRenew);
         Assert.Equal(Now.AddDays(179), At(90, Now.AddDays(89)).ExpiresAt);
+    }
+
+    [Fact]
+    public void Old_drafts_and_chats_get_the_full_window_from_the_policy_start()
+    {
+        var start = Now.AddDays(10);
+        DraftRetention Draft(DateTimeOffset now, DateTimeOffset saved) =>
+            DraftRetention.Evaluate(now, start.AddDays(-150), saved, null, 90, 14, 3, true, start);
+        // A draft 150 days old on the start date is not erased that day: it gets 90 days from the start
+        Assert.Equal(start.AddDays(90), Draft(start, start.AddDays(-150)).ExpiresAt);
+        Assert.True(Draft(start, start.AddDays(-150)).CanRenew);
+        // A save on day 40 restarts only that draft and never shortens the transition
+        Assert.Equal(start.AddDays(130), Draft(start.AddDays(40), start.AddDays(40)).ExpiresAt);
+        Assert.Equal(start.AddDays(90), Draft(start, start.AddDays(-1)).ExpiresAt);
+        // Chats are counted per conversation from the last user message, with the same floor
+        Assert.Equal(
+            start.AddDays(90),
+            RetentionTransition.Due(start.AddDays(-120), start.AddDays(-120), start, 90)
+        );
+        Assert.Equal(
+            start.AddDays(95),
+            RetentionTransition.Due(start.AddDays(5), start.AddDays(5), start, 90)
+        );
+        Assert.Equal(Now.AddDays(90), RetentionTransition.Due(Now, Now, null, 90));
+        // A later cut to 30 days, even retroactive, never shortens the transition of old content
+        Assert.Equal(
+            start.AddDays(90),
+            DraftRetention
+                .Evaluate(
+                    start,
+                    start.AddDays(-150),
+                    start.AddDays(-150),
+                    null,
+                    30,
+                    14,
+                    3,
+                    true,
+                    start
+                )
+                .ExpiresAt
+        );
+        Assert.Equal(
+            start.AddDays(90),
+            RetentionTransition.Due(start.AddDays(-120), start.AddDays(-120), start, 30)
+        );
+        // Content created after the start follows the shorter policy
+        Assert.Equal(
+            start.AddDays(35),
+            RetentionTransition.Due(start.AddDays(5), start.AddDays(5), start, 30)
+        );
+        // A longer policy still applies in full
+        Assert.Equal(
+            start.AddDays(120),
+            RetentionTransition.Due(start.AddDays(-120), start.AddDays(-120), start, 120)
+        );
+    }
+
+    [Theory]
+    [InlineData("Draft", -150, -150, null, 30, 90)]
+    [InlineData("Chat", -150, -150, null, 30, 90)]
+    [InlineData("Draft", -150, 10, null, 30, 90)]
+    [InlineData("Chat", -150, 10, null, 30, 90)]
+    [InlineData("Draft", -150, -150, 10, 30, 90)]
+    [InlineData("Draft", -150, 0, null, 30, 90)]
+    [InlineData("Chat", -150, 0, null, 30, 90)]
+    [InlineData("Draft", 0, 0, null, 30, 30)]
+    [InlineData("Chat", 0, 0, null, 30, 30)]
+    [InlineData("Draft", 10, 10, null, 30, 40)]
+    [InlineData("Chat", 10, 10, null, 30, 40)]
+    [InlineData("Draft", -150, 78, null, 30, 108)]
+    [InlineData("Chat", -150, 78, null, 30, 108)]
+    [InlineData("Draft", -150, 10, null, 90, 100)]
+    [InlineData("Chat", -150, 10, null, 90, 100)]
+    [InlineData("Draft", -150, 10, null, 120, 130)]
+    [InlineData("Chat", -150, 10, null, 120, 130)]
+    public void Transition_depends_on_creation_not_last_activity(
+        string kind,
+        int created,
+        int activity,
+        int? renewal,
+        int policy,
+        int expectedDay
+    )
+    {
+        var start = new DateTimeOffset(2027, 1, 1, 0, 0, 0, TimeSpan.FromHours(7));
+        var original = start.AddDays(created);
+        var last = start.AddDays(activity);
+        var renewed = renewal.HasValue ? start.AddDays(renewal.Value) : (DateTimeOffset?)null;
+        var now = start.AddDays(Math.Max(0, Math.Max(activity, renewal ?? activity)));
+        var expected = start.AddDays(expectedDay);
+        var actual =
+            kind == "Draft"
+                ? DraftRetention
+                    .Evaluate(now, original, last, renewed, policy, 14, 3, true, start)
+                    .ExpiresAt
+                : RetentionTransition.Due(original, last, start, policy);
+        Assert.Equal(expected, actual);
+        var basis = new Basis(
+            kind == "Draft" ? Kind.Draft : Kind.ChatHistory,
+            renewed ?? last,
+            null
+        )
+        {
+            CreatedAt = original,
+        };
+        Assert.Equal(
+            expected,
+            D03Retention.Evaluate([basis], now, true, false, (_, _) => policy, start).RetainUntil
+        );
+    }
+
+    [Fact]
+    public void Temporary_chats_and_impact_counts_respect_separate_windows()
+    {
+        var start = Now.AddDays(-10);
+        var last = start.AddDays(-40);
+        var temp = D03Retention.Evaluate(
+            [new(Kind.ChatTemporary, last, null)],
+            Now,
+            true,
+            false,
+            startsAt: start
+        );
+        Assert.Equal(last.AddHours(1), temp.RetainUntil);
+        var change = Validate([], Input with { Value = 30, Retroactive = true }, Editor, Now);
+        var info = Preview(change, [new("draft", 50, 0, 1, false, last, last, start)]);
+        Assert.Equal(new Impact(1, 1, 1, 0, 0, 0), info);
     }
 
     [Fact]
@@ -59,6 +203,29 @@ public sealed class PrivacyPolicyTests
     }
 
     [Fact]
+    public void Pending_changes_are_flagged_but_never_approved_automatically()
+    {
+        var input = Input with { EffectiveAt = Now.AddDays(20) };
+        var proposal = Validate([], input, Editor, Now);
+        var reviewBy = input.EffectiveAt.AddDays(-NoticeDays);
+        // An independent approver with time left: no warning
+        Assert.Empty(Warnings([proposal], [Editor, Reviewer], Now));
+        // Only the author is listed as approver
+        var alone = Assert.Single(Warnings([proposal], [Editor], Now));
+        Assert.True(alone.NoApprover);
+        Assert.Equal(reviewBy, alone.ReviewBy);
+        // Two days before the last approval day
+        var due = Assert.Single(Warnings([proposal], [Reviewer], reviewBy.AddDays(-WarningDays)));
+        Assert.False(due.NoApprover || due.Late);
+        // Past the last day the change stays pending and can no longer be approved
+        Assert.True(Assert.Single(Warnings([proposal], [Reviewer], reviewBy.AddTicks(1))).Late);
+        Assert.Throws<InvalidOperationException>(() =>
+            Decide(proposal, Reviewer, true, reviewBy.AddTicks(1))
+        );
+        Assert.Empty(Warnings([Decide(proposal, Reviewer, false, Now)], [Reviewer], reviewBy));
+    }
+
+    [Fact]
     public void Concurrent_revision_and_invalid_thresholds_fail_closed()
     {
         Assert.All(Rules, r => Assert.InRange(r.DefaultValue, r.Minimum, r.Maximum));
@@ -72,18 +239,20 @@ public sealed class PrivacyPolicyTests
                 Validate([], Input with { Key = rule.Key, Value = rule.Maximum + 1 }, Editor, Now)
             );
         }
-        var first = Validate([], Input with { Key = "first", Value = 7 }, Editor, Now);
-        Assert.Throws<InvalidOperationException>(() => Validate([first], Input, Editor, Now));
-        var next = Input with
+        // FIX-06.17 option C: every other key is BE configuration, even with an in-range value
+        foreach (var rule in Rules.Where(r => !Editable.Contains(r.Key)))
         {
-            Key = "last",
-            Value = 7,
-            Version = 2,
-            EffectiveAt = Now.AddDays(20),
-        };
+            var value = rule.DefaultValue == rule.Maximum ? rule.Minimum : rule.Maximum;
+            Assert.Throws<InvalidOperationException>(() =>
+                Validate([], Input with { Key = rule.Key, Value = value }, Editor, Now)
+            );
+        }
+        var first = Validate([], Input with { Key = "history" }, Editor, Now);
+        Assert.Throws<InvalidOperationException>(() => Validate([first], Input, Editor, Now));
         Assert.Throws<InvalidOperationException>(() =>
-            Validate([Decide(first, Reviewer, true, Now)], next, Editor, Now.AddDays(10))
+            Validate([first], Input with { Key = "history", Value = 70, Version = 1 }, Editor, Now)
         );
+        Assert.Equal(60, Validate([first], Input with { Version = 1 }, Editor, Now).Input.Value);
     }
 
     private sealed class FixtureClock : TimeProvider
@@ -101,7 +270,7 @@ public sealed class PrivacyPolicyTests
         var source = new Caps.Common.Application.LocalFixturePolicy(id, clock);
         var consumer = new Caps.Common.Application.LocalFixturePolicy(id, clock);
         var journal = new LocalPrivacyJournal(
-            Path.Combine(source.Folder, "policy-test.json"),
+            PolicyHistory.File(Path.Combine(source.Folder, "policy-test.json")),
             [Editor],
             [Reviewer],
             clock,
@@ -116,7 +285,35 @@ public sealed class PrivacyPolicyTests
                 .Single(row => row.GetProperty("Rule").GetProperty("Key").GetString() == key);
 
         var version = 0;
-        foreach (var rule in Rules)
+        // official and evidence are fixed at the 10-year minimum: no proposal can change them
+        foreach (var locked in Rules.Where(r => r.Minimum == r.Maximum))
+        {
+            Assert.Throws<InvalidOperationException>(() =>
+                journal.Propose(
+                    Editor,
+                    new(
+                        locked.Key,
+                        locked.Minimum - 1,
+                        version,
+                        false,
+                        clock.Current.AddDays(10),
+                        "x"
+                    ),
+                    false
+                )
+            );
+            Assert.Equal(
+                ArchiveWindow.MinimumYears,
+                consumer.Require(
+                    locked.Key,
+                    locked.DefaultValue,
+                    locked.Minimum,
+                    locked.Maximum,
+                    clock.Current
+                )
+            );
+        }
+        foreach (var rule in Rules.Where(r => Editable.Contains(r.Key)))
         {
             var prior = clock.Current;
             var effective = prior.AddDays(10);
@@ -150,14 +347,23 @@ public sealed class PrivacyPolicyTests
             Assert.Equal(Reviewer, display.GetProperty("ApprovedBy").GetGuid());
             version += 2;
         }
-        Assert.Equal(41, consumer.RequireSnapshot().Length);
+        Assert.Equal(Editable.Length, consumer.RequireSnapshot().Length);
+        Assert.Equal(
+            Shown.Length,
+            System
+                .Text.Json.JsonSerializer.SerializeToElement(journal.Snapshot(Reviewer))
+                .GetProperty("Rules")
+                .GetArrayLength()
+        );
+        Assert.ThrowsAny<Exception>(() => journal.Snapshot(Guid.NewGuid()));
     }
 
     [Fact]
     public void Local_preview_does_not_save_and_review_survives_restart()
     {
         var file = Path.Combine(Path.GetTempPath(), $"caps-fixture-{Guid.NewGuid():N}.json");
-        LocalPrivacyJournal Open() => new(file, [Editor], [Reviewer], new FixtureClock());
+        LocalPrivacyJournal Open() =>
+            new(PolicyHistory.File(file), [Editor], [Reviewer], new FixtureClock());
         var proposal = Input with { Retroactive = true };
         Sample[] samples =
         [
@@ -213,7 +419,7 @@ public sealed class PrivacyPolicyTests
     {
         var clock = new FixtureClock();
         var journal = new LocalPrivacyJournal(
-            Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString()),
+            PolicyHistory.File(Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())),
             [Editor],
             [Reviewer],
             clock
@@ -280,7 +486,12 @@ public sealed class PrivacyPolicyTests
     public void Previously_read_journal_cannot_silently_revert_to_defaults()
     {
         var file = Path.Combine(Path.GetTempPath(), $"caps-fixture-{Guid.NewGuid():N}.json");
-        var journal = new LocalPrivacyJournal(file, [Editor], [Reviewer], new FixtureClock());
+        var journal = new LocalPrivacyJournal(
+            PolicyHistory.File(file),
+            [Editor],
+            [Reviewer],
+            new FixtureClock()
+        );
         journal.Propose(Editor, Input, false);
         journal.Review(Reviewer, 0, 1, true);
         var valid = File.ReadAllText(file);
@@ -293,9 +504,23 @@ public sealed class PrivacyPolicyTests
     [Fact]
     public void Retention_respects_multiple_purposes_and_calendar_boundaries()
     {
-        Basis claim = new(Kind.OfficialDispute, Now, null);
+        Basis claim = new(Kind.OfficialDispute, Now.AddDays(-3), Now);
         Basis draft = new(Kind.Draft, Now, null);
-        Assert.Equal(Now.AddYears(5), Evaluate([claim, draft], Now, true, false).RetainUntil);
+        Assert.Equal(Now.AddYears(10), Evaluate([claim, draft], Now, true, false).RetainUntil);
+        Assert.Equal(
+            Status.NeedsEvidence,
+            Evaluate([new(Kind.OfficialDispute, Now, null)], Now, true, false).Status
+        );
+        Assert.Equal(
+            Now.AddYears(10),
+            Evaluate(
+                [new(Kind.OfficialAssessment, Now, null)],
+                Now,
+                true,
+                false,
+                (_, _) => 5
+            ).RetainUntil
+        );
         Assert.Equal(Status.OnHold, Evaluate([draft], Now.AddYears(1), true, true).Status);
         Assert.Equal(Status.NeedsEvidence, Evaluate([claim], Now, false, false).Status);
         Assert.Equal(
