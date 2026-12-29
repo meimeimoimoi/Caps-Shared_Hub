@@ -1,0 +1,223 @@
+{
+  "query_terms": {
+    "cit rate": "thuế suất TNDN",
+    "revenue": "doanh thu",
+    "cost": "chi phí",
+    "costs": "chi phí",
+    "expense": "chi phí",
+    "expenses": "chi phí",
+    "taxable income": "thu nhập chịu thuế",
+    "taxable profit": "lợi nhuận chịu thuế",
+    "profit": "lợi nhuận",
+    "pit": "TNCN",
+    "cit": "TNDN",
+    "vat": "GTGT",
+    "deductible": "được trừ",
+    "gross salary": "tiền lương gross",
+    "net salary": "tiền lương net"
+  },
+  "term_aliases": {
+    "đồng phục": "trang phục",
+    "lãi chậm nộp": "tiền chậm nộp",
+    "nhà cung cấp": "người bán",
+    "bên bán": "người bán"
+  },
+  "draft_roles": {
+    "revenue": [
+      "revenue",
+      "annualrevenue",
+      "doanhthu",
+      "doanhthunam",
+      "tongdoanhthu",
+      "totalrevenue"
+    ],
+    "profit_before_tax": [
+      "profitbeforetax",
+      "a1",
+      "accountingprofit",
+      "loinhuanketoantruocthue",
+      "loinhuantruocthue"
+    ],
+    "non_deductible_expense": [
+      "nondeductible",
+      "chiphikhongduoctru",
+      "nondeductibleexpenses"
+    ],
+    "expense_amount": [
+      "expenseamount",
+      "amount",
+      "sotien",
+      "sotienchi"
+    ],
+    "deductible_expense": [
+      "deductibleexpense",
+      "chiphiduoctru",
+      "deductibleexpenses",
+      "expenses",
+      "tongchiphi",
+      "totalexpenses"
+    ],
+    "assessable_income": [
+      "assessableincome",
+      "thunhapchiuthue"
+    ],
+    "taxable_income": [
+      "taxableincome",
+      "thunhaptinhthue"
+    ],
+    "exempt_income": [
+      "exemptincome",
+      "thunhapmienthue"
+    ],
+    "loss_carryforward": [
+      "losscarriedforward",
+      "carriedforwardloss",
+      "chuyenlo",
+      "loketchuyen",
+      "lonamtruoc",
+      "losscarried",
+      "losscarryover",
+      "priorloss",
+      "priorperiodloss"
+    ],
+    "tax_rate": [
+      "taxrate",
+      "citrate",
+      "thuesuat",
+      "thuesuattndn"
+    ],
+    "tax_amount": [
+      "taxamount",
+      "citamount",
+      "citpayable",
+      "sothuephainop",
+      "sothuetndn",
+      "taxpayable",
+      "thuephainop",
+      "thuetndnphainop"
+    ]
+  },
+  "legacy_basis_labels": [
+    "legal_basis",
+    "legalbasis",
+    "legal_reference",
+    "legalreference",
+    "can_cu_phap_ly",
+    "cancuphaply",
+    "co_so_phap_ly",
+    "cosophaply",
+    "căn cứ pháp lý",
+    "cơ sở pháp lý",
+    "căn cứ luật"
+  ],
+  "documents": [
+    {
+      "label": "Hiến pháp",
+      "rank": 1,
+      "codes": []
+    },
+    {
+      "label": "Nghị quyết Quốc hội",
+      "rank": 2,
+      "codes": [
+        "/NQ-QH"
+      ]
+    },
+    {
+      "label": "Bộ luật",
+      "rank": 2,
+      "codes": []
+    },
+    {
+      "label": "Luật",
+      "rank": 2,
+      "codes": [
+        "/QH"
+      ],
+      "variants": {
+        "nghị quyết": "Nghị quyết Quốc hội",
+        "/NQ-": "Nghị quyết Quốc hội",
+        "bộ luật": "Bộ luật"
+      }
+    },
+    {
+      "label": "Pháp lệnh / Nghị quyết UBTVQH",
+      "rank": 3,
+      "codes": [
+        "/UBTVQH",
+        "/NQ-UBTVQH"
+      ]
+    },
+    {
+      "label": "Nghị định",
+      "rank": 4,
+      "codes": [
+        "/NĐ-CP",
+        "/ND-CP"
+      ]
+    },
+    {
+      "label": "Nghị quyết Chính phủ",
+      "rank": 4,
+      "codes": [
+        "/NQ-CP"
+      ]
+    },
+    {
+      "label": "Văn bản hợp nhất",
+      "rank": 4,
+      "codes": [
+        "/VBHN-"
+      ]
+    },
+    {
+      "label": "Quyết định Thủ tướng",
+      "rank": 5,
+      "codes": [
+        "/QĐ-TTG",
+        "/QD-TTG"
+      ]
+    },
+    {
+      "label": "Thông tư liên tịch",
+      "rank": 6,
+      "codes": [
+        "/TTLT-"
+      ]
+    },
+    {
+      "label": "Thông tư",
+      "rank": 6,
+      "codes": [
+        "/TT-"
+      ]
+    },
+    {
+      "label": "Quyết định",
+      "rank": 7,
+      "codes": [
+        "/QĐ-",
+        "/QD-"
+      ]
+    },
+    {
+      "label": "Nghị quyết",
+      "rank": 7,
+      "codes": [
+        "/NQ-"
+      ]
+    },
+    {
+      "label": "Công văn",
+      "rank": 8,
+      "codes": [
+        "/CV-"
+      ]
+    }
+  ],
+  "unknown_document": {
+    "label": "Văn bản khác",
+    "rank": 9,
+    "codes": []
+  }
+}

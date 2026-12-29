@@ -2,6 +2,8 @@
 
 import re
 
+from app.core.business_metadata import metadata
+
 from app.core.cit_math import (
     NUMBER_TOKEN_RE,
     UNIT_SCALE_VND,
@@ -233,12 +235,15 @@ _GENERIC_WORDS = frozenset(
     "phải sản xuất kinh hoạt động năm của cho và là với trong đã bị người lao hợp trường quy theo đối tượng".split()
 )
 # The question's wording and the law's wording for the same expense.
-_QUESTION_SYNONYMS = (
-    ("đồng phục", "trang phục"),
-    ("lãi chậm nộp", "tiền chậm nộp"),
-    ("nhà cung cấp", "người bán"),
-    ("bên bán", "người bán"),
-)
+_QUESTION_SYNONYMS = tuple(metadata.term_aliases.items())
+
+
+def canonical_terms(text: str) -> str:
+    """Normalize known equivalent terms without changing source quotes or numbers."""
+    value = " ".join(text.lower().split())
+    for alias, term in _QUESTION_SYNONYMS:
+        value = re.sub(r"(?<!\w)" + re.escape(alias) + r"(?!\w)", lambda _: term, value)
+    return value
 
 
 def _topic_phrases(text: str, size: int) -> set[str]:
