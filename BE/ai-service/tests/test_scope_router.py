@@ -22,6 +22,9 @@ class ScopeRouterTests(unittest.TestCase):
 
     def test_mixed_tax_questions_classify_the_purpose_and_preserve_period_rules(self):
         with patch("app.modules.rag.query.router.invoke_chat_ollama") as model:
+            model.return_value = SimpleNamespace(content=(
+                '{"domain":"corporate_tax","period_start":null,"period_end":null,"needs_clarification":true}'
+            ))
             for question in (
                 "thue tncn cua nhan vien co duoc tru khi tinh loi nhuan chiu thue khong",
                 "PIT có tính vào revenue để tính CIT không?",
@@ -37,13 +40,16 @@ class ScopeRouterTests(unittest.TestCase):
                     conflict = ScopeRouter.analyze(question + " năm 2025", "2026")
                     self.assertTrue(conflict.needs_clarification)
                     self.assertIn("2025", conflict.clarification_msg)
+            self.assertEqual(model.call_count, 8)
+            model.reset_mock()
+            model.return_value = SimpleNamespace(content='{"is_cit":false,"period_start":null,"period_end":null,"needs_clarification":false}')
             for question in (
                 "Công ty khấu trừ thuế TNCN cho nhân viên thế nào?",
                 "Cách tính PIT cho nhân viên?",
                 "Hoàn thuế GTGT như thế nào?",
             ):
                 self.assertFalse(ScopeRouter.analyze(question, "2026").is_cit)
-            model.assert_not_called()
+            self.assertEqual(model.call_count, 3)
 
     def test_parse_tax_period_valid_formats(self):
         cases = [
@@ -208,9 +214,10 @@ class ScopeRouterTests(unittest.TestCase):
         ]
         for question in questions:
             with self.subTest(question=question), patch("app.modules.rag.query.router.llm_model") as mock_llm:
+                mock_llm.invoke.return_value = SimpleNamespace(content='{"is_cit":false,"period_start":null,"period_end":null,"needs_clarification":false}')
                 result = ScopeRouter.analyze(question, "2025")
                 self.assertFalse(result.is_cit)
-                mock_llm.invoke.assert_not_called()
+                mock_llm.invoke.assert_called_once()
 
     def test_non_cit_guardrail_allows_cit_enterprise_questions(self):
         llm_reply = SimpleNamespace(
@@ -341,11 +348,12 @@ class ScopeRouterTests(unittest.TestCase):
     def test_unaccented_guardrails_and_period_detection(self):
         # Task #8 (F05): unaccented PIT/incentive queries are caught; unaccented CIT queries resolve period.
         with patch("app.modules.rag.query.router.llm_model") as mock_llm:
+            mock_llm.invoke.return_value = SimpleNamespace(content='{"is_cit":false,"period_start":null,"period_end":null,"needs_clarification":false}')
             pit_res = ScopeRouter.analyze("thue tncn nam 2026 tinh the nao?", "2026")
             self.assertFalse(pit_res.is_cit)
             inc_res = ScopeRouter.analyze("du an dau tu moi duoc mien thue may nam?", "2026")
             self.assertFalse(inc_res.is_cit)
-            mock_llm.invoke.assert_not_called()
+            self.assertEqual(mock_llm.invoke.call_count, 2)
 
 
 if __name__ == "__main__":

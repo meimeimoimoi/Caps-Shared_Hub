@@ -11,8 +11,9 @@ class QueryIntent(BaseModel):
     tasks: tuple[IntentTask, ...] = Field(default=(), max_length=6)
     subjects: tuple[str, ...] = Field(default=(), max_length=6)
     fragments: tuple[str, ...] = Field(default=(), max_length=6)
-    goal: Literal["rule", "payable", "complex", "deemed", "rate", "other"]
-    missing: Literal["none", "base", "revenue", "sector", "expense", "loss", "incentive"]
+    sector: str = ""
+    goal: Literal["rule", "payable", "complex", "deemed", "rate", "general_rate", "other"]
+    missing: Literal["none", "base", "revenue", "sector", "expense", "loss", "incentive", "debt_goal"]
     tax_item: Literal["none", "TNCN", "GTGT"]
     treatment: Literal["none", "expense", "revenue", "both"]
     employee: StrictBool
@@ -34,7 +35,16 @@ class ClassifiedIntent(QueryIntent):
     tasks: tuple[IntentTask, ...] = Field(min_length=1, max_length=6)
 
 
+class TaxFacets(BaseModel):
+    revenue: StrictBool
+    expense: StrictBool
+    payroll: StrictBool
+    employee: StrictBool
+
+
 class ScopeAnalysis(BaseModel):
+    facets: TaxFacets | None = None
+    domain: Literal["corporate_tax", "investment_incentive", "personal_tax", "other"] | None = None
     is_cit: StrictBool
     period_start: date | None
     period_end: date | None
@@ -46,6 +56,14 @@ class ScopeAnalysis(BaseModel):
     canonical_query: str | None = None
     used_default_period: bool = False
     intent: QueryIntent | None = None
+
+    @model_validator(mode="before")
+    @classmethod
+    def resolve_scope(cls, data):
+        # The classifier emits a single domain. Internal callers can still construct a verified scope.
+        if isinstance(data, dict) and data.get("domain") is not None:
+            return {**data, "is_cit": data["domain"] == "corporate_tax"}
+        return data
 
     @model_validator(mode="after")
     def validate_period(self):

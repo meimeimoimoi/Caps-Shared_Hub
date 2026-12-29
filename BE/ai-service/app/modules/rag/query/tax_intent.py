@@ -5,38 +5,17 @@ from contextvars import ContextVar
 from dataclasses import dataclass
 import re
 
+from app.core.business_metadata import metadata
 from app.core.text_utils import strip_vietnamese_accents
 from app.schemas.ai_results import QueryIntent
 
-_TERMS = {
-    "revenue": "doanh thu",
-    "cost": "chi phí",
-    "costs": "chi phí",
-    "expense": "chi phí",
-    "expenses": "chi phí",
-    "taxable income": "thu nhập chịu thuế",
-    "taxable profit": "lợi nhuận chịu thuế",
-    "profit": "lợi nhuận",
-    "pit": "TNCN",
-    "cit": "TNDN",
-    "vat": "GTGT",
-    "deductible": "được trừ",
-    "gross salary": "tiền lương gross",
-    "net salary": "tiền lương net",
-}
+_TERMS = metadata.query_terms
 _TERM = re.compile(r"\b(?:" + "|".join(map(re.escape, _TERMS)) + r")\b", re.I)
 _CIT = re.compile(r"\b(?:tndn|thu nhap doanh nghiep|corporate income tax)\b")
 _PIT = re.compile(r"\b(?:tncn|thue thu nhap ca nhan|personal income tax)\b")
 _VAT = re.compile(r"\b(?:gtgt|thue gia tri gia tang)\b")
-_EMPLOYEE_TAX = re.compile(r"\bthue (?:ma |cua )?(?:nhan vien|nguoi lao dong) (?:phai )?(?:dong|nop)\b")
-_PROFIT = re.compile(r"\b(?:loi nhuan (?:chiu|tinh) thue|thu nhap (?:chiu|tinh) thue cua doanh nghiep)\b")
-_EXPENSE = re.compile(r"\b(?:chi phi|khoan chi|duoc tru|co tru|tru vao|tinh tru)\b")
 _REVENUE = re.compile(r"\bdoanh thu\b")
-_PAYROLL_EXCEPTION = re.compile(
-    r"\b(?:thuế thu nhập cá nhân|TNCN),?\s+trừ trường hợp\s+"
-    r"([^;.\n]*hợp đồng lao động[^;.\n]*lương[^;.\n]*không bao gồm (?:thuế thu nhập cá nhân|TNCN))",
-    re.IGNORECASE,
-)
+_EXCEPTION_BOUNDARY = re.compile(r"\b(?:ngoại\s+trừ\s+(?:trường\s+hợp\s+)?|trừ\s+trường\s+hợp\s+)", re.I)
 _QUESTION = re.compile(
     r"\b(?:bao nhieu|the nao|lam sao|la gi|khi nao|nao|vi sao|giai thich|"
     r"co phai|is|are|does|can|what|how)\b|\bkhong(?:\s+nam\s+\d{4})?\s*(?:[?!]|$)"
@@ -76,7 +55,21 @@ def resolved_intent(scope: QueryIntent | None, specialist: QueryIntent | None) -
     tasks = scope.tasks if scope else ()
     if "calculation" not in tasks:
         tasks = (*tasks, "calculation")
-    return (scope or specialist).model_copy(update={"goal": specialist.goal, "tasks": tasks})
+    return (scope or specialist).model_copy(update={
+        "goal": specialist.goal, "tasks": tasks,
+        "sector": specialist.sector or (scope.sector if scope else ""),
+    })
+
+
+def stated_sector(question: str) -> str:
+    """Use an extracted business sector only when grounded in the current message."""
+    intent = intent_for(question)
+    value = intent.sector.strip() if intent else ""
+    if not value:
+        return ""
+    # Ignore punctuation at the boundaries without matching substrings inside words.
+    words = " ".join(token.strip(".,;:!?()") for token in folded(question).split())
+    return value if f" {folded(value)} " in f" {words} " else ""
 
 
 def asks_payable(question: str) -> bool:
@@ -92,15 +85,19 @@ def asks_payable(question: str) -> bool:
         return False
     if "số thuế" in text:
         return True
-    return "tính thuế" in text and not (_EXPENSE.search(folded(text)) and text.endswith(" không"))
+    return "tính thuế" in text and not text.endswith(" không")
 
 
 def costs_unavailable(question: str) -> bool:
     intent = intent_for(question)
     if intent:
         return intent.goal == "deemed"
-    # Legacy callers without a classifier must not infer a zero expense.
-    return "không xác định được chi phí" in normalize_terms(question).lower()
+    # Offline only. Require a negated ability to determine costs, not an absent expense.
+    before, subject, _ = folded(question).partition("chi phi")
+    if not subject:
+        return False
+    _, negative, predicate = before.rsplit(",", 1)[-1].rpartition("khong ")
+    return bool(negative and ("xac dinh" in predicate or "tach" in predicate.split()))
 
 
 def directly_negated(text: str, subject: str) -> bool:
@@ -152,9 +149,17 @@ class TaxTreatment:
         return terms
 
     def payroll_exception(self, text: str) -> str | None:
-        if self.expense and self.employee and self.tax == "TNCN":
-            if match := _PAYROLL_EXCEPTION.search(" ".join(text.split())):
-                return match[1]
+        if not (self.expense and self.employee and self.tax == "TNCN"):
+            return None
+        for clause in re.split(r"[;.\n]", text):
+            head, *alternatives = _EXCEPTION_BOUNDARY.split(" ".join(clause.split()))
+            if not _PIT.search(folded(head)):
+                continue
+            for quote in alternatives:
+                words = folded(quote)
+                if ("hop dong lao dong" in words and "luong" in words
+                        and "khong bao gom" in words and _PIT.search(words)):
+                    return quote.strip()
         return None
 
     def supported_topics(self, text: str) -> set[str]:
@@ -187,17 +192,4 @@ def tax_treatment(question: str) -> TaxTreatment | None:
     if intent and intent.tax_item in taxes_in(question) and intent.treatment != "none":
         return TaxTreatment(intent.tax_item, intent.treatment in {"expense", "both"},
                             intent.treatment in {"revenue", "both"}, intent.employee)
-    text = folded(question)
-    if not (_CIT.search(text) or _PROFIT.search(text) or "chi phi duoc tru" in text
-            or "chi phi khong duoc tru" in text):
-        return None
-    expense = bool(_EXPENSE.search(text))
-    revenue = bool(_REVENUE.search(text))
-    if not (expense or revenue):
-        return None
-    employee = bool(re.search(r"\b(?:nhan vien|nguoi lao dong|luong|employee|employees)\b", text))
-    if _PIT.search(text) or _EMPLOYEE_TAX.search(text):
-        return TaxTreatment("TNCN", expense, revenue, employee)
-    if _VAT.search(text):
-        return TaxTreatment("GTGT", expense, revenue, employee)
     return None

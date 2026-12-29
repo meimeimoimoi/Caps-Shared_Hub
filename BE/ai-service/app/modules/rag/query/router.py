@@ -20,17 +20,25 @@ from app.modules.rag.query.period_parser import (
     parse_tax_period,
 )
 from app.modules.rag.generation.prompts import INTENT_INSTRUCTIONS, build_scope_prompt
-from app.modules.rag.query.tax_intent import has_clear_request, normalize_terms, tax_treatment, taxes_in
-from app.schemas.ai_results import ClassifiedIntent, QueryIntent, ScopeAnalysis
+from app.modules.rag.query.tax_intent import normalize_terms, taxes_in
+from app.schemas.ai_results import ClassifiedIntent, QueryIntent, ScopeAnalysis, TaxFacets
 from app.schemas.answers import INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER
 
 # Constrain the existing scope call, excluding server-owned fields.
 _scope_format = ScopeAnalysis.model_json_schema()
-for key in ("out_of_scope_msg", "used_default_period"):
+_scope_format["properties"]["domain"] = _scope_format["properties"]["domain"]["anyOf"][0]
+for key in ("facets", "is_cit", "out_of_scope_msg", "used_default_period"):
     del _scope_format["properties"][key]
 _scope_format["properties"]["intent"] = ClassifiedIntent.model_json_schema()
 _scope_format["required"] = list(_scope_format["properties"])
-scope_llm_model = scope_llm_model.bound.model_copy(update={"num_predict": 384}).bind(**scope_llm_model.kwargs, format=_scope_format)
+scope_llm_model = scope_llm_model.bind(format=_scope_format)
+
+_cross_format = {
+    **_scope_format,
+    "properties": {"facets": TaxFacets.model_json_schema(), **_scope_format["properties"]},
+    "required": ["facets", *_scope_format["required"]],
+}
+_cross_model = scope_llm_model.bind(format=_cross_format)
 
 # Snapshot original model references so unit tests patching router.llm_model or router.scope_llm_model remain compatible.
 _ORIG_LLM_MODEL = llm_model
@@ -67,21 +75,10 @@ _EXPLICIT_CIT_TAX_KEYWORDS = (
     "chuyển lỗ",
     "quyết toán thuế",
 )
-_DIRECT_INVESTMENT_INCENTIVE_PHRASES = (
-    "ưu đãi đầu tư",
-    "ưu đãi dự án đầu tư",
-    "ưu đãi thuế theo dự án",
-    "ưu đãi theo dự án",
-    "địa bàn ưu đãi",
-    "ngành nghề ưu đãi",
-    "địa bàn có điều kiện kinh tế",
-    "địa bàn kinh tế - xã hội",
-    "địa bàn kinh tế xã hội",
-)
 _INVESTMENT_PROJECT_CONTEXT_KEYWORDS = (
-    "dự án đầu tư",
-    "dự án mới",
-    "đầu tư mở rộng",
+    "đầu tư",
+    "dự án",
+    "địa bàn",
     "khu kinh tế",
     "khu công nghệ cao",
     "khu công nghiệp",
@@ -91,12 +88,6 @@ _INCENTIVE_INTENT_KEYWORDS = (
     "miễn thuế",
     "giảm thuế",
     "miễn giảm",
-    "thuế suất ưu đãi",
-    "thuế suất 10%",
-    "10% trong 15 năm",
-    "miễn 4 năm",
-    "miễn 2 năm",
-    "giảm 50%",
     "thời gian miễn",
     "thời gian giảm",
 )
@@ -125,40 +116,11 @@ _DOC_NUMBER_SPAN_RE = re.compile(
 _FOUR_DIGIT_YEAR_RE = re.compile(r"\b((?:19|20)\d{2})\b")
 
 
-def _is_obvious_non_cit_question(question: str) -> bool:
-    """Catch unambiguous PIT, VAT, and household-business queries when no explicit CIT tax keyword is present."""
-    if tax_treatment(question):
-        return False
-    normalized = " ".join(strip_vietnamese_accents(normalize_terms(question)).lower().split())
-    if any(
-        strip_vietnamese_accents(cit_kw) in normalized
-        for cit_kw in _EXPLICIT_CIT_TAX_KEYWORDS
-    ):
-        return False
-    return bool(taxes_in(question) & {"TNCN", "GTGT"}) or any(
-        strip_vietnamese_accents(non_cit_kw) in normalized
-        for non_cit_kw in _NON_CIT_KEYWORDS
+def _investment_refusal() -> ScopeAnalysis:
+    return ScopeAnalysis(
+        is_cit=False, period_start=None, period_end=None, needs_clarification=False,
+        out_of_scope_msg=INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER,
     )
-
-
-def _is_investment_incentive_question(question: str) -> bool:
-    """Block only investment-project tax incentives (spec 3a), keeping regular CIT rules for projects/zones."""
-    normalized = " ".join(strip_vietnamese_accents(question).lower().split())
-    if any(
-        strip_vietnamese_accents(p) in normalized
-        for p in _DIRECT_INVESTMENT_INCENTIVE_PHRASES
-    ):
-        return True
-    if any(k in normalized for k in ("co tuc", "doanh thu", "chuyen lo")):
-        return False
-    has_project_or_zone = any(
-        strip_vietnamese_accents(k) in normalized
-        for k in _INVESTMENT_PROJECT_CONTEXT_KEYWORDS
-    )
-    has_incentive_intent = any(
-        strip_vietnamese_accents(k) in normalized for k in _INCENTIVE_INTENT_KEYWORDS
-    )
-    return has_project_or_zone and has_incentive_intent
 
 
 def _sanitize_clarification_msg(msg: str | None) -> str | None:
@@ -293,11 +255,38 @@ def _enrich_fast_scope(fast: ScopeAnalysis, question: str, deadline: float | Non
         intent = invoke_ollama_structured(
             [{"role": "system", "content": "Chỉ phân loại yêu cầu TNDN, không trả lời. " + INTENT_INSTRUCTIONS},
              {"role": "user", "content": normalize_terms(question)}],
-            ClassifiedIntent, deadline=deadline, num_predict=256,
+            ClassifiedIntent, deadline=deadline, num_predict=settings.RAG_INTENT_TOKENS,
         )
     except (httpx.HTTPError, TimeoutError, ValueError):
         return fast
     return fast.model_copy(update={"intent": intent})
+
+
+def _resolve_facets(analysis: ScopeAnalysis, question: str) -> ScopeAnalysis:
+    """Reconcile model tags for a named tax without silently changing the user's tax."""
+    facets = analysis.facets
+    names = taxes_in(question)
+    other = names - {"TNDN"}
+    if not facets or len(other) != 1 or not (facets.expense or facets.revenue):
+        return analysis
+    if analysis.domain == "investment_incentive" or ("TNDN" not in names and not analysis.is_cit):
+        return analysis
+    tax = next(iter(other))
+    role = "both" if facets.expense and facets.revenue else "expense" if facets.expense else "revenue"
+    intent = analysis.intent or QueryIntent(
+        goal="rule", missing="none", employee=facets.employee, tax_item=tax, treatment=role,
+    )
+    tasks = list(intent.tasks)
+    # Explicit facets are more precise than one generic lookup for two requested treatments.
+    if set(tasks) <= {"case", "deductibility"} or (role == "both" and tasks == ["lookup"]):
+        tasks = (["case"] if facets.revenue else []) + (["deductibility"] if facets.expense else [])
+    changes = dict(tax_item=tax, treatment=role, employee=facets.employee, tasks=tuple(tasks))
+    if tuple(tasks) != intent.tasks:
+        changes.update(subjects=(), fragments=())
+    return analysis.model_copy(update={
+        "is_cit": True, "domain": "corporate_tax", "intent": intent.model_copy(update=changes),
+        "canonical_query": normalize_terms(question),
+    })
 
 
 class ScopeRouter:
@@ -317,45 +306,9 @@ class ScopeRouter:
         if effective_deadline is not None and time.monotonic() >= effective_deadline:
             raise TimeoutError("Scope routing deadline exceeded.")
 
-        if _is_investment_incentive_question(question):
-            return ScopeAnalysis(
-                is_cit=False,
-                period_start=None,
-                period_end=None,
-                needs_clarification=False,
-                clarification_msg=None,
-                out_of_scope_msg=INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER,
-                canonical_query=None,
-            )
-
-        if _is_obvious_non_cit_question(question):
-            return ScopeAnalysis(
-                is_cit=False,
-                period_start=None,
-                period_end=None,
-                needs_clarification=False,
-                clarification_msg=None,
-                canonical_query=None,
-            )
-
-        treatment = tax_treatment(question)
-        if verified_calculation or (treatment and has_clear_request(question)):
-            # Reuse confirmed roles without asking the scope model to rename a tax.
-            if verified_calculation:
-                intent = QueryIntent(goal="payable", missing="none", tasks=("calculation",),
-                                     treatment="none", tax_item="none", employee=False)
-            else:
-                tasks = []
-                if treatment.expense:
-                    tasks.append("deductibility")
-                if treatment.revenue:
-                    tasks.append("case")
-                intent = QueryIntent(
-                    goal="rule", missing="none", tasks=tasks, tax_item=treatment.tax,
-                    treatment="both" if treatment.expense and treatment.revenue else (
-                        "expense" if treatment.expense else "revenue"
-                    ), employee=treatment.employee,
-                )
+        if verified_calculation:
+            intent = QueryIntent(goal="payable", missing="none", tasks=("calculation",),
+                                 treatment="none", tax_item="none", employee=False)
             analysis = ScopeAnalysis(
                 is_cit=True, period_start=None, period_end=None, needs_clarification=True,
                 canonical_query=normalize_terms(question), intent=intent,
@@ -365,22 +318,35 @@ class ScopeRouter:
             if fast:
                 return _enrich_fast_scope(fast, question, effective_deadline) if require_intent else fast
 
-            prompt = build_scope_prompt(normalize_terms(question), user_tax_period)
+            cross_tax = len(taxes_in(question) - {"TNDN"}) == 1
+            prompt = build_scope_prompt(normalize_terms(question), user_tax_period, cross_tax=cross_tax)
             llm_mocked = (
                 llm_model is not _ORIG_LLM_MODEL or llm_model.invoke != _ORIG_LLM_INVOKE
             )
-            active_llm = llm_model if llm_mocked else scope_llm_model
+            classifier = _cross_model if cross_tax else scope_llm_model
+            active_llm = llm_model if llm_mocked else classifier
+            original, invoke = _ORIG_SCOPE_LLM_MODEL, _ORIG_SCOPE_LLM_INVOKE
+            if llm_mocked:
+                original, invoke = _ORIG_LLM_MODEL, _ORIG_LLM_INVOKE
+            elif cross_tax:
+                original, invoke = _cross_model, _cross_model.invoke
             res = invoke_chat_ollama(
                 active_llm,
                 prompt,
                 deadline=effective_deadline,
-                orig_client=_ORIG_LLM_MODEL if llm_mocked else _ORIG_SCOPE_LLM_MODEL,
-                orig_invoke=_ORIG_LLM_INVOKE if llm_mocked else _ORIG_SCOPE_LLM_INVOKE,
+                orig_client=original,
+                orig_invoke=invoke,
             )
-            analysis = parse_ai_response(res.content, ScopeAnalysis)
+            analysis = _resolve_facets(parse_ai_response(res.content, ScopeAnalysis), question)
+            if analysis.domain == "investment_incentive":
+                return _investment_refusal()
             if not analysis.is_cit:
                 return analysis
-            if analysis.intent_question and has_clear_request(question):
+            clear_goal = (
+                analysis.intent.goal != "other" and analysis.intent.missing != "debt_goal"
+                if analysis.intent else False
+            )
+            if analysis.intent_question and clear_goal:
                 analysis = analysis.model_copy(update={"intent_question": None, "clarification_msg": None})
             if analysis.canonical_query and not taxes_in(question) <= taxes_in(analysis.canonical_query):
                 analysis = analysis.model_copy(update={"canonical_query": None})

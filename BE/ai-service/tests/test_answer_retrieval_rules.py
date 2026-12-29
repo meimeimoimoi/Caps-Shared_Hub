@@ -16,6 +16,8 @@ AI_SERVICE_ROOT = Path(__file__).resolve().parents[1]
 if str(AI_SERVICE_ROOT) not in sys.path:
     sys.path.insert(0, str(AI_SERVICE_ROOT))
 
+from app.modules.rag.query.tax_intent import query_intent
+from app.schemas.ai_results import QueryIntent
 from app.modules.rag.generation.generator import GroundedGenerator  # noqa: E402
 from app.modules.rag.guardrails import backfill_sources_for_documents, premise_figure_hint  # noqa: E402
 from app.modules.rag.generation.prompts import build_grounded_answer_prompt  # noqa: E402
@@ -71,6 +73,10 @@ class AnswerCoverageTests(unittest.TestCase):
     question = "Thuế TNCN của nhân viên có được tính vào chi phí được trừ khi tính thuế TNDN không?"
     period = "2026-01-01 đến 2026-12-31"
 
+    def setUp(self):
+        treatment = QueryIntent(goal="rule", missing="none", employee=True, tax_item="TNCN", treatment="expense")
+        self.enterContext(query_intent(self.question, treatment))
+
     def test_listed_term_requires_a_definition(self):
         listed = _hit("Doanh thu bao gồm trợ giá, phụ thu, phụ trội mà doanh nghiệp được hưởng.")
         defined = _hit("Phụ trội là khoản bổ sung theo thỏa thuận.")
@@ -106,7 +112,9 @@ class AnswerCoverageTests(unittest.TestCase):
         hit = _hit("Thuế thu nhập cá nhân không được trừ khi tính thuế thu nhập doanh nghiệp.")
         household = _hit("Hộ kinh doanh kê khai doanh thu để tính thuế thu nhập cá nhân.")
         question = "Thuế TNCN có tính vào doanh thu và có được trừ vào chi phí khi tính TNDN không?"
-        result = GroundedGenerator.generate_answer(question, [hit, household], self.period)
+        intent = QueryIntent(goal="rule", missing="none", employee=False, tax_item="TNCN", treatment="both")
+        with query_intent(question, intent):
+            result = GroundedGenerator.generate_answer(question, [hit, household], self.period)
         self.assertEqual(result["answer_status"], AnswerStatus.REJECTED)
         self.assertIn("doanh thu", result["answer"])
         self.assertNotIn("chi phí", result["answer"])
@@ -121,7 +129,7 @@ class AnswerCoverageTests(unittest.TestCase):
                 "Thuế suất TNDN là bao nhiêu và hạn nộp là khi nào?", [hit], self.period,
             )
         self.assertEqual(result["answer_status"], AnswerStatus.REJECTED)
-        self.assertIn("thời hạn", result["answer"])
+        self.assertIn("hạn nộp", result["answer"])
         self.assertFalse(result["citations"])
 
     def test_targeted_search_keeps_direct_provision_and_temporal_filter(self):

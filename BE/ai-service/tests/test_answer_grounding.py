@@ -374,14 +374,19 @@ class FabricatedLegalBasisTests(unittest.TestCase):
 class InvestmentIncentiveScopeTests(unittest.TestCase):
     """Spec 3a: investment-project incentives are out of scope; SME incentives stay in scope."""
 
-    def test_investment_project_incentive_is_out_of_scope_without_llm(self):
+    def test_classified_investment_project_incentive_is_out_of_scope(self):
         question = (
             "Dự án đầu tư mới tại địa bàn có điều kiện kinh tế xã hội đặc biệt khó khăn "
             "được ưu đãi thuế TNDN năm 2026 thế nào?"
         )
         with patch("app.modules.rag.query.router.llm_model") as mock_llm:
+            mock_llm.invoke.return_value = SimpleNamespace(content=json.dumps({
+                "domain": "investment_incentive", "period_start": None, "period_end": None, "needs_clarification": False,
+                "intent": {"tasks": ["eligibility"], "goal": "rule",
+                           "tax_item": "none", "treatment": "none", "missing": "none", "employee": False},
+            }))
             result = ScopeRouter.analyze(question, "2026")
-        mock_llm.invoke.assert_not_called()
+        mock_llm.invoke.assert_called_once()
         self.assertFalse(result.is_cit)
         self.assertEqual(result.out_of_scope_msg, INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER)
 
