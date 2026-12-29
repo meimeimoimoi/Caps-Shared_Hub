@@ -1,5 +1,6 @@
 """Regression cases for the structured annual CIT path, with optional local model evaluation."""
 import os
+import json
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -8,6 +9,7 @@ import pytest
 
 from app.api.chat_routes import _chat_query
 from app.config import settings
+from app.modules.rag.calculation.cit_calculator import compute_chat_cit_hint
 from app.modules.rag.generation.cit_answer import answer_cit_case
 from app.modules.rag.generation.generator import GroundedGenerator
 from app.modules.rag.generation.prompts import build_grounded_answer_prompt
@@ -128,6 +130,24 @@ def test_new_case_does_not_inherit_rate_or_year():
     case = replay([CASES[4][0], CASES[0][0]], turns)
     assert case.rate is None and case.year is None and case.expenses is None
     assert replay([CASES[4][0], "phụ trội là gì"], [turns[0], Turn(action="other", labels=[])]) is None
+
+
+@pytest.mark.parametrize("connector", ["và", "trong đó"])
+def test_connectors_do_not_change_verified_operands(connector):
+    text = f"Doanh thu 10 tỷ, {connector} chi phí được trừ 6 tỷ, thuế suất 17%. Tính thuế TNDN phải nộp."
+    intent = QueryIntent(goal="payable", tasks=["calculation"], tax_item="none",
+                         treatment="none", missing="none", employee=False)
+    turn = Turn(action="new", labels=["revenue", "expenses"])
+    case = replay([text], [turn])
+    assert (case.revenue, case.expenses, case.rate) == (10e9, 6e9, 17)
+    with query_intent(text, intent):
+        assert compute_chat_cit_hint(text, []).expected_tax_label == "680 triệu đồng"
+
+    extra = text.replace("6 tỷ", "6 tỷ, bao gồm 1 tỷ chưa phân loại")
+    with query_intent(extra, intent):
+        assert compute_chat_cit_hint(extra, []).formula_only
+    with pytest.raises(ValueError):
+        replay([extra], [turn])
 
 
 def test_invented_amount_and_adjustments_do_not_enter_simple_estimates():
@@ -449,12 +469,19 @@ def test_legal_question_does_not_call_the_tax_calculator(monkeypatch):
     assert "Kết luận khả năng được trừ" in answer.call_args.args[1]
 
 
-def test_treatment_and_verified_estimates_reuse_existing_routing():
-    with patch("app.modules.rag.query.router.invoke_ollama_structured") as model:
+def test_treatment_uses_scope_once_and_verified_estimates_reuse_existing_routing():
+    with patch("app.modules.rag.query.router.invoke_chat_ollama") as model:
+        model.return_value = SimpleNamespace(content=json.dumps({
+            "domain": "corporate_tax", "period_start": None, "period_end": None,
+            "needs_clarification": False, "intent": {
+                "tasks": ["deductibility"], "tax_item": "TNCN", "treatment": "expense",
+                "goal": "rule", "missing": "none", "employee": True,
+            },
+        }))
         treatment = ScopeRouter.analyze("Thuế TNCN nhân viên có được trừ khi tính TNDN không?",
                                         "2026", require_intent=True)
         calc = ScopeRouter.analyze(CASES[4][0], "2026", verified_calculation=True)
-        model.assert_not_called()
+        model.assert_called_once()
     assert treatment.intent.tasks == ("deductibility",)
     assert calc.intent.requests_calculation
 

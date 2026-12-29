@@ -14,19 +14,18 @@ from app.core.legal_refs import extract_document_numbers
 from app.core.models import invoke_chat_ollama, llm_model
 from app.modules.rag.calculation import formula_calculator
 from app.modules.rag.query.chat_privacy import sanitize_attachment_text
-from app.modules.rag.query.tax_intent import intent_for, normalize_terms, tax_treatment
+from app.modules.rag.query.tax_intent import intent_for, normalize_terms, stated_sector, tax_treatment
 from app.modules.rag.retrieval.reranker import rerank_score
 from app.modules.rag.retrieval.rate_selector import _is_rate_definition_chunk
 from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
 from app.modules.rag.calculation.cit_calculator import (
     EXPLICIT_CIT_RATE_RE,
-    GENERAL_RATE_MARKERS,
+    requests_general_rate,
     _extract_labeled_vnd,
     compute_chat_cit_hint,
     revenue_tier_label,
 )
 from app.modules.rag.query.clarification import (
-    _SECTOR_KEYWORDS,
     detect_missing_case_clarification,
 )
 from app.modules.rag.generation.fallback import (
@@ -78,7 +77,6 @@ from app.schemas.statuses import AnswerStatus
 
 logger = logging.getLogger(__name__)
 
-_RELEVANT_SOURCE_SCORE = 0.6
 
 # Snapshot original calculator and model references at import time so tests mocking any legacy target still route there.
 _ORIG_LLM_MODEL = llm_model
@@ -96,11 +94,7 @@ def _should_bypass_missing_facts(
     period_str: str,
 ) -> bool:
     """Apply PR #267 rule: bypass missing late-payment clarification on multi-year periods."""
-    is_late_payment_missing = (
-        "tiền chậm nộp" in (missing_facts.message or "").lower()
-        or any("chậm nộp" in f.lower() for f in missing_facts.facts)
-    )
-    if is_multi_year and is_late_payment_missing:
+    if is_multi_year and missing_facts.category == "late_payment":
         logger.info(
             "Bypassing missing late-payment clarification for multi-year period (%s): %s",
             period_str,
@@ -140,7 +134,7 @@ def _build_business_context_details(
         _extract_labeled_vnd(q_norm, r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?")
         is not None
     )
-    asks_general_rate = any(marker in q_norm for marker in GENERAL_RATE_MARKERS)
+    asks_general_rate = requests_general_rate(q_norm)
     effective_revenue_tier = (
         business_context.revenue_tier
         if (
@@ -167,15 +161,12 @@ def _build_business_context_details(
             if effective_revenue_tier:
                 applied_assumptions.append(f"quy mô doanh thu {tier_label}")
 
-    if business_context and business_context.business_sector:
+    if business_context and business_context.business_sector and not stated_sector(question):
         sector = business_context.business_sector.strip()
         if sector:
             context_lines.append(f"- Ngành nghề / lĩnh vực kinh doanh: {sector}")
             profile_texts.append(sector)
-            question_names_sector = sector.lower() in q_norm or any(
-                sec in q_norm for sec in _SECTOR_KEYWORDS
-            )
-            if not question_names_sector:
+            if sector.lower() not in q_norm:
                 applied_assumptions.append(f"ngành nghề {sector}")
 
     note_figures = {
@@ -392,7 +383,7 @@ class GroundedGenerator:
             )
 
         attempt = 0
-        max_attempts = 2
+        max_attempts = settings.RAG_GENERATION_ATTEMPTS
         while attempt < max_attempts:
             if effective_deadline is not None and time.monotonic() >= effective_deadline:
                 raise TimeoutError("Chat generation deadline exceeded.")
@@ -460,8 +451,7 @@ class GroundedGenerator:
                     default=0.0,
                 )
                 general_rate = (
-                    "thuế suất" in question.lower()
-                    and any(marker in question.lower() for marker in GENERAL_RATE_MARKERS)
+                    requests_general_rate(question)
                     and any(_is_rate_definition_chunk(hit)[0] for hit in retrieved_chunks)
                 )
                 question_docs = extract_document_numbers(question)
@@ -475,7 +465,7 @@ class GroundedGenerator:
                 if (
                     attempt == 0
                     and answer is not None
-                    and (general_rate or top >= _RELEVANT_SOURCE_SCORE)
+                    and (general_rate or top >= settings.RAG_RETRY_MIN_SCORE)
                     and not missing_named_doc
                 ):
                     logger.info(
@@ -576,9 +566,10 @@ class GroundedGenerator:
             used_chunks = [retrieved_chunks[idx - 1] for idx in used_indexes]
 
             if calc_hint and calc_hint.calculation_steps:
-                prefix = calc_hint.calculation_steps + "\n"
-                if "thu nhập tính thuế" in conclusion_text.lower() and "×" in conclusion_text:
-                    prefix = prefix.splitlines()[0] + "\n"
+                prefix = "\n".join(
+                    step for step in calc_hint.calculation_steps.splitlines()
+                    if step not in conclusion_text
+                ) + "\n"
                 if answer.plain_text is not None:
                     answer.plain_text = prefix + answer.plain_text
                 else:

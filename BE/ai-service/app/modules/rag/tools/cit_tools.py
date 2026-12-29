@@ -5,6 +5,9 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from app.core.cit_math import (
+    stated_vnd,
+    tax_before_reductions,
+    taxable_from_revenue,
     format_vnd_human,
     money_representations,
     normalize_number_token,
@@ -13,12 +16,12 @@ from app.core.cit_math import (
 from app.core.legal_params import parse_rate_schedule, parse_revenue_reduction
 from app.modules.rag.calculation.cit_calculator import (
     EXPLICIT_CIT_RATE_RE,
-    GENERAL_RATE_MARKERS,
+    requests_general_rate,
     CitCalcHint,
     asks_about_reduction,
-    revenue_tier_probe_vnd,
+    conflicting_expense,
 )
-from app.modules.rag.calculation.formula_math import VERIFIED_HEADER
+from app.modules.rag.calculation.formula_math import VERIFIED_HEADER, MissingFacts, _ask
 from app.modules.rag.tools.registry import TaxToolContext, TaxToolSpec, ToolRegistry
 
 
@@ -52,6 +55,9 @@ class CitPayableArgs(BaseModel):
     exempt_income: float = Field(
         default=0.0,
         description="Tax-exempt income (thu nhập miễn thuế) in VND.",
+    )
+    loss_already_deducted: bool | None = Field(
+        default=None, description="Whether taxable_income already accounts for the stated loss. Null if unclear."
     )
     loss_carry_forward: float = Field(
         default=0.0,
@@ -98,12 +104,31 @@ def _add_money_if_set(authorized: set[str], amount: float | None) -> None:
         authorized.add("0")
 
 
-def taxable_from_revenue(revenue: float, deductible: float, other: float, exempt: float, loss: float) -> float:
-    return max(revenue - deductible + other - exempt - loss, 0.0)
+def _complete_operands(args: CitPayableArgs, ctx: TaxToolContext) -> bool:
+    """Only count operands the chosen formula actually consumes."""
+    if args.taxable_income is not None:
+        # Revenue also selects the rate or the reduction even with a stated tax base.
+        operands = [args.revenue, args.taxable_income, args.loss_carry_forward]
+    elif args.assessable_income is not None:
+        operands = [args.revenue, args.assessable_income, args.exempt_income, args.loss_carry_forward]
+    else:
+        operands = [args.revenue, args.other_income, args.exempt_income, args.loss_carry_forward]
+        if args.deductible_expenses is not None:
+            if args.non_deductible_expenses or args.total_expenses is not None:
+                return False
+            operands.append(args.deductible_expenses)
+        else:
+            operands.extend([args.total_expenses, args.non_deductible_expenses])
+            if args.non_deductible_expenses > (args.total_expenses or 0):
+                return False
+    stated = stated_vnd(ctx.question)
+    used = [value for value in (*operands, *ctx.independent_amounts) if value]
+    return sorted(value for value in stated if value) == sorted(used)
 
 
-def _execute_cit_payable(args: CitPayableArgs, ctx: TaxToolContext) -> CitCalcHint:
-    if args.has_unmodeled_adjustments:
+def _execute_cit_payable(args: CitPayableArgs, ctx: TaxToolContext) -> CitCalcHint | MissingFacts:
+    if (args.has_unmodeled_adjustments or not _complete_operands(args, ctx)
+            or (not args.non_deductible_expenses and conflicting_expense(ctx.question.lower()))):
         return CitCalcHint(
             prompt_block=(
                 "HƯỚNG DẪN TÍNH THUẾ: Bài toán có nhiều khoản điều chỉnh chi tiết; "
@@ -130,11 +155,9 @@ def _execute_cit_payable(args: CitPayableArgs, ctx: TaxToolContext) -> CitCalcHi
     net_taxable: float | None = None
     if args.taxable_income is not None:
         taxable_val = max(float(args.taxable_income), 0.0)
-        net_taxable = (
-            max(taxable_val - loss_carry, 0.0)
-            if ("chưa trừ lỗ" in q_norm or "trước khi chuyển lỗ" in q_norm)
-            else taxable_val
-        )
+        if loss_carry and args.loss_already_deducted is None:
+            return _ask(["thu nhập tính thuế đã trừ khoản lỗ kết chuyển hay chưa"], "thuế TNDN")
+        net_taxable = taxable_val if args.loss_already_deducted else max(taxable_val - loss_carry, 0.0)
     elif args.assessable_income is not None:
         net_taxable = max(float(args.assessable_income) - exempt_inc - loss_carry, 0.0)
     elif args.revenue is not None and effective_deductible is not None:
@@ -151,14 +174,10 @@ def _execute_cit_payable(args: CitPayableArgs, ctx: TaxToolContext) -> CitCalcHi
             formula_only=True,
         )
 
-    asks_general_rate = any(marker in q_norm for marker in GENERAL_RATE_MARKERS)
-    rate_probe_revenue = (
-        float(args.revenue)
-        if args.revenue is not None
-        else (None if asks_general_rate else revenue_tier_probe_vnd(ctx.revenue_tier))
-    )
+    asks_general_rate = requests_general_rate(q_norm)
     rate = resolve_statutory_cit_rate(
-        revenue_vnd=rate_probe_revenue,
+        revenue_vnd=args.revenue,
+        revenue_tier=None if asks_general_rate else ctx.revenue_tier,
         law_text=ctx.law_text,
         explicit_rate=args.explicit_rate_pct,
         allow_standard_without_revenue_when_sme_present=False,
@@ -172,7 +191,7 @@ def _execute_cit_payable(args: CitPayableArgs, ctx: TaxToolContext) -> CitCalcHi
             formula_only=True,
         )
 
-    base_tax = net_taxable * (rate / 100.0)
+    base_tax = float(tax_before_reductions(net_taxable, rate))
     rule = parse_revenue_reduction(ctx.law_text)
     asks_reduction_flag = rule is not None and (
         bool(args.asks_reduction)

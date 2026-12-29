@@ -14,7 +14,7 @@ from app.schemas.ai_results import QueryIntent
 from app.core.cit_math import NUMBER_TOKEN_RE, format_vnd_human, parse_numeric_scalar
 from app.core.legal_refs import extract_document_numbers
 from app.core.ollama_tools import invoke_ollama_structured
-from app.modules.rag.calculation.cit_calculator import EXPLICIT_CIT_RATE_RE, _AMBIGUOUS_CALC_MARKERS
+from app.modules.rag.calculation.cit_calculator import EXPLICIT_CIT_RATE_RE, conflicting_expense
 from app.modules.rag.generation.prompts import CIT_TURN_PROMPT
 from app.modules.rag.query.period_parser import extract_unique_period_from_question, parse_tax_period
 from app.modules.rag.query.tax_intent import directly_negated, normalize_terms, taxes_in
@@ -37,6 +37,7 @@ class ClassifiedAbsence(Absence):
 
 
 class Turn(BaseModel):
+    sector: str = ""
     model_config = ConfigDict(extra="forbid")
     action: Literal["new", "continue", "scenario", "previous", "restore", "revenue", "taxable", "complex", "deemed", "resume", "other"]
     labels: list[Literal["revenue", "expenses", "taxable", "unknown", "other", "loss"]]
@@ -61,9 +62,16 @@ def classify(lines: list[str], deadline: float) -> list[Turn]:
     data = invoke_ollama_structured(
         [{"role": "system", "content": CIT_TURN_PROMPT},
          {"role": "user", "content": json.dumps(items, ensure_ascii=False)}],
-        schema, deadline=deadline,
+        schema, deadline=deadline, timeout_seconds=settings.OLLAMA_TIMEOUT_SECONDS,
     )
-    return [getattr(data, key) for key in items]
+    turns = []
+    for key, item in items.items():
+        turn = getattr(data, key)
+        if turn.action not in ("complex", "other", "deemed") and conflicting_expense(item["message"]):
+            # An explicit contradiction invalidates the simple path even when the model missed it.
+            turn = turn.model_copy(update={"action": "complex"})
+        turns.append(turn)
+    return turns
 
 
 @dataclass(frozen=True)
@@ -196,7 +204,7 @@ def _verified_absence(quote: str, absence: Absence) -> bool:
     # direct assertion of absence, never an arbitrary negative span.
     return (
         absence.meaning == "absent" and bool(negation)
-        and negation in quote and negation != quote
+        and quote.startswith(negation + " ") and _is_negative(negation)
     )
 
 
@@ -219,9 +227,7 @@ def _supports_absence(kind: str, quote: str) -> bool:
 
 def _apply(case: CitCase, line: str, turn: Turn, index: int) -> None:
     text = " ".join(normalize_terms(line).lower().split())
-    if (taxes_in(line) - {"TNDN"} or extract_document_numbers(line)
-            or any(marker in text for marker in _AMBIGUOUS_CALC_MARKERS if marker != "thu nhập khác")
-            or any(marker in text for marker in ("giảm thuế", "miễn thuế", "ưu đãi", "giảm trừ", "chậm nộp"))):
+    if taxes_in(line) - {"TNDN"} or extract_document_numbers(line) or conflicting_expense(text):
         raise SpecializedCase("Requires specialized tax workflow")
     period = parse_tax_period(text) or extract_unique_period_from_question(text)
     # Never silently ignore unparsed amounts or multiple years.
@@ -349,9 +355,9 @@ def extract_case(question: str, history: list, deadline: float) -> CitCase | Que
     if len(parts) > 1 and lines and lines[-1] == parts[0].strip():
         parts = parts[1:]
     lines.extend(part.strip() for part in parts if part.strip())
-    offset = max(0, len(lines) - 12)
+    offset = max(0, len(lines) - settings.CIT_HISTORY_MAX_TURNS)
     lines = lines[offset:]
-    if not question or sum(map(len, lines)) > 4200 or not any(_DISPATCHER_MONEY_RE.search(s) for s in lines):
+    if not question or sum(map(len, lines)) > settings.CIT_HISTORY_MAX_CHARS or not any(_DISPATCHER_MONEY_RE.search(s) for s in lines):
         return None
     if extract_document_numbers(question) or taxes_in(question) - {"TNDN"}:
         return None
@@ -366,7 +372,7 @@ def extract_case(question: str, history: list, deadline: float) -> CitCase | Que
             raise ExtractionUnavailable() from exc
         return None
     if settings.CIT_CONVERSATION_MODE == "active" and turns and turns[-1].action in ("complex", "deemed"):
-        return QueryIntent(goal=turns[-1].action, missing="none", tax_item="none",
+        return QueryIntent(goal=turns[-1].action, sector=turns[-1].sector, missing="none", tax_item="none",
                            treatment="none", employee=False)
     try:
         case = replay(lines, turns)

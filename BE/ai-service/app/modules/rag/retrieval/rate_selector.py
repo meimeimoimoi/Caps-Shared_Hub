@@ -1,18 +1,18 @@
 import re
 from typing import Callable
 
-from app.modules.rag.query.tax_intent import asks_payable
+from app.modules.rag.query.tax_intent import asks_payable, intent_for, normalize_terms
 from app.core.legal_params import (
     REDUCTION_PERCENT_RE,
     parse_rate_schedule,
     rate_for_revenue,
+    rate_for_tier,
 )
 from app.modules.rag.calculation.cit_calculator import (
     EXPLICIT_CIT_RATE_RE as _STATED_RATE_RE,
     CALCULATION_QUESTION_RE,
-    GENERAL_RATE_MARKERS,
+    requests_general_rate,
     _extract_labeled_vnd,
-    revenue_tier_probe_vnd,
 )
 from app.modules.rag.retrieval.context_budget import MAX_PROMPT_CHUNKS, _hit_key
 from app.modules.rag.retrieval.reranker import _rerank_hits, rerank_score
@@ -102,7 +102,8 @@ def needs_rate_clauses(question: str, hits: list) -> bool:
     q_norm = " ".join((question or "").lower().split())
     if _PREFERENTIAL_RATE_RE.search(q_norm):
         return False
-    asks_rate = bool(_RATE_QUESTION_RE.search(q_norm))
+    intent = intent_for(question)
+    asks_rate = intent.goal in {"rate", "general_rate"} if intent else bool(_RATE_QUESTION_RE.search(q_norm))
     asks_amount = bool(CALCULATION_QUESTION_RE.search(q_norm)) and asks_payable(q_norm)
     return (asks_rate or asks_amount) and not _has_complete_rate_clauses(hits)
 
@@ -274,7 +275,8 @@ def ensure_applicable_rate_clause(
         CALCULATION_QUESTION_RE.search(q_norm)
         and asks_payable(q_norm)
     )
-    is_rate_q = bool(_RATE_QUESTION_RE.search(q_norm) or "cit rate" in q_norm)
+    intent = intent_for(question)
+    is_rate_q = intent.goal in {"rate", "general_rate"} if intent else bool(_RATE_QUESTION_RE.search(normalize_terms(q_norm)))
     if not (is_calc or is_rate_q):
         return selected
     if _PREFERENTIAL_RATE_RE.search(q_norm):
@@ -286,13 +288,12 @@ def ensure_applicable_rate_clause(
 
     revenue = _extract_labeled_vnd(q_norm, _REVENUE_LABEL)
     stated_match = _STATED_RATE_RE.search(q_norm)
-    asks_general_rate = any(marker in q_norm for marker in GENERAL_RATE_MARKERS)
-    tier_revenue = None if asks_general_rate else revenue_tier_probe_vnd(revenue_tier)
+    asks_general_rate = requests_general_rate(q_norm)
     selected_keys = {_hit_key(hit) for hit in selected}
 
     if revenue is not None:
         rate = rate_for_revenue(
-            parse_rate_schedule(" ".join(_chunk_text(h) for h in rate_chunks)), revenue
+            parse_rate_schedule("\n".join(_chunk_text(h) for h in rate_chunks)), revenue
         )
         if rate is None:
             return selected
@@ -302,17 +303,11 @@ def ensure_applicable_rate_clause(
         # match the clause defining that rate dynamically rather than forcing the general rate.
         stated_rate = float(stated_match.group(1).replace(",", "."))
         matches = lambda h: _defines_stated_rate(h, stated_rate)
-    elif tier_revenue is not None:
-        rate = rate_for_revenue(
-            parse_rate_schedule(" ".join(_chunk_text(h) for h in rate_chunks)),
-            tier_revenue,
-        )
-        if rate is not None:
-            matches = lambda h: _defines_rate_for(h, rate, tier_revenue)
-        elif is_rate_q:
-            matches = lambda h: _is_rate_definition_chunk(h)[0]
-        else:
+    elif revenue_tier and not asks_general_rate:
+        rate = rate_for_tier(parse_rate_schedule("\n".join(_chunk_text(h) for h in rate_chunks)), revenue_tier)
+        if rate is None:
             return selected
+        matches = lambda h: _defines_stated_rate(h, rate)
     elif is_rate_q:
         # General tax-rate question without revenue or stated rate:
         # ensure the general rate definition clause is present in selected.
@@ -390,7 +385,7 @@ def applicable_rate_clauses(revenue: float, pool: list) -> list:
     if not rate_chunks:
         return []
     rate = rate_for_revenue(
-        parse_rate_schedule(" ".join(_chunk_text(h) for h in rate_chunks)), revenue
+        parse_rate_schedule("\n".join(_chunk_text(h) for h in rate_chunks)), revenue
     )
     if rate is None:
         return []

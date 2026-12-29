@@ -2,7 +2,12 @@ import re
 from decimal import Decimal, ROUND_HALF_UP
 from dataclasses import dataclass, field
 
+from app.schemas.chat_dto import revenue_band
 from app.core.cit_math import (
+    VND_AMOUNT_PATTERN,
+    VND_AMOUNT_RE,
+    tax_before_reductions,
+    taxable_from_revenue,
     UNIT_SCALE_VND,
     format_vnd_human,
     money_representations,
@@ -17,63 +22,38 @@ from app.core.legal_params import (
     parse_revenue_reduction,
 )
 
-CALCULATION_QUESTION_RE = re.compile(
-    r"\b\d+(?:[.,]\d+)?\s*(?:tỷ|triệu|nghìn|ngàn|đồng|vnd|ty|trieu|nghin|ngan)\b",
-    re.IGNORECASE,
-)
+CALCULATION_QUESTION_RE = VND_AMOUNT_RE
 EXPLICIT_CIT_RATE_RE = re.compile(
     r"\b(?:thuế\s+suất|tax\s+rate)\s*(?:áp\s+dụng\s+)?(?:là\s+|ở\s+mức\s+)?(\d+(?:[.,]\d+)?)\s*%",
     re.IGNORECASE,
 )
-_AMBIGUOUS_CALC_MARKERS = (
-    "chi phí không được trừ",
-    "chênh lệch tỷ giá",
-    "ebitda",
-    "thu nhập từ nước ngoài",
-    "đã nộp ở nước ngoài",
-    "thu nhập khác",
-    "không có hóa đơn",
-    "không đủ chứng từ",
-    "tiền phạt",
-    "lãi vay",
-    "tài trợ",
-    "dự phòng",
-    "trong đó",
-)
 
 
-GENERAL_RATE_MARKERS = (
-    "phổ thông",
-    "thuế suất chung",
-    "thông thường",
-    "thuế suất cơ bản",
-)
-
-REVENUE_TIER_PROBE_VND: dict[str, float] = {
-    "UNDER_3B": 2_000_000_000.0,
-    "FROM_3B_TO_50B": 10_000_000_000.0,
-    "OVER_50B": 60_000_000_000.0,
-}
-
-REVENUE_TIER_LABELS: dict[str, str] = {
-    "UNDER_3B": "dưới 3 tỷ đồng/năm (không quá 3 tỷ đồng)",
-    "FROM_3B_TO_50B": "từ trên 3 tỷ đến 50 tỷ đồng/năm",
-    "OVER_50B": "trên 50 tỷ đồng/năm",
-}
+def conflicting_expense(text: str) -> bool:
+    """Reject an expense operand whose own clause explicitly denies deductibility."""
+    text = " ".join(text.lower().split())
+    for match in VND_AMOUNT_RE.finditer(text):
+        before = re.split(r"[,;\n]|(?<!\d)\.|\.(?!\d)", text[:match.start()])[-1]
+        after = re.split(r"[,;\n]|(?<!\d)\.|\.(?!\d)", text[match.end():])[0]
+        clause = before + " " + after
+        if directly_negated(clause, "được trừ") and not directly_negated(clause, "chi phí"):
+            return True
+    return False
 
 
-def revenue_tier_probe_vnd(revenue_tier: str | None) -> float | None:
-    """Return a representative VND revenue probe solely for selecting the matching CIT rate bracket."""
-    if not revenue_tier:
-        return None
-    return REVENUE_TIER_PROBE_VND.get(revenue_tier.strip().upper())
+def requests_general_rate(question: str) -> bool:
+    intent = intent_for(question)
+    if intent:
+        return intent.goal == "general_rate"
+    # Legacy direct calculator clients have no scope classification.
+    return any(term in question.lower() for term in (
+        "phổ thông", "thuế suất chung", "thông thường", "thuế suất cơ bản",
+    ))
 
 
 def revenue_tier_label(revenue_tier: str | None) -> str | None:
-    """Return a human-readable Vietnamese label for a saved BusinessContext revenue tier."""
-    if not revenue_tier:
-        return None
-    return REVENUE_TIER_LABELS.get(revenue_tier.strip().upper())
+    band = revenue_band(revenue_tier)
+    return band.label if band else None
 
 
 @dataclass
@@ -95,16 +75,16 @@ _PERIOD_YEAR_RE = re.compile(
 )
 
 
-def _extract_labeled_vnd(text: str, label_regex: str) -> float | None:
-    # Drop period years ("năm 2026") so they do not block the label-to-amount match.
-    text = _PERIOD_YEAR_RE.sub(r"\1", text)
-    pattern = re.compile(
-        rf"(?:{label_regex})[^0-9;\n]{{0,65}}?(\d{{1,3}}(?:[.,]\d{{3}})+|\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn|đồng|vnd|ty|trieu|nghin|ngan|dong)\b",
-        re.IGNORECASE,
-    )
-    match = pattern.search(text)
+def _extract_labeled_vnd(
+    text: str, label_regex: str, *, matched: list[int] | None = None,
+) -> float | None:
+    # Mask period years without changing the position of monetary evidence.
+    text = _PERIOD_YEAR_RE.sub(lambda m: m[1].ljust(len(m[0])), text)
+    match = re.search(rf"(?:{label_regex})[^0-9;\n]{{0,65}}?{VND_AMOUNT_PATTERN}", text, re.I)
     if not match:
         return None
+    if matched is not None:
+        matched.append(match.start(1))
     val = parse_numeric_scalar(match.group(1))
     return (
         val * UNIT_SCALE_VND.get(match.group(2).lower(), 1.0)
@@ -152,15 +132,7 @@ def compute_chat_cit_hint(
     if costs_unavailable(q_norm):
         return None
     intent = intent_for(q_norm)
-    guarded = any(
-        marker in q_norm and not (
-            marker == "thu nhập khác" and q_norm.count(marker) == 1
-            and directly_negated(q_norm, marker)
-            and not CALCULATION_QUESTION_RE.search(q_norm.split(marker, 1)[1].split(",")[0])
-        )
-        for marker in _AMBIGUOUS_CALC_MARKERS
-    )
-    if (intent and intent.goal == "complex") or guarded:
+    if (intent and intent.goal == "complex") or conflicting_expense(q_norm):
         return CitCalcHint(
             prompt_block=(
                 "HƯỚNG DẪN TÍNH THUẾ: Bài toán có nhiều khoản điều chỉnh chi tiết; "
@@ -169,34 +141,36 @@ def compute_chat_cit_hint(
             formula_only=True,
         )
 
-    revenue = _extract_labeled_vnd(
-        q_norm, r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?"
-    )
-    deductible_exp = _extract_labeled_vnd(
-        q_norm, r"\b(?:tổng\s+)?chi\s+phí(?:\s+được\s+trừ|\s+hợp\s+lệ)?"
-    )
-    assessable_inc = _extract_labeled_vnd(q_norm, r"\bthu\s+nhập\s+chịu\s+thuế")
-    taxable_inc = _extract_labeled_vnd(q_norm, r"\bthu\s+nhập\s+tính\s+thuế")
-    exempt_inc = _extract_labeled_vnd(q_norm, r"\bthu\s+nhập\s+miễn\s+thuế") or 0.0
-    loss_carry = (
-        _extract_labeled_vnd(
-            q_norm,
-            r"\b(?:chuyển\s+lỗ|lỗ\s+kết\s+chuyển|khoản\s+lỗ|số\s+lỗ|lỗ(?:\s+năm\s+(?:trước|\d{4}))?)",
+    matched: list[int] = []
+
+    def operand(label: str) -> float | None:
+        return _extract_labeled_vnd(q_norm, label, matched=matched)
+
+    revenue = operand(r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?")
+    deductible_exp = operand(r"\b(?:tổng\s+)?chi\s+phí(?:\s+được\s+trừ|\s+hợp\s+lệ)?")
+    assessable_inc = operand(r"\bthu\s+nhập\s+chịu\s+thuế")
+    taxable_inc = operand(r"\bthu\s+nhập\s+tính\s+thuế")
+    exempt_inc = operand(r"\bthu\s+nhập\s+miễn\s+thuế") or 0.0
+    loss_carry = operand(
+        r"\b(?:chuyển\s+lỗ|lỗ\s+kết\s+chuyển|khoản\s+lỗ|số\s+lỗ|lỗ(?:\s+năm\s+(?:trước|\d{4}))?)"
+    ) or 0.0
+
+    # Each amount must have exactly one role, independent of connecting words.
+    if sorted(matched) != [m.start() for m in CALCULATION_QUESTION_RE.finditer(q_norm)]:
+        return CitCalcHint(
+            prompt_block="Chưa xác định được vai trò của từng khoản tiền. Chỉ nêu công thức, không tự tính.",
+            formula_only=True,
         )
-        or 0.0
-    )
 
     net_taxable: float | None = None
     if taxable_inc is not None:
-        net_taxable = (
-            max(taxable_inc - loss_carry, 0.0)
-            if ("chưa trừ lỗ" in q_norm or "trước khi chuyển lỗ" in q_norm)
-            else taxable_inc
-        )
+        # Two amounts alone do not establish whether the loss is already deducted.
+        # Let the structured tool resolve this or request the missing fact.
+        net_taxable = None if loss_carry else taxable_inc
     elif assessable_inc is not None:
         net_taxable = max(assessable_inc - exempt_inc - loss_carry, 0.0)
     elif revenue is not None and deductible_exp is not None:
-        net_taxable = max(revenue - deductible_exp - exempt_inc - loss_carry, 0.0)
+        net_taxable = taxable_from_revenue(revenue, deductible_exp, 0, exempt_inc, loss_carry)
 
     if net_taxable is None:
         return CitCalcHint(
@@ -207,21 +181,20 @@ def compute_chat_cit_hint(
             formula_only=True,
         )
 
-    law_text = " ".join(
+    law_text = "\n".join(
         str((hit.payload or {}).get("text_content") or "") for hit in retrieved_chunks
     ).lower()
-    explicit_rate_m = EXPLICIT_CIT_RATE_RE.search(q_norm)
+    stated_rates = list(EXPLICIT_CIT_RATE_RE.finditer(q_norm))
+    if len(stated_rates) > 1:
+        return CitCalcHint(prompt_block="Có nhiều thuế suất, chưa thể xác định một mức duy nhất.", formula_only=True)
+    explicit_rate_m = stated_rates[0] if stated_rates else None
     explicit_rate = (
-        parse_numeric_scalar(explicit_rate_m.group(1)) if explicit_rate_m else None
+        float(explicit_rate_m.group(1).replace(",", ".")) if explicit_rate_m else None
     )
-    asks_general_rate = any(marker in q_norm for marker in GENERAL_RATE_MARKERS)
-    rate_probe_revenue = (
-        revenue
-        if revenue is not None
-        else (None if asks_general_rate else revenue_tier_probe_vnd(revenue_tier))
-    )
+    asks_general_rate = requests_general_rate(q_norm)
     rate = resolve_statutory_cit_rate(
-        revenue_vnd=rate_probe_revenue,
+        revenue_vnd=revenue,
+        revenue_tier=None if asks_general_rate else revenue_tier,
         law_text=law_text,
         explicit_rate=explicit_rate,
         allow_standard_without_revenue_when_sme_present=False,
@@ -235,7 +208,7 @@ def compute_chat_cit_hint(
             formula_only=True,
         )
 
-    base_tax = net_taxable * rate / 100.0
+    base_tax = float(tax_before_reductions(net_taxable, rate))
     # The reduction rate, revenue limit and tax years are read from the retrieved reduction clause.
     rule = parse_revenue_reduction(law_text)
     asks_reduction = rule is not None and asks_about_reduction(
@@ -297,7 +270,7 @@ def compute_chat_cit_hint(
             f"{format_vnd_human(deductible_exp)} = {format_vnd_human(net_taxable)}"
         )
         steps.append(f"- Thuế trước giảm = {format_vnd_human(net_taxable)} × {rate_str}% = {format_vnd_human(base_tax)}")
-        if "từng bước" in q_norm and "giảm" not in q_norm:
+        if not asks_reduction:
             calculation_steps = (
                 f"Theo dữ kiện và thuế suất {rate_str}% bạn cung cấp, trước các khoản giảm nếu có:\n"
                 f"{steps[0]}\n{steps[-1]}"
@@ -319,36 +292,6 @@ def compute_chat_cit_hint(
         )
     else:
         steps.append(f"- Số thuế TNDN phải nộp = {final_label}")
-
-    all_money_vals = [
-        val * UNIT_SCALE_VND.get(u.lower(), 1.0)
-        for raw, u in re.findall(
-            r"(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn|đồng|vnd|ty|trieu|nghin|ngan|dong)\b",
-            q_norm,
-            re.IGNORECASE,
-        )
-        if (val := parse_numeric_scalar(raw)) is not None
-    ]
-    captured_vals = [
-        v
-        for v in (
-            revenue,
-            deductible_exp,
-            assessable_inc,
-            taxable_inc,
-            exempt_inc,
-            loss_carry,
-        )
-        if v
-    ]
-    if any(not any(abs(m - c) < 1.0 for c in captured_vals) for m in all_money_vals):
-        return CitCalcHint(
-            prompt_block=(
-                "HƯỚNG DẪN TÍNH THUẾ: Bài toán có nhiều khoản số liệu chi tiết; "
-                "chỉ nêu công thức pháp lý và mức thuế suất áp dụng theo căn cứ, KHÔNG tự tính nhẩm ra số tiền cuối cùng."
-            ),
-            formula_only=True,
-        )
 
     return CitCalcHint(
         prompt_block=(
@@ -374,7 +317,5 @@ def estimate_cit(taxable: float, rate: float | None) -> CitEstimate:
     """Round only the final amount to whole VND."""
     if rate is None:
         return CitEstimate(taxable, None, None)
-    if taxable < 0 or not 0 < rate <= 100:
-        raise ValueError("Invalid tax base or percentage")
-    amount = Decimal(str(taxable)) * Decimal(str(rate)) / 100
+    amount = tax_before_reductions(taxable, rate)
     return CitEstimate(taxable, rate, int(amount.quantize(Decimal(1), rounding=ROUND_HALF_UP)))

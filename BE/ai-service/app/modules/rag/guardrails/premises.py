@@ -21,13 +21,6 @@ _REVENUE_RANGE_RE = re.compile(
 
 
 _REVENUE_LABEL = r"\b(?:tổng\s+)?doanh\s+thu(?:\s+năm\s+\d{4})?"
-# "Thuế suất phổ thông" asks for the general rate, not an SME bracket.
-_GENERAL_RATE_MARKERS = (
-    "phổ thông",
-    "thuế suất chung",
-    "thông thường",
-    "thuế suất cơ bản",
-)
 _YES_NO_QUESTION_RE = re.compile(
     r"\b(?:đúng\s+không|có\s+đúng|phải\s+không|đúng\s+hay\s+sai)\b", re.IGNORECASE
 )

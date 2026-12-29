@@ -10,7 +10,7 @@ from app.core.cit_math import (
 )
 from app.core.legal_params import parse_rate_schedule, parse_revenue_reduction
 from app.core.text_utils import strip_vietnamese_accents
-from app.modules.rag.calculation.cit_calculator import _extract_labeled_vnd, asks_about_reduction
+from app.modules.rag.calculation.cit_calculator import _extract_labeled_vnd, asks_about_reduction, requests_general_rate
 from app.modules.rag.guardrails.common import (
     CITATION_MARKER_RE,
     _PERCENT_RE,
@@ -18,7 +18,6 @@ from app.modules.rag.guardrails.common import (
 )
 from app.modules.rag.guardrails.premises import (
     _DENIES_PREMISE_RE,
-    _GENERAL_RATE_MARKERS,
     _REVENUE_LABEL,
     _REVENUE_RANGE_RE,
     _YES_NO_QUESTION_RE,
@@ -84,7 +83,7 @@ def _expected_rate(question: str, law_text: str) -> float | None:
         return resolve_statutory_cit_rate(
             revenue_vnd=revenue, law_text=law_text, explicit_rate=None
         )
-    if any(marker in q_low for marker in _GENERAL_RATE_MARKERS):
+    if requests_general_rate(q_low):
         return parse_rate_schedule(law_text).general_rate
     return None
 
