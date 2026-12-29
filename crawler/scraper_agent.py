@@ -716,6 +716,35 @@ def collect_mof(
     return documents
 
 
+def run_selected_pipeline(doc_ids: List[str], on_progress: Callable) -> List[dict]:
+    """Visit the exact VBPL selection, without a keyword search or a relation crawl."""
+    on_progress("DETAILS", 0, len(doc_ids))
+    items = fetch_documents_by_ids(doc_ids, headless=config.HEADLESS, on_progress=on_progress, selected=True)
+    by_id = {item.doc_id: item for item in items}
+    documents = []
+    skipped = []
+    for doc_id in doc_ids:
+        item = by_id.get(doc_id)
+        if not item or not item.api_detail:
+            skipped.append({"documentNumber": f"VBPL {doc_id}", "parseStatus": "DETAIL_FAILED",
+                            "skipped": ["DETAIL_FAILED"]})
+            continue
+        doc = ensure_document_text(scrape_document_detail(item))
+        save_text_file(doc)
+        documents.append(doc)
+
+    if documents:
+        on_progress("EXPORTING", 0, len(documents))
+        save_metadata(documents)
+        saved = load_existing_metadata()
+        manifest = export_records([saved[doc.unique_key] for doc in documents], selected=True)
+        for entry in manifest:
+            if entry.get("skipped"):
+                skipped.append({"documentNumber": entry["document_number"], "parseStatus": entry["skipped"],
+                                "skipped": [entry["skipped"]]})
+    return skipped
+
+
 def run_pipeline(
     keyword: str,
     doc_types: List[str],

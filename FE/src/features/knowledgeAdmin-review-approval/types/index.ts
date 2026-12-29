@@ -17,6 +17,7 @@ export interface KnowledgeDocument {
   /** null = văn bản mới; có giá trị = phiên bản mới của văn bản đã có */
   version: { no: number; changed: boolean } | null
   parseWarnings: number
+  isIndirectTndnMatch?: boolean
   effectiveAt: string | null
   queuedAt: string
   /** Có giá trị = đang lỗi (index hoặc bóc tách) */
@@ -101,6 +102,7 @@ export interface DocumentReview {
   chapters: { title: string; articles: ReviewArticle[] }[]
   /** Topic terms the parsed text never mentions; empty = on topic */
   offTopicTerms?: string[]
+  isIndirectTndnMatch?: boolean
 }
 
 export interface ApproveInput {

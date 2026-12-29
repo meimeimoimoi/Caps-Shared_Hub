@@ -32,8 +32,13 @@ export function paginate<T>(all: T[], page: number, size = DEFAULT_PAGE_SIZE): P
   }
 }
 
-export function paginationPages(page: number, count: number): (number | 'gap')[] {
-  const pages = [...new Set([1, count, page - 1, page, page + 1])]
+export function paginationPages(
+  page: number,
+  count: number,
+  siblingCount: 1 | 2 = 1
+): (number | 'gap')[] {
+  const siblings = siblingCount === 2 ? [page - 2, page + 2] : []
+  const pages = [...new Set([1, count, page - 1, page, page + 1, ...siblings])]
     .filter((value) => value >= 1 && value <= count)
     .sort((a, b) => a - b)
   const result: (number | 'gap')[] = []

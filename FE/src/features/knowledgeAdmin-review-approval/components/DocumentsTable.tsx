@@ -163,7 +163,7 @@ export function DocumentsTable({
               onSort={onSort}
               className="text-left"
             >
-              Cảnh báo bóc tách
+              Cảnh báo
             </SortableTh>
             <SortableTh
               column="effectiveAt"
@@ -267,7 +267,16 @@ export function DocumentsTable({
                 )}
               </td>
               <td>
-                {d.parseWarnings > 0 ? (
+                {d.isIndirectTndnMatch ? (
+                  <span className="text-warning inline-flex items-center gap-1.5">
+                    <TriangleAlert
+                      size={14}
+                      aria-hidden="true"
+                      className="shrink-0"
+                    />
+                    Liên quan gián tiếp
+                  </span>
+                ) : d.parseWarnings > 0 ? (
                   <span className="text-warning inline-flex items-center gap-1.5">
                     <TriangleAlert size={14} aria-hidden="true" />
                     <span className="num">{d.parseWarnings}</span> mục cần kiểm

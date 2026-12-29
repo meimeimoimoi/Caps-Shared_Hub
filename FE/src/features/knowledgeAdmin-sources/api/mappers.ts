@@ -14,6 +14,7 @@ export interface CrawlJobDto {
       topN?: number | null
       all?: boolean
       keywordSet?: boolean
+      vbplDocumentIds?: string[] | null
       searchCount?: number | null
     }
     progress?: {
@@ -41,7 +42,7 @@ export interface CrawlJobDto {
         parseStatus: string
         imported?: boolean
         documentId?: string
-        /** Related document the worker did not send (NO_TEXT, NO_CHUNKS) */
+        /** The worker could not retrieve or extract this document. */
         skipped?: string[]
       }[]
     } | null
@@ -62,6 +63,10 @@ export const STAGE: Record<string, string> = {
 /** Turns the worker's raw error (exception text) into a message for the admin; details stay in worker logs */
 export function crawlErrorText(raw?: string | null): string {
   const text = raw ?? ''
+  if (text === 'VBPL_OUT_OF_SCOPE')
+    return 'Các văn bản đã chọn đều ngoài phạm vi thuế TNDN. Không có văn bản nào được đưa vào hàng đợi duyệt.'
+  if (text === 'VBPL_SELECTION_EMPTY')
+    return 'Không lấy được nội dung các văn bản đã chọn. Kiểm tra bản gốc trên VBPL rồi thử lại.'
   if (/No result from the crawler worker/i.test(text))
     return 'Trình thu thập không phản hồi. Lượt chạy đã bị đánh dấu thất bại, vui lòng chạy lại.'
   if (/stopped during the crawl/i.test(text))
@@ -97,7 +102,7 @@ export function toCollectionRun(job: CrawlJobDto): CollectionRun {
     note,
     newDocs: docs.filter((d) => d.imported).length,
     unchanged: docs.filter((d) => !d.imported && !d.skipped).length,
-    errors: docs.filter((d) => d.parseStatus !== 'PARSED').length,
+    errors: docs.filter((d) => !d.skipped && d.parseStatus !== 'PARSED').length,
   }
 }
 

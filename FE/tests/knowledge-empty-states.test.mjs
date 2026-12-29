@@ -88,6 +88,10 @@ function renderPage(name, overrides = {}) {
         return { Pagination: () => null }
       if (specifier === '@/lib/knowledge-data-source')
         return { isKnowledgeDemo: false }
+      if (specifier === '@/lib/knowledge-api') {
+        const noop = async () => ({})
+        return { api: { get: noop, post: noop, put: noop, patch: noop, del: noop } }
+      }
       if (specifier === '@/lib/utils')
         return {
           cn: (...args) => args.filter(Boolean).join(' '),

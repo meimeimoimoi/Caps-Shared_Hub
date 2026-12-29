@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using System.Text.Json;
 using Caps.Ingestion.Constants;
 using Caps.Ingestion.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace Caps.Ingestion.DTOs.Responses;
 
@@ -103,7 +104,8 @@ public sealed record DocumentSummaryResponse(
     DateOnly? EffectiveFrom,
     bool HasContent,
     string? LastError,
-    DateTimeOffset CreatedAt
+    DateTimeOffset CreatedAt,
+    bool IsIndirectTndnMatch
 )
 {
     public static DocumentSummaryResponse From(KnowledgeDocument x, LegalSource source) =>
@@ -120,8 +122,19 @@ public sealed record DocumentSummaryResponse(
             x.EffectiveFrom,
             x.ContentJson != null,
             x.LastError,
-            x.CreatedAt
+            x.CreatedAt,
+            DocumentHasIndirectTopic(x.Metadata)
         );
+
+    private static bool DocumentHasIndirectTopic(string metadata)
+    {
+        using var json = JsonDocument.Parse(metadata);
+        return json.RootElement.TryGetProperty("scope", out var scope)
+            && scope.ValueKind == JsonValueKind.Object
+            && scope.TryGetProperty("classification", out var topic)
+            && topic.ValueKind == JsonValueKind.String
+            && topic.ValueEquals("RELATED");
+    }
 
     /// <summary>EF projection for list queries, so the (large) content JSON is not loaded.</summary>
     public static readonly Expression<Func<KnowledgeDocument, DocumentSummaryResponse>> Projection =
@@ -139,7 +152,8 @@ public sealed record DocumentSummaryResponse(
                 x.EffectiveFrom,
                 x.ContentJson != null,
                 x.LastError,
-                x.CreatedAt
+                x.CreatedAt,
+                EF.Functions.JsonContains(x.Metadata, """{"scope":{"classification":"RELATED"}}""")
             );
 }
 

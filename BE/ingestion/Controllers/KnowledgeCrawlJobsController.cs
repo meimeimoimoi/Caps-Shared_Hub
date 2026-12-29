@@ -35,6 +35,24 @@ public sealed class KnowledgeCrawlJobsController(ICurrentUser currentUser) : Con
         return Ok(ApiResponse<PageResponse<CrawlJobResponse>>.Ok(jobs));
     }
 
+    /// <summary>Searches VBPL for document titles.</summary>
+    /// <remarks>Returns a page of results without scheduling a crawl.</remarks>
+    /// <response code="200">Matching titles and the total number of results.</response>
+    /// <response code="400">Invalid search keyword.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="503">The crawler or VBPL is unavailable.</response>
+    [HttpGet("vbpl-search")]
+    public async Task<IActionResult> SearchVbpl(
+        [FromQuery] string keyword,
+        [FromServices] IQueryHandler<SearchVbplQuery, VbplSearchResponse> handler,
+        CancellationToken ct,
+        [FromQuery] int page = 1
+    )
+    {
+        var results = await handler.HandleAsync(new(keyword, page), ct);
+        return Ok(ApiResponse<VbplSearchResponse>.Ok(results));
+    }
+
     /// <summary>Gets one crawl job; poll it every few seconds while it is RUNNING.</summary>
     /// <remarks>
     /// detail.progress is the worker's latest milestone: { stage (SEARCHING, DETAILS, RELATIONS, EXPORTING,
@@ -52,6 +70,23 @@ public sealed class KnowledgeCrawlJobsController(ICurrentUser currentUser) : Con
     {
         var job = await handler.HandleAsync(new(id), ct);
         return Ok(ApiResponse<CrawlJobResponse>.Ok(job));
+    }
+
+    /// <summary>Starts a crawl of the selected VBPL documents.</summary>
+    /// <remarks>Only the selected IDs are fetched. New content enters the pending review queue.</remarks>
+    /// <response code="202">The new job, RUNNING.</response>
+    /// <response code="400">Invalid selection or more than 50 documents.</response>
+    /// <response code="403">Missing the KnowledgeManage permission.</response>
+    /// <response code="409">Another crawl is already running.</response>
+    [HttpPost("vbpl-selection")]
+    public async Task<IActionResult> CrawlSelection(
+        CrawlVbplSelectionRequest request,
+        [FromServices] ICommandHandler<TriggerCrawlCommand, CrawlJobResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var job = await handler.HandleAsync(request.ToCommand(UserId), ct);
+        return Accepted(ApiResponse<CrawlJobResponse>.Ok(job));
     }
 
     /// <summary>Starts a manual crawl; the crawler worker runs it in the background.</summary>
