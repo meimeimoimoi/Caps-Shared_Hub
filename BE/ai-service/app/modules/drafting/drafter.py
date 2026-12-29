@@ -298,6 +298,7 @@ class DocumentDrafter:
             derived_tax_info or None,
             _rate_clause(resolved_citations, retrieved_hits, derived_tax_info),
             revenue_vnd,
+            law_text=law_text,
         )
         if calculation:
             narrative = str(draft_content.get("noi_dung_giai_trinh") or "").strip()

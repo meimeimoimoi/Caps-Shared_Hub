@@ -3,6 +3,7 @@
 import re
 from typing import Any
 
+from app.core.legal_params import parse_rate_schedule
 from app.core.cit_math import parse_numeric_scalar
 from app.modules.drafting.tax_calculator import (
     COMPUTED,
@@ -13,9 +14,9 @@ from app.modules.drafting.tax_calculator import (
     field_lookup_key,
     is_non_empty_value,
     lookup_numeric_by_keys,
+    with_role_keys,
 )
 
-STANDARD_CIT_RATE = 20
 _IDENTIFIER_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _OPERATORS = {"*": "×", "/": ":"}
 
@@ -77,6 +78,7 @@ def build_calculation_note(
     derived_tax_info: dict[str, Any] | None,
     rate_clause: str | None,
     revenue_vnd: float | None,
+    law_text: str = "",
 ) -> str | None:
     """Formula lines, an estimated tax when the user chose no rate, and the inputs still missing.
 
@@ -93,14 +95,17 @@ def build_calculation_note(
         field_lookup_key(f) in TAX_AMOUNT_KEYS and is_non_empty_value(snapshot.get(str(f.get("id") or "")))
         for f in fields
     )
-    chosen_rate = lookup_numeric_by_keys(snapshot, TAX_RATE_KEYS)
+    chosen_rate = lookup_numeric_by_keys(with_role_keys(snapshot, template_schema), TAX_RATE_KEYS)
     conditions: list[str] = []
     if rate is not None and tax is not None and not has_tax_line:
         taxable = derived.get("calculated_taxable_income")
         line = f"- Thuế TNDN tạm tính: {_money(taxable)} × {_plain(rate)}% = {_money(tax)} đồng"
         if rate_clause:
             line += f", thuế suất {_plain(rate)}% theo {rate_clause}"
-        if chosen_rate is None and rate < STANDARD_CIT_RATE and revenue_vnd is not None:
+        if chosen_rate is None and revenue_vnd is not None and any(
+            bracket.rate == rate and bracket.covers(revenue_vnd)
+            for bracket in parse_rate_schedule(law_text).brackets
+        ):
             line += f", xác định theo tổng doanh thu năm {_money(revenue_vnd)} đồng nếu doanh nghiệp đủ điều kiện"
             conditions.append(
                 f"điều kiện áp dụng thuế suất {_plain(rate)}% (doanh thu năm trước liền kề, quan hệ liên kết)"

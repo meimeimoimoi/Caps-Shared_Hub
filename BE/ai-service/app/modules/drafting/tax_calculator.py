@@ -1,52 +1,22 @@
 import re
 from typing import Any
 
-from app.core.cit_math import parse_numeric_scalar, resolve_statutory_cit_rate
+from app.core.business_metadata import metadata
+from app.core.cit_math import parse_numeric_scalar, resolve_statutory_cit_rate, tax_before_reductions, taxable_from_revenue
 
-REVENUE_KEYS = {"revenue", "totalrevenue", "annualrevenue", "doanhthu", "tongdoanhthu", "doanhthunam"}
-# 03/TNDN indicator A1 is accounting profit before CIT; taxable income adds back non-deductible expenses.
-PROFIT_BEFORE_TAX_KEYS = {
-    "a1", "profitbeforetax", "accountingprofit", "loinhuantruocthue", "loinhuanketoantruocthue",
-}
-NON_DEDUCTIBLE_KEYS = {"nondeductible", "nondeductibleexpenses", "chiphikhongduoctru"}
-EXPENSE_AMOUNT_KEYS = {"amount", "expenseamount", "sotien", "sotienchi"}
-EXPENSE_KEYS = {
-    "deductibleexpenses", "deductibleexpense", "expenses",
-    "totalexpenses", "chiphiduoctru", "tongchiphi",
-}
-ASSESSABLE_INCOME_KEYS = {"assessableincome", "thunhapchiuthue"}
-TAXABLE_INCOME_KEYS = {"taxableincome", "thunhaptinhthue"}
-EXEMPT_INCOME_KEYS = {"exemptincome", "thunhapmienthue"}
-LOSS_KEYS = {
-    "losscarryover", "carriedforwardloss", "priorloss",
-    "priorperiodloss", "loketchuyen", "chuyenlo", "lonamtruoc", "losscarried", "losscarriedforward",
-}
-TAX_RATE_KEYS = {"taxrate", "citrate", "thuesuat", "thuesuattndn"}
-TAX_AMOUNT_KEYS = {
-    "taxamount", "taxpayable", "citamount", "citpayable",
-    "sothuephainop", "thuephainop", "thuetndnphainop", "sothuetndn",
-}
-LEGAL_FIELD_KEYWORDS = (
-    "legal_basis", "legalbasis", "legal_reference", "legalreference",
-    "can_cu_phap_ly", "cancuphaply", "co_so_phap_ly", "cosophaply",
-    "căn cứ pháp lý", "cơ sở pháp lý", "căn cứ luật",
-)
-
-
-# A template field may declare what it means (semanticRole); each role reads through one key of its group above.
-ROLE_LOOKUP_KEY = {
-    "revenue": "revenue",
-    "profit_before_tax": "profitbeforetax",
-    "deductible_expense": "deductibleexpense",
-    "non_deductible_expense": "nondeductible",
-    "expense_amount": "expenseamount",
-    "assessable_income": "assessableincome",
-    "exempt_income": "exemptincome",
-    "loss_carryforward": "losscarriedforward",
-    "taxable_income": "taxableincome",
-    "tax_rate": "taxrate",
-    "tax_amount": "taxamount",
-}
+# Only untagged legacy fields use identifier aliases. The first key is canonical.
+ROLE_LOOKUP_KEY = {role: keys[0] for role, keys in metadata.draft_roles.items()}
+REVENUE_KEYS = set(metadata.draft_roles["revenue"])
+PROFIT_BEFORE_TAX_KEYS = set(metadata.draft_roles["profit_before_tax"])
+NON_DEDUCTIBLE_KEYS = set(metadata.draft_roles["non_deductible_expense"])
+EXPENSE_AMOUNT_KEYS = set(metadata.draft_roles["expense_amount"])
+EXPENSE_KEYS = set(metadata.draft_roles["deductible_expense"])
+ASSESSABLE_INCOME_KEYS = set(metadata.draft_roles["assessable_income"])
+TAXABLE_INCOME_KEYS = set(metadata.draft_roles["taxable_income"])
+EXEMPT_INCOME_KEYS = set(metadata.draft_roles["exempt_income"])
+LOSS_KEYS = set(metadata.draft_roles["loss_carryforward"])
+TAX_RATE_KEYS = set(metadata.draft_roles["tax_rate"])
+TAX_AMOUNT_KEYS = set(metadata.draft_roles["tax_amount"])
 
 # Who fills a field (fillMode); a field without one keeps the older guessing.
 USER_INPUT = "user_input"
@@ -90,7 +60,11 @@ def extract_template_fields(template_schema: Any) -> list[dict[str, Any]]:
 
 def field_lookup_key(field: dict[str, Any]) -> str:
     """The key a field is matched by: its declared role's key, otherwise its id as written."""
-    return ROLE_LOOKUP_KEY.get(str(field.get("semanticRole") or "")) or canonical_key(
+    if field.get("fillMode") in (AI_NARRATIVE, LEGAL_BASIS):
+        return ""
+    if role := field.get("semanticRole"):
+        return ROLE_LOOKUP_KEY.get(str(role), "")
+    return canonical_key(
         field.get("id") or field.get("name") or field.get("key")
     )
 
@@ -101,18 +75,24 @@ def with_role_keys(snapshot: dict[str, Any], template_schema: Any) -> dict[str, 
     Only for figure lookups: the result must not reach the prompt or the draft.
     """
     aliased: dict[str, Any] = {}
+    untagged = dict(snapshot or {})
     for field in extract_template_fields(template_schema):
         key = ROLE_LOOKUP_KEY.get(str(field.get("semanticRole") or ""))
-        value = (snapshot or {}).get(str(field.get("id") or ""))
+        field_id = str(field.get("id") or "")
+        if field.get("semanticRole") or field.get("fillMode") in (LEGAL_BASIS, AI_NARRATIVE):
+            untagged.pop(field_id, None)
+        value = (snapshot or {}).get(field_id)
         # Several expense lines share a role; the first one with a value is read
-        if key and key not in aliased and is_non_empty_value(value):
+        if key and field.get("fillMode") not in (LEGAL_BASIS, AI_NARRATIVE) and key not in aliased and is_non_empty_value(value):
             aliased[key] = value
-    return {**aliased, **{k: v for k, v in (snapshot or {}).items() if k not in aliased}}
+    return {**aliased, **{k: v for k, v in untagged.items() if k not in aliased}}
 
 
 def is_legal_basis_field(field: dict[str, Any]) -> bool:
+    if mode := field.get("fillMode"):
+        return mode == LEGAL_BASIS
     candidates = [str(field.get(k) or "").strip().lower() for k in ("id", "name", "key", "label", "group")]
-    return any(kw in text for text in candidates if text for kw in LEGAL_FIELD_KEYWORDS)
+    return any(kw in text for text in candidates if text for kw in metadata.legacy_basis_labels)
 
 
 def lookup_field_value(draft_content: dict[str, Any], field: dict[str, Any]) -> Any:
@@ -148,10 +128,11 @@ def lookup_numeric_by_keys(snapshot: dict[str, Any], target_keys: set[str]) -> f
 
 def draft_involves_tax_rate(snapshot_data: dict, template_schema: Any) -> bool:
     target_keys = TAX_AMOUNT_KEYS | TAX_RATE_KEYS | TAXABLE_INCOME_KEYS | ASSESSABLE_INCOME_KEYS | PROFIT_BEFORE_TAX_KEYS
-    if any(field_lookup_key(f) in target_keys for f in extract_template_fields(template_schema)):
+    if any(field_lookup_key(f) in target_keys and f.get("fillMode") not in (LEGAL_BASIS, AI_NARRATIVE)
+           for f in extract_template_fields(template_schema)):
         return True
     return isinstance(snapshot_data, dict) and any(
-        canonical_key(k) in target_keys for k in snapshot_data.keys()
+        canonical_key(k) in target_keys for k in with_role_keys(snapshot_data, template_schema)
     )
 
 
@@ -182,12 +163,12 @@ def derive_cit_calculation(
     elif profit_before_tax is not None:
         net_taxable = max(profit_before_tax + non_deductible - exempt_income - loss_carryover, 0.0)
     elif revenue is not None and expenses is not None:
-        net_taxable = max(revenue - expenses - exempt_income - loss_carryover, 0.0)
+        net_taxable = taxable_from_revenue(revenue, expenses, 0, exempt_income, loss_carryover)
 
     if net_taxable is None:
         return {}
 
-    combined_law = " ".join(
+    combined_law = "\n".join(
         [legal_context]
         + [
             str((getattr(hit, "payload", None) or {}).get("text_content") or "")
@@ -204,7 +185,7 @@ def derive_cit_calculation(
     if rate is None:
         return {}
 
-    raw_tax = net_taxable * (rate / 100.0)
+    raw_tax = float(tax_before_reductions(net_taxable, rate))
     tax_val = int(round(raw_tax)) if abs(raw_tax - round(raw_tax)) < 1e-6 else round(raw_tax, 2)
     net_val = int(round(net_taxable)) if abs(net_taxable - round(net_taxable)) < 1e-6 else round(net_taxable, 2)
     rate_val = int(rate) if float(rate).is_integer() else rate

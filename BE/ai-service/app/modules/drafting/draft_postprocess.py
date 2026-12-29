@@ -55,8 +55,9 @@ def _reconcile_tax_amount_fields(
     seen_keys: set[str] = set()
     for field in extract_template_fields(template_schema):
         fkey = str(field.get("id") or field.get("name") or field.get("key") or "").strip()
-        if fkey and field_lookup_key(field) in TAX_AMOUNT_KEYS:
+        if fkey:
             seen_keys.add(fkey)
+        if fkey and field_lookup_key(field) in TAX_AMOUNT_KEYS:
             targets.append((fkey, str(field.get("label") or fkey), bool(field.get("required")), lookup_field_value(enriched, field)))
     for key in list(enriched.keys()):
         if canonical_key(key) in TAX_AMOUNT_KEYS and key not in seen_keys:
