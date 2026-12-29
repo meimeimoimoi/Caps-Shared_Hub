@@ -1,5 +1,13 @@
 # FIX-06 trên máy phát triển
 
+> **Bản chạy local hiện tại** dùng nhánh `fix/local-knowledge-fix06` tại `D:\Shared Hub`. Sửa và chạy cả FE lẫn BE từ đây. Phần ghi ngày 21/12 bên dưới là bản đối chiếu cũ.
+>
+> - [Quyết định FIX-06](<security-issues/FIX-06 - 00 - Tổng hợp quyết định.md>)
+> - [Tiến độ tiếp quản 7 câu hỏi](<security-issues/FIX-06 - 13 - Tiến độ tiếp quản 7 câu hỏi.md>)
+> - [Kiểm tra thủ công các giai đoạn 1–3](<security-issues/FIX-06 - 14 - Kiểm tra thủ công giai đoạn 1 và 2.md>)
+
+## Bản ghi ban đầu
+
 Nhánh `fix/fix06-data-retention` tách từ `prod` sau khi gộp FIX-05 (#285). Phần D03 và D04 được tách và cập nhật từ #271. Chỉ dùng dữ liệu giả. High Security được tách riêng. Không dùng bản này để dọn dữ liệu thật hoặc phát hành.
 
 ## Kết luận rà soát local ngày 21/12/2026
