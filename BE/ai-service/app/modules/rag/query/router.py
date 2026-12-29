@@ -2,10 +2,13 @@ from datetime import date
 import re
 import time
 
+import httpx
+
 from app.config import settings
 from app.core.ai_response import parse_ai_response
 from app.core.concurrency import get_request_deadline
 from app.core.models import invoke_chat_ollama, llm_model, scope_llm_model
+from app.core.ollama_tools import invoke_ollama_structured
 from app.core.text_utils import strip_vietnamese_accents
 from app.modules.rag.query.period_parser import (
     _HISTORICAL_YEAR_CONTEXT_RE,
@@ -16,16 +19,16 @@ from app.modules.rag.query.period_parser import (
     is_subperiod_of,
     parse_tax_period,
 )
-from app.modules.rag.generation.prompts import build_scope_prompt
+from app.modules.rag.generation.prompts import INTENT_INSTRUCTIONS, build_scope_prompt
 from app.modules.rag.query.tax_intent import has_clear_request, normalize_terms, tax_treatment, taxes_in
-from app.schemas.ai_results import QueryIntent, ScopeAnalysis
+from app.schemas.ai_results import ClassifiedIntent, QueryIntent, ScopeAnalysis
 from app.schemas.answers import INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER
 
 # Constrain the existing scope call, excluding server-owned fields.
 _scope_format = ScopeAnalysis.model_json_schema()
 for key in ("out_of_scope_msg", "used_default_period"):
     del _scope_format["properties"][key]
-_scope_format["properties"]["intent"] = QueryIntent.model_json_schema()
+_scope_format["properties"]["intent"] = ClassifiedIntent.model_json_schema()
 _scope_format["required"] = list(_scope_format["properties"])
 scope_llm_model = scope_llm_model.bind(format=_scope_format)
 
@@ -284,6 +287,19 @@ def _try_fast_in_scope(
     )
 
 
+def _enrich_fast_scope(fast: ScopeAnalysis, question: str, deadline: float | None) -> ScopeAnalysis:
+    """Keep the validated period even if optional task classification fails."""
+    try:
+        intent = invoke_ollama_structured(
+            [{"role": "system", "content": "Chỉ phân loại yêu cầu TNDN, không trả lời. " + INTENT_INSTRUCTIONS},
+             {"role": "user", "content": normalize_terms(question)}],
+            ClassifiedIntent, deadline=deadline, num_predict=128,
+        )
+    except (httpx.HTTPError, TimeoutError, ValueError):
+        return fast
+    return fast.model_copy(update={"intent": intent})
+
+
 class ScopeRouter:
     """Determines whether a question is in CIT scope and resolves its applicable tax period."""
 
@@ -295,6 +311,7 @@ class ScopeRouter:
         *,
         deadline: float | None = None,
         verified_calculation: bool = False,
+        require_intent: bool = False,
     ) -> ScopeAnalysis:
         effective_deadline = deadline if deadline is not None else get_request_deadline()
         if effective_deadline is not None and time.monotonic() >= effective_deadline:
@@ -323,14 +340,30 @@ class ScopeRouter:
 
         treatment = tax_treatment(question)
         if verified_calculation or (treatment and has_clear_request(question)):
-            # Reuse the normal period/conflict rules without letting the model rename the tax.
+            # Reuse confirmed roles without asking the scope model to rename a tax.
+            if verified_calculation:
+                intent = QueryIntent(goal="payable", missing="none", tasks=("calculation",),
+                                     treatment="none", tax_item="none", employee=False)
+            else:
+                tasks = []
+                if treatment.expense:
+                    tasks.append("deductibility")
+                if treatment.revenue:
+                    tasks.append("case")
+                intent = QueryIntent(
+                    goal="rule", missing="none", tasks=tasks, tax_item=treatment.tax,
+                    treatment="both" if treatment.expense and treatment.revenue else (
+                        "expense" if treatment.expense else "revenue"
+                    ), employee=treatment.employee,
+                )
             analysis = ScopeAnalysis(
                 is_cit=True, period_start=None, period_end=None, needs_clarification=True,
-                canonical_query=normalize_terms(question),
+                canonical_query=normalize_terms(question), intent=intent,
             )
         else:
-            if fast := _try_fast_in_scope(question, user_tax_period, default_tax_period):
-                return fast
+            fast = _try_fast_in_scope(question, user_tax_period, default_tax_period)
+            if fast:
+                return _enrich_fast_scope(fast, question, effective_deadline) if require_intent else fast
 
             prompt = build_scope_prompt(normalize_terms(question), user_tax_period)
             llm_mocked = (

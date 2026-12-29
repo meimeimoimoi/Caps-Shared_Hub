@@ -15,7 +15,7 @@ from app.api.dependencies import is_debug_trace_requested
 from app.core.concurrency import run_with_total_timeout
 from app.core.debug_trace import record_chunks, record_refusal, record_rewritten_question, request_trace, stage
 from app.modules.rag.query.chat_privacy import attachment_prompt, filter_text, relevant_history
-from app.modules.rag.query.tax_intent import query_intent
+from app.modules.rag.query.tax_intent import query_intent, resolved_intent
 from app.schemas.ai_results import QueryIntent
 from app.modules.rag.query.cit_conversation import ExtractionUnavailable, extract_case
 from app.modules.rag.query.query_rewriter import RewriteResult, source_period
@@ -105,7 +105,7 @@ def _resolve_context(req: ChatQuestion, deadline: float):
     ), None, intent
 
 
-def _analyze(context: RewriteResult, case, default_period, deadline):
+def _analyze(context: RewriteResult, case, default_period, deadline, *, require_intent=False):
     if context.clarification:
         return ScopeAnalysis(
             is_cit=True, period_start=None, period_end=None, needs_clarification=True,
@@ -114,7 +114,7 @@ def _analyze(context: RewriteResult, case, default_period, deadline):
     question, period = context.effective_question, context.effective_tax_period
     analysis = _routes().ScopeRouter.analyze(
         question, period, default_tax_period=default_period, deadline=deadline,
-        **({"verified_calculation": True} if case else {}),
+        **({"verified_calculation": True} if case else {"require_intent": True} if require_intent else {}),
     )
     if case and analysis.is_cit and not analysis.clarification_msg:
         if missing := case.missing():
@@ -258,8 +258,8 @@ def _chat_query(
                 span = parse_tax_period(default_period)
                 if not span or span != parse_tax_period(str(span[0].year)):
                     case = None
-            analysis = _analyze(context, case, default_period, deadline)
-        with query_intent(effective_question, intent or getattr(analysis, "intent", None)):
+            analysis = _analyze(context, case, default_period, deadline, require_intent=intent is None)
+        with query_intent(effective_question, resolved_intent(getattr(analysis, "intent", None), intent)):
             return _answer(effective_question, case, analysis, business_context)
 
     def _answer(effective_question, case, analysis, business_context):

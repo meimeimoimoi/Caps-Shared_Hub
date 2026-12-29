@@ -1,6 +1,7 @@
 import re
 
 from app.core.models import apply_model_prompt_suffix
+from app.modules.rag.query.tax_intent import intent_for
 
 _PERIOD_YEAR_RE = re.compile(r"\b((?:19|20)\d{2})\b")
 
@@ -9,6 +10,15 @@ def _has_multi_year_period_str(period_str: str | None) -> bool:
     """Return True when period_str mentions distinct calendar years with min < max."""
     years = {int(y) for y in _PERIOD_YEAR_RE.findall(period_str or "")}
     return len(years) >= 2 and min(years) < max(years)
+
+
+INTENT_INSTRUCTIONS = """intent:
+   - tasks: theo thứ tự từng yêu cầu độc lập, chọn một nhãn sát nhất cho mỗi ý. definition = giải nghĩa thuật ngữ; eligibility = điều kiện áp dụng; deductibility = khoản chi được trừ; lookup = tra văn bản, thời hạn, thủ tục; comparison = đối chiếu các trường hợp hay kỳ; calculation = tính ra số tiền; case = áp dụng quy định cho tình huống cụ thể khác.
+   - Không gộp nhiều ý thành một. Một phép so sánh là một ý. Không thêm case nếu đã có nhãn cụ thể. Có con số không đồng nghĩa yêu cầu tính tiền.
+   - Mặc định câu hỏi quy định, khái niệm, thời hạn, chứng từ là rule, missing=none. Chỉ dùng payable khi cần tính ra số tiền cụ thể. Không có TNCN/GTGT trong câu thì tax_item=none, treatment=none.
+   - goal: payable (tính số tiền TNDN), complex (tính có điều chỉnh đặc biệt, miễn giảm hoặc nhiều kỳ), deemed (tính trực tiếp trên doanh thu do không xác định được chi phí), rate (xác định mức cho doanh nghiệp), rule (tra cứu chung), other (khác).
+   - missing: chỉ nêu dữ kiện người dùng còn thiếu để xử lý trường hợp cụ thể: base (cơ sở tính), revenue (doanh thu), sector (ngành để tính trực tiếp), expense (khoản chi chưa rõ), loss (số lỗ), incentive (điều kiện ưu đãi), none (đủ, hỏi chung hoặc thiếu căn cứ pháp lý).
+   - Nếu hỏi cách tính một sắc thuế khác vào TNDN, is_cit=true, tax_item=TNCN hoặc GTGT, treatment=expense (chi phí), revenue (doanh thu) hoặc both (cả hai). Trường hợp khác đặt cả hai là none. employee=true khi liên quan người lao động."""
 
 
 def build_scope_prompt(question: str, user_tax_period: str | None = None) -> str:
@@ -30,14 +40,10 @@ YÊU CẦU TRẢ VỀ DUY NHẤT ĐỊNH DẠNG JSON (không giải thích thêm
   "clarification_msg": "..." hoặc null,
   "intent_question": "..." hoặc null,
   "canonical_query": "..." hoặc null,
-  "intent": {{"goal":"rule|payable|complex|deemed|rate|other", "missing":"none|base|revenue|sector|expense|loss|incentive", "tax_item":"none|TNCN|GTGT", "treatment":"none|expense|revenue|both", "employee":true/false}}
+  "intent": {{"tasks":["..."], "goal":"rule|payable|complex|deemed|rate|other", "missing":"none|base|revenue|sector|expense|loss|incentive", "tax_item":"none|TNCN|GTGT", "treatment":"none|expense|revenue|both", "employee":true/false}}
 }}
 Quy tắc:
-intent:
-   - Mặc định câu hỏi quy định, khái niệm, thời hạn, chứng từ là rule, missing=none. Chỉ dùng payable khi cần tính ra số tiền cụ thể. Không có TNCN/GTGT trong câu thì tax_item=none, treatment=none.
-   - goal: payable (tính số tiền TNDN), complex (tính có điều chỉnh đặc biệt, miễn giảm hoặc nhiều kỳ), deemed (tính trực tiếp trên doanh thu do không xác định được chi phí), rate (xác định mức cho doanh nghiệp), rule (tra cứu chung), other (khác).
-   - missing: chỉ nêu dữ kiện người dùng còn thiếu để xử lý trường hợp cụ thể: base (cơ sở tính), revenue (doanh thu), sector (ngành để tính trực tiếp), expense (khoản chi chưa rõ), loss (số lỗ), incentive (điều kiện ưu đãi), none (đủ, hỏi chung hoặc thiếu căn cứ pháp lý).
-   - Nếu hỏi cách tính một sắc thuế khác vào TNDN, is_cit=true, tax_item=TNCN hoặc GTGT, treatment=expense (chi phí), revenue (doanh thu) hoặc both (cả hai). Trường hợp khác đặt cả hai là none. employee=true khi liên quan người lao động.
+{INTENT_INSTRUCTIONS}
 1. is_cit:
    - Phân loại theo mục đích. Nếu hỏi một khoản thuế khác có tính vào doanh thu hoặc chi phí khi xác định TNDN thì is_cit = true. Giữ nguyên tên loại thuế, không thay bằng tiền lương hay thu nhập.
    - Đặt true CHỈ KHI câu hỏi liên quan trực tiếp đến Thuế Thu nhập doanh nghiệp (TNDN / CIT) của doanh nghiệp/tổ chức (doanh thu tính thuế TNDN, chi phí được trừ/không được trừ kể cả tiền lương, phúc lợi, bảo hiểm hưu trí tự nguyện/nhân thọ cho người lao động tính vào chi phí doanh nghiệp, khấu hao tài sản cố định, thuế suất TNDN, chuyển lỗ, tạm nộp/quyết toán TNDN), kể cả khi câu hỏi gõ tiếng Việt KHÔNG DẤU (ví dụ: "chi phi khau hao o to nam 2026 duoc tru bao nhieu", "thue suat tndn") hoặc doanh nghiệp có dự án đầu tư / nằm trong khu công nghệ cao nhưng đang hỏi quy định TNDN chung.
@@ -67,6 +73,28 @@ Ví dụ mẫu:
 - Câu hỏi: "Năm 2026 chi phí nào được trừ khi tính thuế TNDN?" -> {{"is_cit": true, "period_start": "2026-01-01", "period_end": "2026-12-31", "needs_clarification": false, "clarification_msg": null}}
 - Câu hỏi: "Thuế suất TNDN phổ thông là bao nhiêu?" -> {{"is_cit": true, "period_start": null, "period_end": null, "needs_clarification": true, "clarification_msg": "Vui lòng cho biết bạn muốn tra cứu thuế suất TNDN cho năm hoặc kỳ tính thuế nào?"}}"""
     )
+
+
+_TASK_GUIDANCE = {
+    "definition": "Giải nghĩa thuật ngữ, phân biệt định nghĩa với việc văn bản chỉ liệt kê.",
+    "eligibility": "Nêu điều kiện áp dụng và các ngoại lệ liên quan.",
+    "deductibility": "Kết luận khả năng được trừ và điều kiện về chứng từ nếu có căn cứ.",
+    "lookup": "Trả lời trực tiếp nội dung tra cứu và chỉ rõ căn cứ.",
+    "comparison": "Đối chiếu các đối tượng theo cùng tiêu chí, giữ đúng kỳ của từng bên.",
+    "calculation": "Chỉ dùng kết quả đã kiểm chứng của công cụ tính, chỉ ra dữ kiện còn thiếu.",
+    "case": "Áp dụng quy định vào dữ kiện đã nêu, tách riêng giả định.",
+}
+
+
+def _task_guidance(question: str) -> str:
+    intent = intent_for(question)
+    if not intent or not intent.tasks:
+        return ""
+    lines = ["Yêu cầu cần giải quyết theo thứ tự:"]
+    lines.extend(f"- {_TASK_GUIDANCE[task]}" for task in intent.tasks)
+    if intent.multipart:
+        lines.append("Tách từng ý trong kết luận. Nêu rõ ý nào thiếu căn cứ hoặc dữ kiện, không suy ra từ ý khác.")
+    return "\n".join(lines) + "\n"
 
 
 def build_grounded_answer_prompt(
@@ -162,7 +190,7 @@ Căn cứ pháp lý truy xuất:
 {context}
 
 Kỳ thuế áp dụng: {period_str}
-Câu hỏi: {question}{context_profile_block}{calc_block}{attachment_section}{retry_block}{prev_block}"""
+{_task_guidance(question)}Câu hỏi: {question}{context_profile_block}{calc_block}{attachment_section}{retry_block}{prev_block}"""
     )
 
 

@@ -14,6 +14,45 @@ services:
   ollama-init:
     profiles: ["edge"]
 
+  qdrant:
+    ports:
+      - "127.0.0.1:6333:6333"
+
+  # Only this network-isolated launcher can start disposable parser containers.
+  crawler-launcher:
+    build:
+      context: ./scripts
+      dockerfile_inline: |
+        FROM docker:29-cli AS cli
+        FROM python:3.12-slim-bookworm
+        COPY --from=cli /usr/local/bin/docker /usr/local/bin/docker
+        COPY file_sandbox.py crawler_file_worker.py /opt/
+        ENTRYPOINT ["python", "-B", "/opt/crawler_file_worker.py"]
+    restart: unless-stopped
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - crawler_ipc:/run/caps
+    healthcheck:
+      test: ["CMD", "python", "-B", "/opt/crawler_file_worker.py", "--check"]
+      interval: 15s
+      timeout: 5s
+      start_period: 5s
+      retries: 3
+
+  crawler-worker:
+    depends_on:
+      crawler-launcher:
+        condition: service_healthy
+    volumes:
+      - ./scripts/crawler_file_worker.py:/BE/docker/scripts/file_sandbox.py:ro
+      - crawler_ipc:/run/caps:ro
+
   gateway:
     ports:
       - "5190:8080"
@@ -29,3 +68,6 @@ services:
     depends_on: !override
       qdrant:
         condition: service_started
+
+volumes:
+  crawler_ipc:

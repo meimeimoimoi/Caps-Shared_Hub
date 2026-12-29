@@ -1,5 +1,6 @@
-param([switch]$IncludeProbe, [switch]$ExportOnly)
+param([switch]$IncludeProbe, [switch]$ExportOnly, [switch]$PythonOnly)
 $ErrorActionPreference = 'Stop'
+if ($PythonOnly -and ($ExportOnly -or $IncludeProbe)) { throw 'Use -PythonOnly by itself.' }
 $repo = (Resolve-Path (Join-Path $PSScriptRoot '../../..')).Path
 $stage = Join-Path $repo ('.tmp/file-worker-build-' + [Guid]::NewGuid().ToString('N'))
 $config = Join-Path $stage 'docker-config'
@@ -17,6 +18,7 @@ if (-not $ExportOnly) {
     }
     docker --config $config build --pull=false -t caps-file-python:fix03d $pythonContext
     if ($LASTEXITCODE -ne 0) { throw 'Python file worker image build failed.' }
+    if ($PythonOnly) { return }
 }
 
 Push-Location "$repo/BE"

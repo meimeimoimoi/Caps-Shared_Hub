@@ -9,6 +9,14 @@ Với câu hỏi nối tiếp, bộ viết lại câu hỏi chọn các lượt 
 
 Bài tính theo năm có thể tạm dừng khi người dùng chuyển sang tra cứu và tiếp tục khi họ yêu cầu quay lại. Hệ thống chỉ giữ bài tính gần nhất trong lịch sử được gửi lên. Đổi công ty hoặc yêu cầu bỏ qua nội dung trước sẽ đặt lại ngữ cảnh. Không lưu trạng thái riêng trên máy chủ.
 
+## Phân loại ý định
+
+Sau khi khôi phục ngữ cảnh, mỗi câu hỏi có thể có tối đa sáu ý theo thứ tự. Mỗi ý thuộc một trong bảy nhóm gồm giải nghĩa, điều kiện áp dụng, khả năng được trừ, tra cứu, so sánh, tính toán và áp dụng quy định vào tình huống cụ thể. Chỉ dẫn trả lời được tạo từ nhãn đã kiểm tra. Câu hỏi pháp lý thuần túy có nhãn sẽ bỏ qua công cụ tính toán dù câu có số tiền.
+
+Khi phân loại phạm vi bằng Qwen, các nhãn được lấy cùng kết quả. Bài tính đơn giản đã xác nhận và câu hỏi xử lý TNCN hoặc GTGT đã rõ được gán nhãn từ luồng hiện có. Với câu hỏi đã xác định nhanh phạm vi và kỳ, bước tạo câu trả lời có thể gọi Qwen thêm một lần để lấy nhãn. Nếu bước bổ sung này hết thời gian hoặc trả dữ liệu không hợp lệ, hệ thống giữ kết quả phân loại phạm vi cũ. Bước kiểm tra phạm vi trước khi đọc tệp không gọi thêm model.
+
+Chạy `python -m pytest tests/eval/test_cit_conversation.py -q` để kiểm tra cách dùng nhãn và xử lý khi mất kết nối. Đặt `RUN_CIT_OLLAMA_EVAL=1` để kiểm tra thêm với Ollama. Các bài kiểm thử mô phỏng không đo được độ chính xác của model.
+
 ## Hội thoại tính thuế TNDN theo năm
 
 Biến môi trường `CIT_CONVERSATION_MODE` nhận ba giá trị. `active` là mặc định, `shadow` chạy phân loại và ghi log thời gian nhưng vẫn trả lời theo luồng cũ, `off` bỏ qua phân loại. Khi thay đổi biến, khởi động lại tiến trình với cấu hình mới.

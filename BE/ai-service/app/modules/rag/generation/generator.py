@@ -14,7 +14,7 @@ from app.core.legal_refs import extract_document_numbers
 from app.core.models import invoke_chat_ollama, llm_model
 from app.modules.rag.calculation import formula_calculator
 from app.modules.rag.query.chat_privacy import sanitize_attachment_text
-from app.modules.rag.query.tax_intent import normalize_terms, tax_treatment
+from app.modules.rag.query.tax_intent import intent_for, normalize_terms, tax_treatment
 from app.modules.rag.retrieval.reranker import rerank_score
 from app.modules.rag.retrieval.rate_selector import _is_rate_definition_chunk
 from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
@@ -258,14 +258,20 @@ class GroundedGenerator:
 
         effective_deadline = deadline if deadline is not None else get_request_deadline()
 
+        intent = intent_for(question)
+        legal_only = bool(intent and intent.tasks and not intent.requests_calculation)
+        mixed = bool(intent and intent.requests_calculation and any(task != "calculation" for task in intent.tasks))
+        missing_calculation = None
         # Verify explicit inputs even when the model would skip the calculator tool.
         explicit_hint = (
             compute_chat_cit_hint(question, retrieved_chunks)
-            if not legacy_mock_active and EXPLICIT_CIT_RATE_RE.search(question)
+            if not legal_only and not legacy_mock_active and EXPLICIT_CIT_RATE_RE.search(question)
             and not is_multi_year and "giảm" not in question.lower()
             else None
         )
-        if explicit_hint and not explicit_hint.formula_only:
+        if legal_only:
+            calc_hint = None
+        elif explicit_hint and not explicit_hint.formula_only:
             calc_hint = explicit_hint
         elif settings.CALC_TOOL_CALLING_ENABLED and not legacy_mock_active:
             if effective_deadline is not None and time.monotonic() >= effective_deadline:
@@ -297,7 +303,9 @@ class GroundedGenerator:
                 dispatch_result.called_tools,
                 dispatch_result.tool_latency_ms,
             )
-            if dispatch_result.missing_facts is not None:
+            if mixed and dispatch_result.missing_facts is not None:
+                missing_calculation = dispatch_result.missing_facts.message
+            elif dispatch_result.missing_facts is not None:
                 if not _should_bypass_missing_facts(
                     dispatch_result.missing_facts,
                     is_multi_year=is_multi_year,
@@ -332,7 +340,9 @@ class GroundedGenerator:
                     )
                 else:
                     formula_result = evaluate_formula(question, retrieved_chunks)
-                if isinstance(formula_result, MissingFacts):
+                if mixed and isinstance(formula_result, MissingFacts):
+                    missing_calculation = formula_result.message
+                elif isinstance(formula_result, MissingFacts):
                     if not _should_bypass_missing_facts(
                         formula_result,
                         is_multi_year=is_multi_year,
@@ -349,6 +359,8 @@ class GroundedGenerator:
                 tax_hint if has_computed_tax else cap_hint or formula_hint or tax_hint
             )
 
+        if missing_calculation:
+            calc_hint = None
         context = format_context_chunks(retrieved_chunks)
         source_count = len(retrieved_chunks)
         scores = [
@@ -378,7 +390,11 @@ class GroundedGenerator:
                 context=context,
                 period_str=period_str,
                 retry_note=retry_note,
-                calc_hint_block=calc_hint.prompt_block if calc_hint else None,
+                calc_hint_block=(
+                    "Chưa đủ dữ kiện để tính số tiền. Trả lời các ý pháp lý có căn cứ, "
+                    "sau đó nêu thông tin cần bổ sung: " + missing_calculation
+                    if missing_calculation else calc_hint.prompt_block if calc_hint else None
+                ),
                 previous_conclusion=last_conclusion,
                 business_context_block=business_context_block,
                 attachment_context_block=effective_attachment_block,

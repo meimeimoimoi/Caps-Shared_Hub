@@ -1,0 +1,61 @@
+services:
+  ai-service:
+    ports:
+      - "127.0.0.1:8000:8000"
+  qdrant:
+    ports:
+      - "127.0.0.1:6333:6333"
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+  gateway:
+    environment:
+      Cors__AllowedOrigins__1: http://localhost:5173
+  auth:
+    environment:
+      Cors__AllowedOrigins__1: http://localhost:5173
+  workflow:
+    environment:
+      Cors__AllowedOrigins__1: http://localhost:5173
+      ContentProtection__KeyRingPath: /var/lib/caps-workflow/content-keys
+      ContentProtection__CertificatePath: /run/secrets/workflow-content-key.pfx
+      ContentProtection__CertificatePassword: ${WORKFLOW_CONTENT_CERT_PASSWORD:?set WORKFLOW_CONTENT_CERT_PASSWORD in .env}
+      ContentProtection__AllowLegacyRows: "true"
+      ContentProtection__AllowLegacyFiles: "true"
+      TaxProfileEncryption__KeyDirectory: /run/secrets/workflow-tax-profile
+      TaxProfileEncryption__ActiveKeyVersion: "1"
+    volumes:
+      - workflow_content_keys:/var/lib/caps-workflow/content-keys
+      - ./secrets/workflow-content-key.pfx:/run/secrets/workflow-content-key.pfx:ro
+      - ./secrets/workflow-tax-profile:/run/secrets/workflow-tax-profile:ro
+  billing:
+    environment:
+      Cors__AllowedOrigins__1: http://localhost:5173
+  expert:
+    environment:
+      Cors__AllowedOrigins__1: http://localhost:5173
+      EvidenceProtection__KeyRingPath: /var/lib/caps-expert/evidence-keys
+      EvidenceProtection__CertificatePath: /run/secrets/expert-evidence-key.pfx
+      EvidenceProtection__CertificatePassword: ${EXPERT_EVIDENCE_CERT_PASSWORD:?set EXPERT_EVIDENCE_CERT_PASSWORD in .env}
+      EvidenceProtection__AllowLegacyFiles: "true"
+    volumes:
+      - expert_evidence_keys:/var/lib/caps-expert/evidence-keys
+      - ./secrets/expert-evidence-key.pfx:/run/secrets/expert-evidence-key.pfx:ro
+  ingestion:
+    environment:
+      Cors__AllowedOrigins__1: http://localhost:5173
+  notification:
+    environment:
+      Cors__AllowedOrigins__1: http://localhost:5173
+
+networks:
+  caps_network:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+          ip_range: 172.28.1.0/24
+          gateway: 172.28.0.1
+
+volumes:
+  workflow_content_keys:
+  expert_evidence_keys:

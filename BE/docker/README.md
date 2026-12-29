@@ -62,10 +62,12 @@ On a GPU-enabled VPS, pass `-f docker-compose.gpu.yml` alongside `-f docker-comp
 When the VPS only serves the static Frontend and terminates HTTPS via Caddy while the full Backend + AI stack runs on a local GPU PC over Tailscale:
 
 1. On the local PC (`BE/docker/`), copy `.env.example` to `.env`, set `APP_DOMAIN`, `TAILSCALE_VPS_IP`, DB/broker passwords, internal keys, SMTP, and PayOS secrets, then generate secrets with `sh ./scripts/init-vps.sh` (Git Bash).
-2. Pull or build the BE images, sync DB roles, apply EF migrations, and start the stack using `docker-compose.tailscale-be.yml`:
+2. Build the local parser and launcher, pull the BE images, sync DB roles, apply EF migrations, and start the stack using `docker-compose.tailscale-be.yml`:
 
 ~~~powershell
-docker compose -f docker-compose.prod.yml -f docker-compose.tailscale-be.yml pull
+./scripts/build-file-workers.ps1 -PythonOnly
+docker compose -f docker-compose.prod.yml -f docker-compose.tailscale-be.yml build crawler-launcher
+docker compose -f docker-compose.prod.yml -f docker-compose.tailscale-be.yml pull --ignore-buildable
 docker compose -f docker-compose.prod.yml -f docker-compose.tailscale-be.yml up -d --wait postgres redis rabbitmq
 docker compose -f docker-compose.prod.yml -f docker-compose.tailscale-be.yml exec -T postgres /usr/local/bin/sync-roles.sh
 docker compose -f docker-compose.prod.yml -f docker-compose.tailscale-be.yml up -d seaweedfs seaweedfs-init qdrant
@@ -74,6 +76,25 @@ docker compose -f docker-compose.prod.yml -f docker-compose.tailscale-be.yml up 
 ~~~
 
 3. Ensure Windows Firewall allows TCP `5190` from the VPS Tailscale IP (`TAILSCALE_VPS_IP`), and keep Ollama (`qwen3:8b` + `bge-m3:latest`) running on the Windows host (`http://localhost:11434`).
+
+### Hybrid ingestion checks
+
+Open [Qdrant](http://127.0.0.1:6333/dashboard/) on the Docker host. Port 6333 is bound to loopback. The AI service connects over the Compose network at `http://qdrant:6333`.
+
+The trusted `crawler-launcher` has control of the local Docker engine through its socket. It has no network and accepts only crawler operations over a private Unix socket. Keep the Docker socket out of the crawler and parser containers. Each job uses the local `caps-file-python:fix03d` image pinned at launcher startup. Recreate the launcher after rebuilding that image.
+
+To update only the parser on a running stack, include the same local override files used at startup and wait for any active crawl to finish. From `BE/docker` run
+
+~~~powershell
+./scripts/build-file-workers.ps1 -PythonOnly
+$compose = @('compose', '-f', 'docker-compose.prod.yml', '-f', 'docker-compose.tailscale-be.yml')
+if (Test-Path ./docker-compose.ai-port.yml) { $compose += @('-f', 'docker-compose.ai-port.yml') }
+docker @compose up -d --build --no-deps --force-recreate --wait crawler-launcher
+docker @compose up -d --no-deps --force-recreate --wait crawler-worker
+Invoke-RestMethod http://127.0.0.1:6333/healthz
+~~~
+
+For uploads already marked `FILE_WORKER_UNAVAILABLE`, request reprocessing before approval. Only documents in `INDEX_FAILED` can use `retry-index`.
 
 ## Important production notes
 

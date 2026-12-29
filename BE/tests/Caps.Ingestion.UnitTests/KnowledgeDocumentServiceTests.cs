@@ -264,7 +264,7 @@ public sealed class KnowledgeDocumentServiceTests
     }
 
     [Fact]
-    public async Task Delete_removes_vectors_and_soft_deletes_document()
+    public async Task Delete_removes_vectors_and_hard_deletes_document()
     {
         var store = new FakeStore();
         var doc = store.Seed(DocumentStatuses.Indexed, source: DocumentSources.ManualUpload);
@@ -283,11 +283,8 @@ public sealed class KnowledgeDocumentServiceTests
 
         Assert.Equal(doc.Id, result.DocumentId);
         Assert.Equal(6, result.DeletedVectorsCount);
-        Assert.Equal(DocumentStatuses.Deleted, doc.Status);
-        Assert.Contains(doc, store.Documents);
-        var note = System.Text.Json.Nodes.JsonNode.Parse(doc.Metadata)!["delete"]!;
-        Assert.Equal(AdminId.ToString(), note["by"]!.GetValue<string>());
-        Assert.Equal("Duplicate upload", note["reason"]!.GetValue<string>());
+        Assert.DoesNotContain(doc, store.Documents);
+        Assert.Empty(store.Chunks);
     }
 
     [Fact]
@@ -312,6 +309,7 @@ public sealed class KnowledgeDocumentServiceTests
         Assert.Equal("AI_SERVICE_UNAVAILABLE", ex.Code);
         Assert.Equal(ErrorType.Unavailable, ex.Type);
         Assert.Equal(DocumentStatuses.Indexed, doc.Status);
+        Assert.Contains(doc, store.Documents);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
@@ -500,6 +498,16 @@ public sealed class KnowledgeDocumentServiceTests
                 if (updateEffectiveTo)
                     chunk.EffectiveTo = effectiveTo;
             }
+            return Task.CompletedTask;
+        }
+
+        public Task DeleteDocumentAsync(
+            KnowledgeDocument document,
+            CancellationToken cancellationToken = default
+        )
+        {
+            Chunks.RemoveAll(c => c.KnowledgeDocumentId == document.Id);
+            Documents.Remove(document);
             return Task.CompletedTask;
         }
     }

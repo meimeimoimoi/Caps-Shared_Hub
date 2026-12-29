@@ -182,6 +182,11 @@ def detect_missing_case_clarification(
     has_profile_sector = bool(business_context and business_context.business_sector)
     q_norm = " ".join((question or "").lower().split())
     intent = intent_for(question)
+    if intent and intent.multipart:
+        # Missing inputs for one calculation must not block independent legal questions.
+        return None
+    if intent and intent.tasks and not intent.requests_calculation and "case" not in intent.tasks:
+        return None
     if not intent or intent.goal == "other":
         if debt_clarification := _detect_debt_or_multi_year_clarification(question, q_norm):
             return debt_clarification

@@ -147,4 +147,28 @@ public sealed class EfKnowledgeDocumentStore(IngestionDbContext db) : IKnowledge
         await db.SaveChangesAsync(cancellationToken);
         await tx.CommitAsync(cancellationToken);
     }
+
+    public async Task DeleteDocumentAsync(
+        KnowledgeDocument document,
+        CancellationToken cancellationToken = default
+    )
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var sourceId = document.LegalSourceId;
+        db.KnowledgeDocuments.Remove(document);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var hasOtherVersions = await db
+            .KnowledgeDocuments.IgnoreQueryFilters()
+            .AnyAsync(d => d.LegalSourceId == sourceId, cancellationToken);
+        if (!hasOtherVersions)
+        {
+            await db
+                .LegalSources.Where(s => s.Id == sourceId)
+                .ExecuteDeleteAsync(cancellationToken);
+        }
+
+        await tx.CommitAsync(cancellationToken);
+    }
 }

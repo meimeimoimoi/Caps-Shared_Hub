@@ -9,6 +9,8 @@ import pytest
 from app.api.chat_routes import _chat_query
 from app.config import settings
 from app.modules.rag.generation.cit_answer import answer_cit_case
+from app.modules.rag.generation.generator import GroundedGenerator
+from app.modules.rag.generation.prompts import build_grounded_answer_prompt
 from app.modules.rag.query.cit_conversation import (
     Absence, CitCase, ClassifiedAbsence, ClassifiedTurn, ExtractionUnavailable, Turn, classify, extract_case, replay,
 )
@@ -16,7 +18,7 @@ from app.modules.rag.query.clarification import detect_missing_case_clarificatio
 from app.modules.rag.query.router import ScopeRouter
 from app.modules.rag.query.tax_intent import asks_payable, intent_for, query_intent, tax_treatment
 from app.modules.rag.retrieval.retriever import TemporalRetriever
-from app.schemas.ai_results import QueryIntent
+from app.schemas.ai_results import ClassifiedIntent, QueryIntent
 from app.schemas.chat_dto import ChatHistoryTurn, ChatQueryRequest
 
 CASES = [
@@ -392,3 +394,83 @@ def test_ambiguous_context_asks_for_subject_before_retrieval():
     assert result.answer_status == "NEED_CLARIFICATION"
     assert "khoản nào" in result.answer
     retrieve.assert_not_called()
+
+
+@pytest.mark.parametrize("task", [
+    "definition", "eligibility", "deductibility", "lookup", "comparison", "calculation", "case",
+])
+def test_task_drives_calculation_and_can_be_used_by_fast_scope(task):
+    question = "Khoản chi 20 triệu khi tính thuế TNDN được xử lý thế nào?"
+    intent = ClassifiedIntent(tasks=[task], goal="payable" if task == "calculation" else "rule",
+                              missing="none", tax_item="none", treatment="none", employee=False)
+    with patch("app.modules.rag.query.router.invoke_ollama_structured", return_value=intent) as classify_intent:
+        analysis = ScopeRouter.analyze(question, "2026", require_intent=True)
+        classify_intent.assert_called_once()
+    assert analysis.intent == intent and not analysis.intent.multipart
+    assert analysis.period_start.year == 2026
+    with query_intent(question, analysis.intent):
+        assert asks_payable(question) == (task == "calculation")
+
+
+def test_combined_question_preserves_task_order_without_blocking_the_legal_part():
+    question = "Chuyển lỗ là gì và tính giúp tôi số thuế sau khi chuyển lỗ?"
+    intent = _intent("payable", "base").model_copy(update={"tasks": ("definition", "calculation")})
+    with query_intent(question, intent):
+        assert detect_missing_case_clarification(question, []) is None
+        prompt = build_grounded_answer_prompt(question, "Căn cứ", "2026")
+        assert prompt.index("Giải nghĩa thuật ngữ") < prompt.index("Chỉ dùng kết quả đã kiểm chứng")
+        assert "Tách từng ý" in prompt
+
+
+def test_fast_classification_failure_preserves_scope_and_deadline():
+    deadline = time.monotonic() + 20
+    with patch("app.modules.rag.query.router.invoke_ollama_structured", side_effect=TimeoutError) as model:
+        result = ScopeRouter.analyze("Chi phí tiếp khách được trừ khi tính TNDN không?", "2026",
+                                     require_intent=True, deadline=deadline)
+    assert model.call_args.kwargs["deadline"] == deadline
+    assert result.is_cit and result.period_start.year == 2026 and result.intent is None
+
+
+def test_legal_question_does_not_call_the_tax_calculator(monkeypatch):
+    question = "Chi phí 20 triệu có được trừ khi tính thuế TNDN không?"
+    monkeypatch.setattr(settings, "CALC_TOOL_CALLING_ENABLED", True)
+    intent = _intent("rule").model_copy(update={"tasks": ("deductibility",)})
+    response = SimpleNamespace(content='{"answerable":false,"used_sources":[],"conclusion":""}')
+    with (
+        query_intent(question, intent),
+        patch("app.modules.rag.generation.generator.dispatch_tax_tools") as dispatcher,
+        patch("app.modules.rag.generation.generator.invoke_chat_ollama", return_value=response) as answer,
+    ):
+        GroundedGenerator.generate_answer(question, [_method()], "2026")
+    dispatcher.assert_not_called()
+    assert "Kết luận khả năng được trừ" in answer.call_args.args[1]
+
+
+def test_treatment_and_verified_estimates_reuse_existing_routing():
+    with patch("app.modules.rag.query.router.invoke_ollama_structured") as model:
+        treatment = ScopeRouter.analyze("Thuế TNCN nhân viên có được trừ khi tính TNDN không?",
+                                        "2026", require_intent=True)
+        calc = ScopeRouter.analyze(CASES[4][0], "2026", verified_calculation=True)
+        model.assert_not_called()
+    assert treatment.intent.tasks == ("deductibility",)
+    assert calc.intent.requests_calculation
+
+
+def test_missing_calculation_inputs_keep_the_independent_question(monkeypatch):
+    from app.modules.rag.calculation.formula_math import MissingFacts
+    from app.modules.rag.tools.dispatcher import ToolDispatchResult
+
+    question = "Chuyển lỗ là gì và thuế TNDN sau chuyển lỗ là bao nhiêu?"
+    monkeypatch.setattr(settings, "CALC_TOOL_CALLING_ENABLED", True)
+    intent = _intent("payable", "base").model_copy(update={"tasks": ("definition", "calculation")})
+    missing = MissingFacts(("loss",), "Cần bổ sung số lỗ.")
+    response = SimpleNamespace(content='{"answerable":false,"used_sources":[],"conclusion":""}')
+    with (
+        query_intent(question, intent),
+        patch("app.modules.rag.generation.generator.dispatch_tax_tools",
+              return_value=ToolDispatchResult(missing_facts=missing)),
+        patch("app.modules.rag.generation.generator.invoke_chat_ollama", return_value=response) as answer,
+    ):
+        GroundedGenerator.generate_answer(question, [_method()], "2026")
+    prompt = answer.call_args.args[1]
+    assert missing.message in prompt and "Giải nghĩa thuật ngữ" in prompt

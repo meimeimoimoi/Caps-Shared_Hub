@@ -421,7 +421,8 @@ def test_generator_and_drafter_propagate_timeouterror_on_expired_deadline(monkey
 def test_chat_routes_passes_deadline_to_scope_router_and_returns_504_on_timeout():
     captured_deadlines: list[float | None] = []
 
-    def _fake_analyze(question, tax_period=None, default_tax_period=None, *, deadline=None):
+    def _fake_analyze(question, tax_period=None, default_tax_period=None, *, deadline=None, require_intent=False):
+        assert require_intent
         captured_deadlines.append(deadline)
         raise TimeoutError("scope timed out")
 

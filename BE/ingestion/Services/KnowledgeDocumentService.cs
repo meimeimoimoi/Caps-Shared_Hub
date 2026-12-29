@@ -12,7 +12,7 @@ using static Caps.Ingestion.Dtos.AiServiceDtos;
 
 namespace Caps.Ingestion.Services;
 
-/// <summary>Coordinates knowledge document approval, RAG indexing retries, Qdrant metadata updates, and soft deletes.</summary>
+/// <summary>Coordinates knowledge document approval, RAG indexing retries, Qdrant metadata updates, and deletes.</summary>
 public sealed class KnowledgeDocumentService(
     IKnowledgeDocumentStore store,
     IAiServiceClient aiClient,
@@ -207,16 +207,7 @@ public sealed class KnowledgeDocumentService(
             deletedVectorsCount = response.DeletedCount;
         }
 
-        // Soft delete: the row and stored file stay for audit; the query filter hides the document everywhere
-        doc.Status = DocumentStatuses.Deleted;
-        doc.Metadata = DocumentNotes.Add(
-            doc.Metadata,
-            "delete",
-            reason.Trim(),
-            userId,
-            _timeProvider.GetUtcNow()
-        );
-        await store.SaveChangesAsync(cancellationToken);
+        await store.DeleteDocumentAsync(doc, cancellationToken);
 
         return new DeleteDocumentResponseDto(
             DocumentId: doc.Id,

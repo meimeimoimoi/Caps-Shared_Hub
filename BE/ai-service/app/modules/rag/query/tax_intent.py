@@ -69,10 +69,20 @@ def intent_for(question: str) -> QueryIntent | None:
     return current[1] if current and current[0] == folded(question) else None
 
 
+def resolved_intent(scope: QueryIntent | None, specialist: QueryIntent | None) -> QueryIntent | None:
+    """Preserve the specialist route and any additional questions identified in scope."""
+    if not specialist:
+        return scope
+    tasks = scope.tasks if scope else ()
+    if "calculation" not in tasks:
+        tasks = (*tasks, "calculation")
+    return (scope or specialist).model_copy(update={"goal": specialist.goal, "tasks": tasks})
+
+
 def asks_payable(question: str) -> bool:
     intent = intent_for(question)
     if intent:
-        return intent.goal in {"payable", "complex", "deemed"}
+        return intent.requests_calculation and intent.goal in {"payable", "complex", "deemed"}
     # Offline callers and the scope fast path have no model output.
     text = normalize_terms(question).lower().strip(" .?!")
     words = set(text.split())

@@ -1,15 +1,33 @@
 from datetime import date
 from typing import Any, Literal
 
-from pydantic import BaseModel, RootModel, StrictBool, model_validator
+from pydantic import BaseModel, Field, RootModel, StrictBool, model_validator
+
+
+IntentTask = Literal["definition", "eligibility", "deductibility", "lookup", "comparison", "calculation", "case"]
 
 
 class QueryIntent(BaseModel):
+    tasks: tuple[IntentTask, ...] = Field(default=(), max_length=6)
     goal: Literal["rule", "payable", "complex", "deemed", "rate", "other"]
     missing: Literal["none", "base", "revenue", "sector", "expense", "loss", "incentive"]
     tax_item: Literal["none", "TNCN", "GTGT"]
     treatment: Literal["none", "expense", "revenue", "both"]
     employee: StrictBool
+
+    @property
+    def multipart(self) -> bool:
+        return len(self.tasks) > 1
+
+    @property
+    def requests_calculation(self) -> bool:
+        if self.tasks:
+            return "calculation" in self.tasks
+        return self.goal in {"payable", "complex", "deemed"}
+
+
+class ClassifiedIntent(QueryIntent):
+    tasks: tuple[IntentTask, ...] = Field(min_length=1, max_length=6)
 
 
 class ScopeAnalysis(BaseModel):
