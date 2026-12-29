@@ -12,7 +12,9 @@
         "Read:caps-expert-evidence/experts/*",
         "Read:caps-expert-evidence/violations/*",
         "Write:caps-expert-evidence/experts/*",
-        "Write:caps-expert-evidence/violations/*"
+        "Write:caps-expert-evidence/violations/*",
+        "Read:caps-expert-identity/identity/*",
+        "Write:caps-expert-identity/identity/*"
       ]
     },
     {
@@ -55,6 +57,7 @@
       ],
       "actions": [
         "Admin:caps-expert-evidence",
+        "Admin:caps-expert-identity",
         "Admin:caps-review-attachments",
         "Admin:caps-knowledge"
       ]

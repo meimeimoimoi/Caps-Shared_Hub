@@ -40,6 +40,38 @@ def test_defender_verdict_uses_scan_output_not_only_exit_code(tmp_path, status, 
     assert scanner.classify_scan(path, status, output.format(path=path)) == expected
 
 
+def test_defender_auto_sync(tmp_path, monkeypatch):
+    spec = importlib.util.spec_from_file_location(
+        "defender_scanner", Path(__file__).parents[1] / "scripts/scanner_signatures.py"
+    )
+    scanner = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(scanner)
+    path = tmp_path / "manifest.json"
+    now = int(time.time())
+    old = "Microsoft Defender 1.0.0.1/1.0.0.1"
+    new = "Microsoft Defender 1.0.0.1/1.0.0.2"
+    with scanner.DefenderServer((scanner.HOST, 0), scanner.ScannerHandler) as server:
+        server.manifest = path
+        path.write_text(json.dumps(dict(Port=server.server_address[1], Generation=6,
+                                        MinimumGeneration=3, PublishedAt=now-1, EngineVersion=old)))
+        initial = path.read_bytes()
+        monkeypatch.setattr(scanner, "defender_state", lambda: (new, now))
+        monkeypatch.setattr(scanner, "scan", lambda _: scanner.ERROR)
+        with pytest.raises(ValueError):
+            server.synchronize((new, now))
+        assert path.read_bytes() == initial
+        monkeypatch.setattr(scanner, "scan", lambda _: scanner.OK)
+        server.service_actions()
+        state = json.loads(path.read_text())
+        assert (state["Generation"], state["MinimumGeneration"], state["EngineVersion"]) == (7, 3, new)
+        server.synchronize((new, now))
+        assert json.loads(path.read_text()) == state
+        monkeypatch.setattr(scanner, "defender_state", lambda: (old, now-1))
+        with pytest.raises(ValueError):
+            server.synchronize((old, now-1))
+        assert json.loads(path.read_text()) == state
+
+
 @pytest.fixture
 def probe(monkeypatch):
     monkeypatch.setenv("FILE_WORKER_IMAGE", "caps-file-probe:fix03d")

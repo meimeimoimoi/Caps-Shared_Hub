@@ -83,11 +83,16 @@ Từ gốc repo, chạy scanner ở một terminal và xuất manifest từ term
 python BE/docker/scripts/scanner_signatures.py serve --port 3320
 python BE/docker/scripts/scanner_signatures.py publish <private-folder>/defender.json 3320
 python BE/docker/scripts/scanner_signatures.py status <private-folder>/defender.json
+
+# Stop the manual scanner first. For subsequent starts with an existing manifest
+python BE/docker/scripts/scanner_signatures.py serve --port 3320 --manifest <private-folder>/defender.json
 ```
+
+Trên Windows, `BE/scripts/run-all-services.ps1` tự khởi động scanner nếu cổng chưa được dùng và đã có manifest Defender trong biến môi trường hoặc user-secrets của Expert. Chế độ `serve --manifest` xác minh khi khởi động, đối chiếu mỗi 5 phút và khi quét. Nếu chữ ký thay đổi, scanner phải quét đạt tệp mẫu trước khi ghi phiên bản mới. Backend chỉ thử lại một lần với phiên bản đã xác minh. Nếu chạy scanner thủ công, dừng bản cũ trước khi đổi chế độ.
 
 Đặt đường dẫn tuyệt đối của manifest qua `Storage__FileScanManifest` cho Expert, Workflow và Ingestion, và qua `FILE_WORKER_SCAN_MANIFEST` cho launcher AI/crawler. Các tiến trình phải gọi được scanner trên loopback của chính chúng. Container Linux không dùng được loopback của Windows host. Chế độ thử qua cổng `Storage__LocalFileScanPort` hoặc `FILE_WORKER_LOCAL_SCAN_PORT` cũng dùng scanner Defender, còn môi trường cần ledger sử dụng manifest.
 
-- Chạy `scanner_signatures.py update` để kiểm tra cập nhật theo chính sách Windows. Chạy lại `publish <manifest> <port>` sau cập nhật để kiểm tra tệp giả và phát hành trạng thái chữ ký đã xác minh. Khi phiên bản đổi mà chưa publish, luồng dùng manifest báo `FILE_SCAN_UNAVAILABLE`.
+- Chạy `scanner_signatures.py update` để kiểm tra cập nhật theo chính sách Windows. Khi chạy thủ công không có `--manifest`, chạy lại `publish <manifest> <port>` sau cập nhật để kiểm tra tệp giả và phát hành trạng thái chữ ký đã xác minh. Khi phiên bản đổi mà chưa publish, luồng dùng manifest báo `FILE_SCAN_UNAVAILABLE`.
 - Nếu có manifest từ engine cũ, lần publish đầu vượt thế hệ cũ và yêu cầu quét lại tệp. Dùng `--require-rescan` khi cần tăng mức tối thiểu ở những lần sau. Kết quả chặn trước đó vẫn được giữ theo digest.
 - `Storage__FileScanInventoryOnly=true` kiểm kê tham chiếu. `Storage__FileScanBackfill=true` quét lại theo lô sau khi áp migration ledger cho các DB thử, theo quyền kho từng service.
 - Kiểm tra định kỳ bằng `status`. Dữ liệu chữ ký quá 72 giờ, công cụ quét lỗi hoặc kết quả không nhận diện được đều chặn xử lý. Bộ đọc đầu ra hiện dùng thông báo CLI tiếng Anh.

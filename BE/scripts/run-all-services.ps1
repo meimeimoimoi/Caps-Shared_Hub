@@ -56,6 +56,40 @@ $otherServices = @(
     @{ Name = "read";         Port = 5106; Path = (Join-Path $beRoot "read\read.csproj") }
 )
 
+# Use only an existing, operator-provisioned local Defender manifest.
+if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+    $manifest = $env:Storage__FileScanManifest
+    if (-not $manifest) {
+        $entry = dotnet user-secrets list --project (Join-Path $beRoot "expert\Api\Api.csproj") |
+            Select-String '^Storage:FileScanManifest = ' | Select-Object -First 1
+        if ($entry) { $manifest = ($entry.Line -split ' = ', 2)[1].Trim() }
+    }
+    if ($manifest -and (Test-Path -LiteralPath $manifest -PathType Leaf)) {
+        $state = Get-Content -LiteralPath $manifest -Raw | ConvertFrom-Json
+        if ($state.EngineVersion -like "Microsoft Defender *") {
+            $scanner = Join-Path $beRoot "docker\scripts\scanner_signatures.py"
+            $scanPort = [int]$state.Port
+            $manifestArg = '"' + $manifest + '"'
+            $listener = Get-NetTCPConnection -State Listen -LocalPort $scanPort -ErrorAction SilentlyContinue
+            if (-not $listener) {
+                $scanLog = Join-Path $beRoot "..\.tmp\services"
+                New-Item -ItemType Directory -Force -Path $scanLog | Out-Null
+                $scanProcess = Start-Process -FilePath python -WindowStyle Hidden -PassThru `
+                    -ArgumentList @(('"' + $scanner + '"'), 'serve', '--port', $scanPort, '--manifest', $manifestArg) `
+                    -WorkingDirectory $beRoot -RedirectStandardOutput "$scanLog\defender.log" `
+                    -RedirectStandardError "$scanLog\defender.error.log"
+                for ($i = 0; $i -lt 30; $i++) {
+                    Start-Sleep -Milliseconds 500
+                    if ($scanProcess.HasExited) { break }
+                    if (Get-NetTCPConnection -State Listen -LocalPort $scanPort -ErrorAction SilentlyContinue) { break }
+                }
+            }
+            python $scanner status $manifest
+            if ($LASTEXITCODE -ne 0) { Write-Warning "Defender is unavailable. File uploads remain blocked." }
+        }
+    }
+}
+
 $servicesToRun = if ($CoreOnly) {
     $dbServices + @($otherServices[0])
 } else {

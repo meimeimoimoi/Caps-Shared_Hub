@@ -49,7 +49,7 @@ cat > "$tmp" <<EOF
     {
       "name": "caps-expert",
       "credentials": [{"accessKey": "$SEAWEEDFS_EXPERT_ACCESS_KEY", "secretKey": "$SEAWEEDFS_EXPERT_SECRET_KEY"}],
-      "actions": ["Read:caps-expert-evidence/experts/*", "Read:caps-expert-evidence/violations/*", "Write:caps-expert-evidence/experts/*", "Write:caps-expert-evidence/violations/*"]
+      "actions": ["Read:caps-expert-evidence/experts/*", "Read:caps-expert-evidence/violations/*", "Write:caps-expert-evidence/experts/*", "Write:caps-expert-evidence/violations/*", "Read:caps-expert-identity/identity/*", "Write:caps-expert-identity/identity/*"]
     },
     {
       "name": "caps-workflow",
@@ -64,7 +64,7 @@ cat > "$tmp" <<EOF
     {
       "name": "caps-bootstrap",
       "credentials": [{"accessKey": "$SEAWEEDFS_BOOTSTRAP_ACCESS_KEY", "secretKey": "$SEAWEEDFS_BOOTSTRAP_SECRET_KEY"}],
-      "actions": ["Admin:caps-expert-evidence", "Admin:caps-review-attachments", "Admin:caps-knowledge"]
+      "actions": ["Admin:caps-expert-evidence", "Admin:caps-expert-identity", "Admin:caps-review-attachments", "Admin:caps-knowledge"]
     }
   ]
 }
