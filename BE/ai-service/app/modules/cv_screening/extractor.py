@@ -31,39 +31,13 @@ logger = logging.getLogger(__name__)
 
 
 
-_CERT_LINE_KEYWORDS = (
-    "chứng chỉ",
-    "chung chi",
-    "certificate",
-    "cpa",
-    "acca",
-    "đại lý thuế",
-    "dai ly thue",
-    "hành nghề",
-    "hanh nghe",
-    "bằng",
-    "bang",
-    "cấp",
-    "cap",
-    "issued",
-)
-_WORK_RANGE_MARKER_RE = re.compile(
-    r"(?:-|–|—|\bđến\b|\bden\b|\bto\b|\bpresent\b|\bhiện tại\b|\bhien tai\b|\bnow\b)",
-    re.IGNORECASE,
-)
-
-
 def _line_matches_certificate(line: str, cert: CertificateInfo) -> bool:
-    words = set(re.findall(r"\w+", line.casefold()))
-    if any(set(kw.split()) <= words for kw in _CERT_LINE_KEYWORDS):
-        return True
-    for raw in (cert.name, cert.issuer):
-        if not raw:
-            continue
-        tokens = [t for t in re.findall(r"\w+", raw.lower()) if len(t) >= 3]
-        if tokens and len(set(tokens) & words) >= min(2, len(tokens)):
-            return True
-    return False
+    # A date on another certificate or work milestone is not evidence for this one.
+    identity = cert.name or cert.issuer
+    if not identity:
+        return False
+    identifiers = set(re.findall(r"\w+", identity.casefold()))
+    return bool(identifiers) and identifiers <= set(re.findall(r"\w+", line.casefold()))
 
 
 def _has_explicit_january_date(document_text: str, cert: CertificateInfo, year: int) -> bool:
@@ -75,9 +49,6 @@ def _has_explicit_january_date(document_text: str, cert: CertificateInfo, year: 
         rf"\bngày\s+0?1\s+tháng\s+0?1\s*(?:năm\s+)?{y}\b",
         rf"\b(?:jan(?:uary)?\.?\s+0?1(?:st)?,?\s+{y}|0?1(?:st)?\s+jan(?:uary)?\.?,?\s+{y})\b",
     )
-    if any(re.search(pattern, document_text, re.IGNORECASE) for pattern in full_jan1_patterns):
-        return True
-
     jan_month_patterns = (
         rf"(?<![0-9/\-.])0?1[/\-.]{y}\b",
         rf"\b{y}[/\-.]0?1(?![0-9/\-.])",
@@ -88,14 +59,14 @@ def _has_explicit_january_date(document_text: str, cert: CertificateInfo, year: 
     for idx, line in enumerate(lines):
         if y not in line:
             continue
-        if not any(re.search(pattern, line, re.IGNORECASE) for pattern in jan_month_patterns):
+        if not any(re.search(pattern, line, re.IGNORECASE) for pattern in full_jan1_patterns + jan_month_patterns):
             continue
         if _line_matches_certificate(line, cert):
             return True
         if (
             idx > 0
             and _line_matches_certificate(lines[idx - 1], cert)
-            and not _WORK_RANGE_MARKER_RE.search(line)
+            and any(re.fullmatch(pattern, line, re.IGNORECASE) for pattern in full_jan1_patterns + jan_month_patterns)
         ):
             return True
     return False
