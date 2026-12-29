@@ -41,6 +41,24 @@ public static class AuthEmailTemplate
     private static Copy For(AuthEmailRequestedEvent m) =>
         m.Purpose switch
         {
+            "STAFF_INVITATION" => new(
+                $"Lời mời tham gia {Brand}",
+                "Thiết lập mật khẩu cho tài khoản nội bộ.",
+                "Tạo mật khẩu của bạn",
+                "Quản trị viên đã mời bạn tham gia Shared Hub. Hãy đặt mật khẩu rồi đăng nhập để thiết lập thiết bị xác minh.",
+                "Đặt mật khẩu",
+                "Bạn không nhận ra lời mời này?",
+                "Hãy bỏ qua email và liên hệ quản trị viên."
+            ),
+            "STAFF_ACTIVATION" => new(
+                $"Mã thiết lập thiết bị – {Brand}",
+                "Xác nhận thiết bị đầu tiên của bạn.",
+                "Thiết lập xác minh danh tính",
+                "Nhập mã bên dưới tại mục Xác minh danh tính trong Shared Hub. Không chia sẻ mã này với bất kỳ ai.",
+                "Mở Shared Hub",
+                "Bạn không yêu cầu mã?",
+                "Hãy liên hệ quản trị viên ngay."
+            ),
             "VERIFY_EMAIL" => new(
                 $"Xác nhận địa chỉ email của bạn – {Brand}",
                 "Chỉ còn một bước để kích hoạt tài khoản của bạn.",
@@ -96,9 +114,10 @@ public static class AuthEmailTemplate
         string? expires = m.Purpose is "ACCOUNT_REINSTATED" or "APPEAL_ANSWERED"
             ? null
             : local.ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture);
-        // Only verification emails carry a 6-digit code; it expires sooner than the link
         var code =
-            m.Purpose == "VERIFY_EMAIL" && m.Code is { Length: > 0 } c && m.CodeExpiresAt is { } at
+            m.Purpose is "VERIFY_EMAIL" or "STAFF_ACTIVATION"
+            && m.Code is { Length: > 0 } c
+            && m.CodeExpiresAt is { } at
                 ? new OneTimeCode(
                     c,
                     at.ToOffset(VietnamOffset).ToString("HH:mm", CultureInfo.InvariantCulture)

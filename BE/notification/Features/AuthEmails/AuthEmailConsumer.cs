@@ -12,6 +12,8 @@ public sealed class AuthEmailConsumer(IEmailSender sender, TimeProvider clock)
     [
         "VERIFY_EMAIL",
         "RESET_PASSWORD",
+        "STAFF_INVITATION",
+        "STAFF_ACTIVATION",
         "APPEAL",
         "APPEAL_ANSWERED",
         "ACCOUNT_REINSTATED",

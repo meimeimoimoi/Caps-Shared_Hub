@@ -29,7 +29,8 @@ public sealed record AvatarFile(string ContentType, byte[] Data, DateTimeOffset 
 public sealed record SessionResult(
     AuthResponse Response,
     string RefreshToken,
-    DateTimeOffset RefreshExpiresAt
+    DateTimeOffset RefreshExpiresAt,
+    Guid SessionId
 );
 
 /// <summary>Company details of a customer account.</summary>

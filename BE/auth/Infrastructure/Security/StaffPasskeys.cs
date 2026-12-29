@@ -3,24 +3,34 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Caps.Auth.Application;
+using Caps.Auth.Application.Abstractions.Email;
 using Caps.Auth.Application.Abstractions.Messaging;
 using Caps.Auth.Application.Abstractions.Persistence;
 using Caps.Auth.Application.Abstractions.Security;
 using Caps.Auth.Application.Common;
+using Caps.Auth.Domain;
 using Caps.Auth.Domain.Sessions;
+using Caps.Auth.Domain.Verification;
 using Caps.Auth.Infrastructure.Persistence;
 using Caps.Common.Application;
 using Caps.Common.Security;
+using Caps.Contracts;
 using Fido2NetLib;
 using Fido2NetLib.Objects;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using RoleCodes = Caps.Auth.Domain.Users.RoleCodes;
+using UserStatus = Caps.Auth.Domain.Users.UserStatus;
 
 namespace Caps.Auth.Infrastructure.Security;
 
 /// <summary>WebAuthn ceremonies and serialized enrollment/recovery writes for staff.</summary>
 public sealed class StaffPasskeys(
     AuthDbContext db,
+    IVerificationTokenRepository tokens,
+    IAuthEmailOutbox mail,
+    AuthOptions settings,
     IUserRepository users,
     ISessionIssuer sessions,
     ISessionRevocationStore revocations,
@@ -32,6 +42,107 @@ public sealed class StaffPasskeys(
 ) : IStaffPasskeys
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    public async Task<string> GetStateAsync(ClaimsPrincipal actor, CancellationToken ct)
+    {
+        var (id, scope) = Identify(actor);
+        if (await db.StaffCredentials.AnyAsync(x => x.UserId == id && x.RevokedAt == null, ct))
+            return await verification.IsVerifiedAsync(scope) ? "VERIFIED" : "VERIFY";
+        var now = clock.GetUtcNow();
+        if (
+            await db.StaffRecoveries.AnyAsync(
+                x =>
+                    x.UserId == id
+                    && x.SecondAdmin != null
+                    && x.UsedAt == null
+                    && x.ExpiresAt > now,
+                ct
+            )
+        )
+        {
+            return "RECOVER";
+        }
+        if (await db.StaffCredentials.AnyAsync(x => x.UserId == id, ct))
+            return "CONTACT_ADMIN";
+        return "ENROLL";
+    }
+
+    public async Task SendActivationAsync(ClaimsPrincipal actor, bool resend, CancellationToken ct)
+    {
+        var (id, _) = Identify(actor);
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var user = await users.GetLockedAsync(id, ct);
+        if (
+            !user.IsActive
+            || user.EmailVerifiedAt is null
+            || user.TokenVersion.ToString(CultureInfo.InvariantCulture)
+                != actor.FindFirstValue("token_version")
+            || await GetStateAsync(actor, ct) != "ENROLL"
+        )
+        {
+            throw StaffVerification.Required();
+        }
+
+        var now = clock.GetUtcNow();
+        const string purpose = VerificationPurpose.StaffActivation;
+        var previous = await tokens.FindLatestActiveAsync(id, purpose, ct);
+        if (!resend && previous?.IsUsable(now) == true && !previous.AttemptsExhausted(5))
+        {
+            return;
+        }
+        var since = now.AddHours(-1);
+        if (
+            await tokens.AnyCreatedSinceAsync(
+                id,
+                purpose,
+                now.AddSeconds(-Math.Max(60, settings.EmailCooldownSeconds)),
+                ct
+            )
+            || await db.VerificationTokens.CountAsync(
+                x => x.UserId == id && x.Purpose == purpose && x.CreatedAt > since,
+                ct
+            ) >= 5
+        )
+        {
+            throw AuthErrors.EmailCooldown();
+        }
+        await tokens.InvalidateUnusedAsync(id, purpose, now, ct);
+        var code = OpaqueTokens.NewCode();
+        var expires = now.AddMinutes(settings.VerificationCodeMinutes);
+        tokens.Add(
+            VerificationToken.Create(id, purpose, OpaqueTokens.HashCode(id, code), now, expires)
+        );
+        mail.Enqueue(
+            new AuthEmailRequestedEvent(
+                Guid.NewGuid(),
+                user.Email,
+                purpose,
+                settings.FrontendUrl,
+                expires,
+                code,
+                expires
+            )
+        );
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
+    private async Task<Guid> CheckActivationAsync(Guid id, string code, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await users.GetLockedAsync(id, ct);
+        var token = await tokens.FindLatestActiveAsync(id, VerificationPurpose.StaffActivation, ct);
+        if (token?.IsUsable(clock.GetUtcNow()) != true || token.AttemptsExhausted(5))
+            throw StaffVerification.Required();
+        if (!OpaqueTokens.HashEquals(token.TokenHash, OpaqueTokens.HashCode(id, code)))
+        {
+            token.RecordFailedAttempt();
+            await db.SaveChangesAsync(ct);
+            await tx.CommitAsync(ct);
+            throw StaffVerification.Required();
+        }
+        return token.Id;
+    }
 
     public async Task<StaffChallenge> BeginAsync(
         ClaimsPrincipal actor,
@@ -57,9 +168,10 @@ public sealed class StaffPasskeys(
             .ToArray();
         string options;
         Guid? recovery = null;
+        Guid? activation = null;
         if (enroll)
         {
-            recovery = await AuthorizeEnrollmentAsync(
+            (recovery, activation) = await AuthorizeEnrollmentAsync(
                 id,
                 scope,
                 bootstrap,
@@ -67,14 +179,17 @@ public sealed class StaffPasskeys(
                 addDevice,
                 ct
             );
+            var account = await users.FindAsync(id, ct) ?? throw StaffVerification.Required();
             options = fido.RequestNewCredential(
                     new RequestNewCredentialParams
                     {
                         User = new Fido2User
                         {
                             Id = id.ToByteArray(),
-                            Name = id.ToString("N"),
-                            DisplayName = "Shared Hub staff",
+                            Name = account.Email,
+                            DisplayName = string.IsNullOrWhiteSpace(account.FullName)
+                                ? account.Email
+                                : account.FullName,
                         },
                         ExcludeCredentials = descriptors,
                         AuthenticatorSelection = new AuthenticatorSelection
@@ -111,7 +226,8 @@ public sealed class StaffPasskeys(
             options,
             fingerprint,
             recovery,
-            enroll && bootstrap is not null
+            enroll && bootstrap is not null,
+            activation
         );
         var challenge = await verification.StartAsync(
             scope,
@@ -173,6 +289,22 @@ public sealed class StaffPasskeys(
                     }
                     recovery.Consume(now);
                 }
+                else if (ceremony.Activation is { } activationId)
+                {
+                    var token = await db.VerificationTokens.FindAsync([activationId], ct);
+                    if (
+                        token is null
+                        || token.UserId != id
+                        || token.Purpose != VerificationPurpose.StaffActivation
+                        || !token.IsUsable(now)
+                        || token.AttemptsExhausted(5)
+                        || await db.StaffCredentials.AnyAsync(x => x.UserId == id, ct)
+                    )
+                    {
+                        throw StaffVerification.Required();
+                    }
+                    token.MarkUsed(now);
+                }
                 else if (ceremony.Bootstrap)
                 {
                     if (
@@ -215,6 +347,8 @@ public sealed class StaffPasskeys(
                 audit.Record("USER", id, "STAFF_PASSKEY_ENROLLED", id);
                 await db.SaveChangesAsync(ct);
                 await tx.CommitAsync(ct);
+                // Enrollment requires user verification. Only unlock this session, never grant an action proof.
+                await verification.VerifyAsync(scope);
                 return null;
             }
             var assertion =
@@ -242,6 +376,7 @@ public sealed class StaffPasskeys(
                 ct
             );
             stored.Observe(verified.SignCount);
+            audit.Record("USER", id, "STAFF_PASSKEY_VERIFIED", id, new { result = "SUCCESS" });
             await db.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
             if (ceremony.Fingerprint is { } fingerprint)
@@ -258,6 +393,52 @@ public sealed class StaffPasskeys(
         {
             throw StaffVerification.Required();
         }
+    }
+
+    public Task<RecoveryCandidate[]> SearchRecoveryAsync(
+        Guid actor,
+        string? search,
+        CancellationToken ct
+    )
+    {
+        var term = search?.Trim() ?? "";
+        var pattern =
+            "%" + term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+        var now = clock.GetUtcNow();
+        var pending = db.StaffRecoveries.Where(x => x.UsedAt == null && x.ExpiresAt > now);
+        var matches =
+            from u in db.Users.AsNoTracking()
+            where
+                u.Id != actor
+                && u.Status == UserStatus.Active
+                && db.UserRoles.Any(r =>
+                    r.UserId == u.Id
+                    && (
+                        r.Role.Code == RoleCodes.SystemAdmin
+                        || r.Role.Code == RoleCodes.KnowledgeAdmin
+                        || r.Role.Code == RoleCodes.AuthorReviewer
+                    )
+                )
+                && db.StaffCredentials.Any(c => c.UserId == u.Id && c.RevokedAt == null)
+            join item in pending on u.Id equals item.UserId into requests
+            from request in requests.DefaultIfEmpty()
+            where
+                (request == null || request.SecondAdmin == null)
+                && (
+                    term == ""
+                        ? request != null
+                        : EF.Functions.ILike(u.FullName, pattern, "\\")
+                            || EF.Functions.ILike(u.Email, pattern, "\\")
+                )
+            orderby request != null descending, u.FullName, u.Id
+            select new RecoveryCandidate(
+                u.Id,
+                u.FullName,
+                u.Email,
+                request == null ? null : request.Id,
+                request != null && request.FirstAdmin == actor
+            );
+        return matches.Take(20).ToArrayAsync(ct);
     }
 
     public async Task<Guid> RequestRecoveryAsync(Guid target, Guid actor, CancellationToken ct)
@@ -320,7 +501,7 @@ public sealed class StaffPasskeys(
         {
             credential.Revoke(now);
         }
-        await sessions.RevokeAllAsync(user, ct);
+        await sessions.RevokeAllAsync(user, AuthenticationLog.Reasons.StaffRecovery, ct);
         audit.Record(
             "USER",
             target,
@@ -335,7 +516,7 @@ public sealed class StaffPasskeys(
         return code;
     }
 
-    private async Task<Guid?> AuthorizeEnrollmentAsync(
+    private async Task<(Guid? Recovery, Guid? Activation)> AuthorizeEnrollmentAsync(
         Guid user,
         string scope,
         string? bootstrap,
@@ -350,7 +531,7 @@ public sealed class StaffPasskeys(
             {
                 throw StaffVerification.Required();
             }
-            return null;
+            return (null, null);
         }
         if (addDevice)
         {
@@ -367,8 +548,16 @@ public sealed class StaffPasskeys(
         if (recovery is not null)
         {
             return MatchesCode(bootstrap, recovery.CodeHash)
-                ? recovery.Id
+                ? (recovery.Id, null)
                 : throw StaffVerification.Required();
+        }
+        if (
+            bootstrap is { Length: 6 }
+            && bootstrap.All(char.IsAsciiDigit)
+            && !await db.StaffCredentials.AnyAsync(x => x.UserId == user, ct)
+        )
+        {
+            return (null, await CheckActivationAsync(user, bootstrap, ct));
         }
         if (
             bootstrap is null
@@ -384,7 +573,7 @@ public sealed class StaffPasskeys(
         {
             throw StaffVerification.Required();
         }
-        return null;
+        return (null, null);
     }
 
     private bool ValidBootstrapWindow(Guid user) =>
@@ -450,6 +639,7 @@ public sealed class StaffPasskeys(
         string Options,
         string? Fingerprint,
         Guid? Recovery,
-        bool Bootstrap
+        bool Bootstrap,
+        Guid? Activation
     );
 }
