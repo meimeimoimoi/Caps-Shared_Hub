@@ -6,6 +6,7 @@ namespace Caps.Auth.Application.Abstractions.Security;
 /// <summary>Options from a browser-bound WebAuthn challenge.</summary>
 public sealed record StaffChallenge(string Id, JsonElement Options);
 
+/// <summary>Identifies a staff account and its current passkey recovery request status.</summary>
 public sealed record RecoveryCandidate(
     Guid Id,
     string Name,

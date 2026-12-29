@@ -10,8 +10,10 @@ using Caps.Common.Application;
 
 namespace Caps.Auth.Application.Features.Users;
 
+/// <summary>Requests an invitation for a reviewer or knowledge administrator.</summary>
 public sealed record InviteStaffCommand(Guid AdminId, string Email, string FullName, string Role);
 
+/// <summary>Checks administrator access, creates the staff account and queues its invitation.</summary>
 public sealed class InviteStaffHandler(
     IEmailDomainPolicy policy,
     IUserRepository users,
