@@ -42,17 +42,29 @@ public sealed class ChangeIdentityHoldHandler(
         if (command.ReleaseId is { } releaseId)
         {
             var code = IdentityDocumentHold.Normalize(command.CaseCode);
-            hold = await holds.ActiveAsync(version.Id, code, ct) ?? throw ExpertErrors.IdentityHoldConflict();
+            hold =
+                await holds.ActiveAsync(version.Id, code, ct)
+                ?? throw ExpertErrors.IdentityHoldConflict();
             if (hold.Id != releaseId)
                 throw ExpertErrors.IdentityHoldConflict();
             hold.Release(code, command.ActorId, clock.GetUtcNow());
         }
         else
         {
-            hold = IdentityDocumentHold.Place(version, command.Reason, command.ActorId, clock.GetUtcNow());
+            hold = IdentityDocumentHold.Place(
+                version,
+                command.Reason,
+                command.ActorId,
+                clock.GetUtcNow()
+            );
             var history = await holds.HistoryAsync(app.Id, ct);
-            if (history.Any(h => h.DocumentId == version.Id && h.ReleasedAt == null
-                && string.Equals(h.Reason, hold.Reason, StringComparison.OrdinalIgnoreCase)))
+            if (
+                history.Any(h =>
+                    h.DocumentId == version.Id
+                    && h.ReleasedAt == null
+                    && string.Equals(h.Reason, hold.Reason, StringComparison.OrdinalIgnoreCase)
+                )
+            )
             {
                 throw ExpertErrors.IdentityHoldConflict();
             }

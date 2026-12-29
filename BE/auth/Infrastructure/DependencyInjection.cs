@@ -27,7 +27,7 @@ public static class DependencyInjection
     {
         services.AddServiceDatabase<AuthDbContext>(connectionString, "Auth", AuthDbContext.Schema);
         services.AddScoped<UserRepository>();
-        services.AddSingleton<ILegalImports,LegalImports>();
+        services.AddSingleton<ILegalImports, LegalImports>();
         services.AddScoped<ILegalStore, LegalStore>();
         services.AddScoped<IUserRepository>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IUserAccessReader>(sp => sp.GetRequiredService<UserRepository>());

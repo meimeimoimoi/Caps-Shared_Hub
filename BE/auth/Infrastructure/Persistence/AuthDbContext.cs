@@ -34,20 +34,39 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
         modelBuilder.Entity<LegalRevision>(e =>
         {
             e.ToTable("legal_revision");
-            e.HasOne<LegalSource>().WithMany().HasForeignKey(x=>x.SourceViId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<LegalSource>().WithMany().HasForeignKey(x=>x.SourceEnId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<LegalRevision>().WithMany().HasForeignKey(x=>x.PreviousId).OnDelete(DeleteBehavior.Restrict);
-            e.HasOne<LegalRevision>().WithMany().HasForeignKey(x=>x.AppendixTo).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LegalSource>()
+                .WithMany()
+                .HasForeignKey(x => x.SourceViId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LegalSource>()
+                .WithMany()
+                .HasForeignKey(x => x.SourceEnId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LegalRevision>()
+                .WithMany()
+                .HasForeignKey(x => x.PreviousId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LegalRevision>()
+                .WithMany()
+                .HasForeignKey(x => x.AppendixTo)
+                .OnDelete(DeleteBehavior.Restrict);
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.Kind, x.Version }).IsUnique();
             e.Property(x => x.Content).HasColumnType("jsonb");
         });
-        modelBuilder.Entity<LegalSource>(e=>{e.ToTable("legal_word_source");e.HasKey(x=>x.Id);});
+        modelBuilder.Entity<LegalSource>(e =>
+        {
+            e.ToTable("legal_word_source");
+            e.HasKey(x => x.Id);
+        });
         modelBuilder.Entity<LegalAcceptance>(e =>
         {
             e.ToTable("legal_acceptance");
             e.HasKey(x => new { x.RevisionId, x.UserId });
-            e.HasOne<LegalRevision>().WithMany().HasForeignKey(x => x.RevisionId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LegalRevision>()
+                .WithMany()
+                .HasForeignKey(x => x.RevisionId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // No foreign key to users: a failed sign-in may name no account, and entries outlive a closed one

@@ -128,13 +128,26 @@ internal static class IdentityHoldFixture
         )
         {
             await using var action = provider.CreateAsyncScope();
-            var reference = release == null ? null : await db.IdentityDocumentHolds
-                .Where(h => h.Id == release)
-                .Select(h => h.CaseCode)
-                .SingleAsync();
+            var reference =
+                release == null
+                    ? null
+                    : await db
+                        .IdentityDocumentHolds.Where(h => h.Id == release)
+                        .Select(h => h.CaseCode)
+                        .SingleAsync();
             return await action
                 .ServiceProvider.GetRequiredService<ChangeIdentityHoldHandler>()
-                .HandleAsync(new(actor ?? admin, app.Id, doc.Id, reference, release, release == null ? code : null), default);
+                .HandleAsync(
+                    new(
+                        actor ?? admin,
+                        app.Id,
+                        doc.Id,
+                        reference,
+                        release,
+                        release == null ? code : null
+                    ),
+                    default
+                );
         }
         async Task Expect(string error, Func<Task> action)
         {

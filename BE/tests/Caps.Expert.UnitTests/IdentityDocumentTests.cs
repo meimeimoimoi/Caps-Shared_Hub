@@ -150,7 +150,14 @@ public sealed class IdentityDocumentTests
         {
             Assert.Equal(
                 "INVALID_HOLD_REASON",
-                Code(() => IdentityDocumentHold.Place(Image(IdentityDocument.Front), reason, Guid.NewGuid(), Now))
+                Code(() =>
+                    IdentityDocumentHold.Place(
+                        Image(IdentityDocument.Front),
+                        reason,
+                        Guid.NewGuid(),
+                        Now
+                    )
+                )
             );
         }
     }

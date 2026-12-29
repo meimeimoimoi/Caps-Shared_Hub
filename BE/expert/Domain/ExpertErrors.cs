@@ -88,14 +88,14 @@ public static class ExpertErrors
         new(ErrorType.Validation, "EVIDENCE_REQUIRED", "File is required.");
 
     public static AppException InvalidHoldReason() =>
-        new(ErrorType.Validation, "INVALID_HOLD_REASON", "Provide a reason of up to 500 characters.");
-
-    public static AppException InvalidIdentityCase() =>
         new(
             ErrorType.Validation,
-            "INVALID_IDENTITY_CASE",
-            "Invalid preservation reference."
+            "INVALID_HOLD_REASON",
+            "Provide a reason of up to 500 characters."
         );
+
+    public static AppException InvalidIdentityCase() =>
+        new(ErrorType.Validation, "INVALID_IDENTITY_CASE", "Invalid preservation reference.");
 
     public static AppException IdentityHoldConflict() =>
         new(ErrorType.Conflict, "IDENTITY_HOLD_CONFLICT", "Check the version and active case.");
