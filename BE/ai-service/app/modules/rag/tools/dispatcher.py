@@ -11,6 +11,8 @@ from typing import Any
 from app.core.cit_math import (
     NUMBER_TOKEN_RE,
     UNIT_SCALE_VND,
+    VND_AMOUNT_RE,
+    stated_vnd,
     parse_numeric_scalar,
 )
 from app.core.concurrency import get_request_deadline
@@ -29,7 +31,7 @@ from app.modules.rag.calculation.fact_extractor import (
 )
 from app.modules.rag.calculation.formula_math import VERIFIED_HEADER, MissingFacts
 from app.modules.rag.guardrails.common import _DOC_NUMBER_SPAN_RE
-from app.modules.rag.tools.cap_tools import register_cap_tools
+from app.modules.rag.tools.cap_tools import MONTHS_PER_YEAR, register_cap_tools, stated_expense_counts
 from app.modules.rag.tools.cit_tools import register_cit_tools
 from app.modules.rag.tools.formula_tools import register_formula_tools
 from app.modules.rag.tools.registry import TaxToolContext, ToolRegistry
@@ -42,28 +44,8 @@ _FOUR_DIGIT_YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
 _PERCENT_VALUE_RE = re.compile(
     r"(\d+(?:[.,]\d+)?)\s*(?:%|phần\s+trăm)", re.IGNORECASE
 )
-_DISPATCHER_UNIT_SCALE: dict[str, float] = {
-    **UNIT_SCALE_VND,
-    "tỉ": 1_000_000_000.0,
-    "tr": 1_000_000.0,
-    "vnđ": 1.0,
-}
-_DISPATCHER_MONEY_RE = re.compile(
-    r"(\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*"
-    r"(tỷ|tỉ|triệu|nghìn|ngàn|đồng|vnd|vnđ|ty|trieu|nghin|ngan|dong|tr)\b",
-    re.IGNORECASE,
-)
-_ANNUAL_MARKERS = (
-    "/năm",
-    "01 năm",
-    "trong năm",
-    "mỗi năm",
-    "cả năm",
-    "1 năm",
-    "một năm",
-    "hàng năm",
-    "hằng năm",
-)
+_DISPATCHER_UNIT_SCALE = UNIT_SCALE_VND
+_DISPATCHER_MONEY_RE = VND_AMOUNT_RE
 _IGNORED_STRING_KEYS = frozenset({"expense_label", "unit", "event_type"})
 _DATE_FIELD_KEYS = frozenset(
     {
@@ -124,7 +106,8 @@ class _QuestionNumericInventory:
     cit_rates: tuple[float, ...]
     question_years: frozenset[int]
     period_years: frozenset[int]
-    has_annual_marker: bool
+    annual_period: bool
+    expense_counts: dict[str, int | None]
     law_caps: tuple[PerUnitExpenseCap, ...]
 
 
@@ -166,7 +149,8 @@ def _build_numeric_inventory(
         cit_rates=tuple(float(m[1].replace(",", ".")) for m in EXPLICIT_CIT_RATE_RE.finditer(clean_q)),
         question_years=question_years,
         period_years=period_years,
-        has_annual_marker=any(marker in q_lower for marker in _ANNUAL_MARKERS),
+        expense_counts=stated_expense_counts(clean_q),
+        annual_period=bool(re.search(r"(?:/|\b(?:trong|mỗi|hàng|hằng)\s+)năm\b", q_lower)),
         law_caps=tuple(parse_per_unit_expense_caps(law_text)),
     )
 
@@ -248,11 +232,15 @@ def _is_scalar_grounded(
 ) -> bool:
     if key == "explicit_rate_pct" and tool_name == "calc_cit_payable":
         return len(inv.cit_rates) == 1 and _matches_scalar(num, inv.cit_rates)
+    if tool_name == "calc_welfare_cap" and key == "payroll_months":
+        return num == inv.expense_counts["months"]
+    if tool_name == "calc_statutory_expense_cap" and key in inv.expense_counts:
+        # A yearly allowance does not consume a month count. Never infer duration for monthly caps.
+        if (key == "months" and num == MONTHS_PER_YEAR and inv.annual_period
+                and inv.law_caps and not any(cap.per_month for cap in inv.law_caps)):
+            return True
+        return num == inv.expense_counts[key]
     if num == 0.0:
-        return True
-    if key in {"unit_count", "months"} and num == 1.0:
-        return True
-    if key == "months" and num == 12.0 and inv.has_annual_marker:
         return True
     if (
         tool_name == "calc_statutory_expense_cap"
@@ -480,10 +468,20 @@ def dispatch_tax_tools(
     hints: list[tuple[str, CitCalcHint]] = []
     first_missing: MissingFacts | None = None
 
-    for call in response.tool_calls:
+    # Account for independent subquestions only after their own tool has succeeded.
+    independent = [part for part in question.split(";") if stated_vnd(part)]
+    for call in sorted(response.tool_calls, key=lambda item: item.name == "calc_cit_payable"):
         if not _is_tool_call_grounded(call, inventory):
             logger.warning("Rejected tool call with ungrounded numeric arguments")
             rejected_tools.append(call.name)
+            # An invented count must not suppress a legitimate request for missing facts.
+            if call.name == "calc_statutory_expense_cap" and first_missing is None:
+                remaining = {k: v for k, v in call.arguments.items() if k not in inventory.expense_counts}
+                stripped = ToolCall(name=call.name, arguments=remaining)
+                if _is_tool_call_grounded(stripped, inventory):
+                    clarification = active_registry.execute_tool_call(stripped, ctx, allowed_names=allowed_set)
+                    if isinstance(clarification, MissingFacts):
+                        first_missing = clarification
             continue
 
         result = active_registry.execute_tool_call(
@@ -497,6 +495,12 @@ def dispatch_tax_tools(
                 first_missing = result
         elif isinstance(result, CitCalcHint):
             hints.append((call.name, result))
+            if call.name != "calc_cit_payable" and not result.formula_only and len(independent) > 1:
+                inputs = [v for v in call.arguments.values() if type(v) in (float, int)]
+                matches = [part for part in independent if sorted(stated_vnd(part)) == sorted(inputs)]
+                if len(matches) == 1:
+                    ctx.independent_amounts += tuple(stated_vnd(matches[0]))
+                    independent.remove(matches[0])
 
     return ToolDispatchResult(
         hint=_merge_hints(hints),

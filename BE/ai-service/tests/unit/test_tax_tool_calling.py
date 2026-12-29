@@ -561,6 +561,101 @@ def test_per_capita_uniform_cap_and_rejects_ungrounded_cap(monkeypatch):
     assert direct_res is None
 
 
+def _expense_result(question, law, label, **args):
+    ctx = TaxToolContext.from_chunks(question, [_make_hit(law)])
+    call = ToolCall(name="calc_statutory_expense_cap", arguments={
+        "expense_label": label, "actual_spending": 12_000_000, **args,
+    })
+    return build_default_registry().execute_tool_call(call, ctx)
+
+
+@pytest.mark.parametrize("label", ["trang phục", "điện thoại", "khoản chi"])
+def test_single_cap_requires_matching_user_and_source_even_at_same_amount(label):
+    question = "Chi điện thoại 12 triệu cho 2 nhân viên."
+    law = "Chi trang phục tối đa 2 triệu đồng/người/năm."
+    assert _expense_result(question, law, label, statutory_cap_per_unit=2e6) is None
+
+
+def test_equal_caps_keep_distinct_subjects_and_model_cannot_resolve_conflict():
+    question = "Chi điện thoại 12 triệu cho 2 nhân viên."
+    law = "Chi đi lại tối đa 2 triệu đồng/người/năm. Chi điện thoại tối đa 2 triệu đồng/người/năm."
+    assert _expense_result(question, law, "điện thoại").expected_tax_label == "8 triệu đồng"
+    law += " Chi điện thoại tối đa 3 triệu đồng/người/năm."
+    assert _expense_result(question, law, "điện thoại", statutory_cap_per_unit=2e6) is None
+
+
+@pytest.mark.parametrize("details, supplied, missing", [
+    ("", {}, ("số người", "số tháng")),
+    ("", {"unit_count": 1, "months": 1}, ("số người", "số tháng")),
+    ("cho 1 nhân viên", {"months": 1}, ("số tháng",)),
+    ("trong 1 tháng", {"unit_count": 1}, ("số người",)),
+    ("cho 0 người trong 2 tháng", {}, ("số người",)),
+])
+def test_monthly_expense_asks_only_for_unverified_dimensions(details, supplied, missing):
+    result = _expense_result(f"Chi đồng phục 12 triệu {details}.",
+                             "Chi trang phục tối đa 2 triệu đồng/người/tháng.",
+                             "trang phục", **supplied)
+    assert isinstance(result, MissingFacts)
+    assert tuple(" ".join(fact.split()[:2]) for fact in result.facts) == missing
+
+
+@pytest.mark.parametrize("details, expected", [
+    ("cho 1 nhân viên trong 1 tháng", "10 triệu đồng"),
+    ("cho 2 người trong 3 tháng", "0 đồng"),
+])
+def test_expense_uses_explicit_counts_even_when_model_omits_them(details, expected):
+    result = _expense_result(f"Chi đồng phục 12 triệu {details}.",
+                             "Chi trang phục tối đa 2 triệu đồng/người/tháng.", "trang phục")
+    assert result.expected_tax_label == expected
+
+
+def test_dispatcher_rejects_invented_unit_defaults(monkeypatch):
+    call = ToolCall(name="calc_statutory_expense_cap", arguments={
+        "expense_label": "trang phục", "actual_spending": 12e6, "unit_count": 1, "months": 1,
+    })
+    monkeypatch.setattr("app.modules.rag.tools.dispatcher.invoke_ollama_tools",
+                        lambda *a, **k: ToolCallResponse(tool_calls=[call], latency_ms=1))
+    result = dispatch_tax_tools("Chi trang phục 12 triệu cho nhân viên.",
+                                [_make_hit("Chi trang phục tối đa 2 triệu đồng/người/tháng.")])
+    assert result.hint is None
+    assert result.rejected_hallucinated_tools == [call.name]
+    assert isinstance(result.missing_facts, MissingFacts)
+    assert len(result.missing_facts.facts) == 2
+
+    explicit = dispatch_tax_tools("Chi trang phục 12 triệu cho một nhân viên trong một tháng.",
+                                  [_make_hit("Chi trang phục tối đa 2 triệu đồng/người/tháng.")])
+    assert explicit.hint.expected_tax_label == "10 triệu đồng"
+    assert explicit.missing_facts is None
+
+
+@pytest.mark.parametrize("use, exception, expected", [
+    ("du lịch", "xe cứu thương", None),
+    ("không dùng làm xe cứu thương", "xe cứu thương", None),
+    ("phục vụ giám đốc, so với xe cứu thương", "xe cứu thương", None),
+    ("dùng làm xe cứu thương", "xe cứu thương", "0 đồng"),
+    ("dùng làm xe cứu thương", "xe chở hàng", "200 triệu đồng"),
+    ("dùng cho kinh doanh du lịch", "ô tô dùng cho kinh doanh du lịch", "0 đồng"),
+    ("phục vụ giám đốc", "ô tô dùng cho kinh doanh du lịch", "200 triệu đồng"),
+])
+def test_car_exception_depends_on_use_and_same_clause_not_model_flag(use, exception, expected):
+    from app.modules.rag.calculation.cap_calculator import compute_cap_excess_hint
+
+    text = f"Ô tô từ 7 chỗ ngồi trở xuống có nguyên giá vượt trên 2 tỷ đồng, trừ {exception}."
+    question = f"Ô tô 6 chỗ {use}, nguyên giá 3 tỷ, khấu hao 5 năm."
+    ctx = TaxToolContext.from_chunks(question, [_make_hit(text)])
+    registry = build_default_registry()
+    offline = compute_cap_excess_hint(question, ctx.retrieved_chunks)
+    assert getattr(offline, "expected_tax_label", None) == expected
+    for flag in (True, False):
+        result = registry.execute_tool_call(ToolCall(name="calc_car_depreciation_cap", arguments={
+            "original_cost": 3e9, "seat_count": 6, "depreciation_years": 5, "is_exempt_business": flag,
+        }), ctx)
+        if expected is None:
+            assert isinstance(result, MissingFacts)
+        else:
+            assert result == offline
+
+
 def test_cit_payable_with_non_invoiced_expenses_and_unmodeled_adjustments(monkeypatch):
     question = (
         "Doanh nghiệp có doanh thu 10 tỷ đồng, tổng chi phí 7 tỷ đồng trong đó có 1 tỷ đồng "
@@ -1129,7 +1224,7 @@ def test_cit_payable_reduction_denied_by_tax_year_does_not_claim_revenue_exceede
     assert "năm 2025" in result.hint.prompt_block
     assert "KHÔNG được giảm 30%" in result.hint.prompt_block
     assert "vượt 200 tỷ" not in result.hint.prompt_block
-    assert result.hint.expected_tax_label == "1700 triệu đồng"
+    assert result.hint.expected_tax_label == "1,7 tỷ đồng"
     assert money_representations(1_700_000_000) <= result.hint.expected_tax_numbers
 
 

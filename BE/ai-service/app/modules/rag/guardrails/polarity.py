@@ -1,8 +1,10 @@
 """Polarity reversal checks for caps, deductibility, and legal conclusions."""
 
 import re
+from enum import Enum
 
-from app.core.cit_math import UNIT_SCALE_VND, parse_numeric_scalar
+from app.core.cit_math import UNIT_SCALE_VND, VND_AMOUNT_PATTERN, parse_numeric_scalar
+from app.core.legal_params import parse_per_unit_expense_caps
 from app.modules.rag.guardrails.common import (
     CITATION_MARKER_RE,
     _CLAUSE_SPLIT_RE,
@@ -181,9 +183,30 @@ _EMPLOYEE_PAYOUT_RE = re.compile(
     r"\b(?:nhân\s+viên|người\s+lao\s+động|tiền\s+lương|tiền\s+công|phúc\s+lợi|trang\s+phục)\b",
     re.IGNORECASE,
 )
-_CASH_THRESHOLD_RE = re.compile(
-    r"(?:từ\s+)?(\d+(?:[.,]\d+)?)\s*triệu\s+đồng\s+trở\s+lên", re.IGNORECASE
-)
+class PaymentMethod(Enum):
+    CASH = "tiền mặt"
+    TRANSFER = "chuyển khoản"
+
+
+def _payment_methods(text: str) -> set[PaymentMethod]:
+    return {method for method in PaymentMethod if method.value in text}
+
+
+_CASH_THRESHOLD_RE = re.compile(VND_AMOUNT_PATTERN + r"(?:\s+đồng)?\s+trở\s+lên", re.I)
+
+
+def _cash_threshold(chunks: list) -> float | None:
+    """Bind the threshold to the payment requirement within one source clause."""
+    limits = set()
+    for hit in chunks or []:
+        text = str((hit.payload or {}).get("text_content") or "")
+        for clause in re.split(r"[;\n]|(?<!\d)\.|\.(?!\d)", text.lower()):
+            if "không dùng tiền mặt" not in " ".join(clause.split()):
+                continue
+            limits.update(_vnd(*match.groups()) for match in _CASH_THRESHOLD_RE.finditer(clause))
+    return limits.pop() if len(limits) == 1 else None
+
+
 _REPEATED_PAYMENT_RE = re.compile(
     r"(\d+)\s*lần[^.;\n]{0,20}?mỗi\s+lần\s+(\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn)",
     re.IGNORECASE,
@@ -192,10 +215,6 @@ _QUESTION_AMOUNT_RE = re.compile(
     r"(\d+(?:[.,]\d+)?)\s*(tỷ|triệu|nghìn|ngàn)\b", re.IGNORECASE
 )
 _LEADS_WITH_YES_RE = re.compile(r"^\W*(?:có|đúng)\b", re.IGNORECASE)
-_PER_PERSON_CAP_RE = re.compile(
-    r"không\s+quá\s+(\d+(?:[.,]\d+)?)\s*triệu\s+đồng\s*/\s*(?:01\s+|1\s+)?người\s*/\s*năm",
-    re.IGNORECASE,
-)
 
 
 def _vnd(raw: str, unit: str) -> float | None:
@@ -280,17 +299,19 @@ def contradicts_non_deductible_rule(
     ) and not re.search(r"\b(?:mỗi|0?1)\s+người\b|/\s*người\b", q_low)
 
     if asked is not None and not has_headcount:
-        for cap_match in _PER_PERSON_CAP_RE.finditer(law_text):
-            context = law_text[max(0, cap_match.start() - 200) : cap_match.start()]
-            cap = _vnd(cap_match.group(1), "triệu")
-            if (
-                cap is not None
-                and asked > cap
-                and q_bigrams & _topic_phrases(context, 2)
-            ):
+        limits = {
+            (rule.cap_vnd, rule.per_month)
+            for hit in retrieved_chunks or []
+            for rule in parse_per_unit_expense_caps(str((hit.payload or {}).get("text_content") or ""))
+            if rule.per_person and rule.applies_to(q_low)
+        }
+        if len(limits) == 1:
+            cap, monthly = limits.pop()
+            period = "tháng" if monthly else "năm"
+            if asked > cap and (f"/{period}" in q_low or f"mỗi {period}" in q_low):
                 return (
                     f"Kết luận trước cho trừ toàn bộ {asked / 1_000_000:g} triệu đồng, nhưng đoạn căn cứ chỉ cho trừ "
-                    f"không quá {cap / 1_000_000:g} triệu đồng/người/năm. Hãy nêu mức được trừ tối đa và phần vượt "
+                    f"không quá {cap / 1_000_000:g} triệu đồng/người/{period}. Hãy nêu mức được trừ tối đa và phần vượt "
                     "không được trừ."
                 )
 
@@ -302,26 +323,24 @@ def contradicts_non_deductible_rule(
             and not _EMPLOYEE_PAYOUT_RE.search(q_low)
         )
     )
-    has_mixed_payment = "chuyển khoản" in q_low and not _REPEATED_PAYMENT_RE.search(
-        q_low
-    )
+    methods = _payment_methods(q_low)
+    has_mixed_payment = PaymentMethod.TRANSFER in methods and not _REPEATED_PAYMENT_RE.search(q_low)
     if (
         buys_from_seller
-        and "tiền mặt" in q_low
+        and PaymentMethod.CASH in methods
         and not has_mixed_payment
         and "không dùng tiền mặt" in law_low
         and (
             "không dùng tiền mặt" not in body.lower() or _LEADS_WITH_YES_RE.search(body)
         )
     ):
-        threshold_match = _CASH_THRESHOLD_RE.search(law_text)
+        threshold = _cash_threshold(retrieved_chunks)
         repeated = _REPEATED_PAYMENT_RE.search(q_low)
         if repeated:
             each = _vnd(repeated.group(2), repeated.group(3))
             total = each * int(repeated.group(1)) if each is not None else None
         else:
             total = asked
-        threshold = _vnd(threshold_match.group(1), "triệu") if threshold_match else None
         if total is not None and threshold is not None and total >= threshold:
             return (
                 f"Kết luận trước cho trừ khoản chi trả bằng tiền mặt, nhưng tổng số tiền ({total / 1_000_000:g} triệu đồng) "

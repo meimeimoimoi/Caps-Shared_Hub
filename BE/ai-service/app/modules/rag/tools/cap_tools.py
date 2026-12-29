@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 from pydantic import BaseModel, Field
 
@@ -12,12 +13,14 @@ from app.core.cit_math import (
     normalize_number_token,
 )
 from app.core.legal_params import (
+    COUNT_PATTERN,
+    expense_subject,
+    positive_counts,
     PerUnitExpenseCap,
     parse_car_depreciation_cap,
     parse_per_unit_expense_caps,
     parse_welfare_cap_months,
 )
-from app.core.text_utils import strip_vietnamese_accents
 from app.modules.rag.calculation.cit_calculator import CitCalcHint
 from app.modules.rag.calculation.formula_math import (
     VERIFIED_HEADER,
@@ -30,6 +33,9 @@ from app.modules.rag.tools.registry import TaxToolContext, TaxToolSpec, ToolRegi
 class WelfareCapArgs(BaseModel):
     """Arguments for computing deductible and excess employee welfare spending."""
 
+    cap_only: bool = Field(
+        default=False, description="True only when the request asks for the limit, not actual or excess spending."
+    )
     avg_monthly_salary: float | None = Field(
         default=None,
         description="Average monthly salary in VND when stated directly.",
@@ -37,6 +43,9 @@ class WelfareCapArgs(BaseModel):
     annual_payroll: float | None = Field(
         default=None,
         description="Total annual realized payroll in VND when average monthly salary is not directly stated.",
+    )
+    payroll_months: int | None = Field(
+        default=None, description="Months actually covered by the payroll. Never infer a full year.",
     )
     welfare_spending: float | None = Field(
         default=None,
@@ -55,16 +64,15 @@ class CarDepreciationCapArgs(BaseModel):
         default=None,
         description="Number of depreciation years for the car.",
     )
+    vehicle_use: str | None = Field(
+        default=None, description="Exact quote of the actual use of this vehicle, including qualifications.",
+    )
+    use_status: Literal["actual", "uncertain", "multiple", "hypothetical"] | None = Field(
+        default=None, description="Classify the stated use, without deciding whether it is legally exempt.",
+    )
     seat_count: int | None = Field(
         default=None,
         description="Number of seats of the car when stated in the question.",
-    )
-    is_exempt_business: bool = Field(
-        default=False,
-        description=(
-            "True if the car is used in passenger transport, tourism, hotel business, "
-            "or is a sample/test-drive/specialized car exempt from the original-cost cap."
-        ),
     )
 
 
@@ -73,19 +81,19 @@ class StatutoryExpenseCapArgs(BaseModel):
 
     expense_label: str = Field(
         default="khoản chi",
-        description="Short Vietnamese label of the expense (e.g., 'chi trang phục bằng tiền', 'bảo hiểm hưu trí tự nguyện').",
+        description="Copy the complete expense name including all qualifying words from the user.",
     )
     actual_spending: float | None = Field(
         default=None,
         description="Actual total spending for this expense in VND.",
     )
-    unit_count: int = Field(
-        default=1,
-        description="Number of employees/units when the statutory cap applies per person.",
+    unit_count: int | None = Field(
+        default=None,
+        description="Number of people explicitly stated by the user, otherwise null.",
     )
-    months: int = Field(
-        default=1,
-        description="Number of months when the statutory cap applies per month.",
+    months: int | None = Field(
+        default=None,
+        description="Duration in months explicitly stated by the user, otherwise null.",
     )
     statutory_cap_per_unit: float | None = Field(
         default=None,
@@ -93,87 +101,47 @@ class StatutoryExpenseCapArgs(BaseModel):
     )
 
 
-_STOP_LABEL_TOKENS = frozenset(
-    {
-        "chi",
-        "phi",
-        "tien",
-        "khoan",
-        "muc",
-        "bang",
-        "cho",
-        "cua",
-        "moi",
-        "nam",
-        "thang",
-        "nguoi",
-        "lao",
-        "dong",
-        "thuc",
-        "te",
-    }
-)
-
-_EXPENSE_SYNONYM_MAP: dict[str, tuple[str, ...]] = {
-    "dong phuc": ("trang phuc", "uniform"),
-    "trang phuc": ("uniform",),
-    "huu tri": ("voluntary_pension", "bao hiem"),
-    "nhan tho": ("voluntary_pension", "bao hiem"),
-    "tai tro": ("sponsorship",),
-}
-
-
-def _normalized_label_tokens(label: str) -> set[str]:
-    ascii_text = strip_vietnamese_accents((label or "").lower())
-    expanded = [ascii_text]
-    for phrase, extras in _EXPENSE_SYNONYM_MAP.items():
-        if phrase in ascii_text:
-            expanded.extend(extras)
-    tokens: set[str] = set()
-    for part in expanded:
-        for tok in re.findall(r"[a-z0-9_]+", part):
-            if len(tok) >= 2 and tok not in _STOP_LABEL_TOKENS:
-                tokens.add(tok)
-    return tokens
-
-
 def _match_per_unit_cap(
     law_caps: list[PerUnitExpenseCap],
     statutory_cap_per_unit: float | None,
     expense_label: str,
+    question: str,
 ) -> PerUnitExpenseCap | None:
-    if not law_caps:
+    # A proposed amount can verify a match, never select between conflicting rules.
+    label = expense_subject(expense_label)
+    if not label:
         return None
-
-    if statutory_cap_per_unit is not None:
-        candidates = [
-            cap for cap in law_caps if abs(cap.cap_vnd - statutory_cap_per_unit) <= 1.0
-        ]
-        if not candidates:
-            return None
-    else:
-        candidates = list(law_caps)
-
-    if len(candidates) == 1:
-        return candidates[0]
-
-    label_tokens = _normalized_label_tokens(expense_label)
-    if not label_tokens:
+    candidates = {
+        (cap.cap_vnd, cap.per_person, cap.per_month): cap
+        for cap in law_caps if cap.subject == label and cap.applies_to(question)
+    }
+    if len(candidates) != 1:
         return None
-
-    scored: list[tuple[int, PerUnitExpenseCap]] = []
-    for cap in candidates:
-        clause_ascii = strip_vietnamese_accents(cap.raw_clause.lower())
-        clause_tokens = set(re.findall(r"[a-z0-9_]+", f"{clause_ascii} {cap.expense_type.lower()}"))
-        score = len(label_tokens & clause_tokens)
-        if score > 0:
-            scored.append((score, cap))
-
-    if not scored:
+    cap = next(iter(candidates.values()))
+    if statutory_cap_per_unit is not None and abs(cap.cap_vnd - statutory_cap_per_unit) > 1.0:
         return None
-    max_score = max(score for score, _ in scored)
-    best = [cap for score, cap in scored if score == max_score]
-    return best[0] if len(best) == 1 else None
+    return cap
+
+
+# Match a count with its own unit, never another operand with the same number.
+_PERSON_COUNT = re.compile(COUNT_PATTERN + r"(?:người|nhân viên|lao động|công nhân)\b", re.I)
+_MONTH_COUNT = re.compile(COUNT_PATTERN + r"tháng\b", re.I)
+MONTHS_PER_YEAR = 12
+_FULL_YEAR = re.compile(r"\b(?:cả|trọn|đủ|một|0?1)\s+năm\b", re.I)
+
+
+def _stated_count(pattern: re.Pattern, text: str) -> int | None:
+    counts = positive_counts(pattern, text)
+    if pattern is _MONTH_COUNT and not counts and _FULL_YEAR.search(text):
+        return MONTHS_PER_YEAR
+    return counts.pop() if len(counts) == 1 and 0 not in counts else None
+
+
+def stated_expense_counts(text: str) -> dict[str, int | None]:
+    return {
+        "unit_count": _stated_count(_PERSON_COUNT, text),
+        "months": _stated_count(_MONTH_COUNT, text),
+    }
 
 
 def _execute_welfare_cap(
@@ -188,7 +156,10 @@ def _execute_welfare_cap(
     if args.avg_monthly_salary is not None and args.avg_monthly_salary > 0:
         monthly_salary = float(args.avg_monthly_salary)
     elif args.annual_payroll is not None and args.annual_payroll > 0:
-        monthly_salary = float(args.annual_payroll) / 12.0
+        months = _stated_count(_MONTH_COUNT, ctx.question)
+        if months is None or months > MONTHS_PER_YEAR or args.payroll_months not in (None, months):
+            return _ask(["số tháng thực tế của quỹ lương"], "lương bình quân tháng")
+        monthly_salary = float(args.annual_payroll) / months
         used_annual_payroll = True
 
     welfare = (
@@ -213,16 +184,15 @@ def _execute_welfare_cap(
         | {normalize_number_token(f"{cap_months:g}")}
     )
     if used_annual_payroll and args.annual_payroll is not None:
-        authorized |= money_representations(float(args.annual_payroll)) | {"12"}
+        authorized |= money_representations(float(args.annual_payroll)) | {str(months)}
 
     if welfare is None:
-        q_low = (ctx.question or "").lower()
-        if ("tối đa" in q_low or "mức trần" in q_low) and "vượt" not in q_low:
+        if args.cap_only:
             lines: list[str] = []
             if used_annual_payroll and args.annual_payroll is not None:
                 lines.append(
                     f"- Quỹ tiền lương thực hiện năm = {format_vnd_human(float(args.annual_payroll))}; "
-                    f"lương bình quân 1 tháng = {format_vnd_human(float(args.annual_payroll))} / 12 = {format_vnd_human(monthly_salary)}"
+                    f"lương bình quân 1 tháng = {format_vnd_human(float(args.annual_payroll))} / {months} = {format_vnd_human(monthly_salary)}"
                 )
             else:
                 lines.append(f"- Lương bình quân tháng = {format_vnd_human(monthly_salary)}")
@@ -253,7 +223,7 @@ def _execute_welfare_cap(
     if used_annual_payroll and args.annual_payroll is not None:
         lines.append(
             f"- Quỹ tiền lương thực hiện năm = {format_vnd_human(float(args.annual_payroll))}; "
-            f"lương bình quân 1 tháng = {format_vnd_human(float(args.annual_payroll))} / 12 = {format_vnd_human(monthly_salary)}"
+            f"lương bình quân 1 tháng = {format_vnd_human(float(args.annual_payroll))} / {months} = {format_vnd_human(monthly_salary)}"
         )
     else:
         lines.append(f"- Lương bình quân tháng = {format_vnd_human(monthly_salary)}")
@@ -275,34 +245,77 @@ def _execute_welfare_cap(
     )
 
 
+_SEAT_COUNT = re.compile(COUNT_PATTERN + r"chỗ\b", re.I)
+_VEHICLE_USE = re.compile(r"\b(?:sử dụng|dùng|phục vụ|đưa đón)\s+(?:(?:cho|để|làm)\s+)*")
+
+
+def _matches_vehicle_exception(
+    text: str, exceptions: str, args: CarDepreciationCapArgs,
+) -> bool | None:
+    """Compare one complete, affirmative use to alternatives from this provision."""
+    if args.use_status not in (None, "actual"):
+        return None
+    text = " ".join(text.lower().split())
+    quoted = " ".join((args.vehicle_use or "").lower().split())
+    if quoted and quoted not in text:
+        return None
+    uses = list(_VEHICLE_USE.finditer(text))
+    if len(uses) > 1:
+        return None
+    if uses:
+        start = uses[0].start()
+        fragment = re.split(r"[,;.!?\n]", text[uses[0].end():], maxsplit=1)[0].strip()
+        if quoted and fragment not in quoted and quoted not in fragment:
+            return None
+    else:
+        start = 0
+        fragment = re.split(r"[,;.!?\n]", text, maxsplit=1)[0].strip()
+        fragment = _SEAT_COUNT.split(fragment, maxsplit=1)[0].strip()
+        if not fragment.startswith(("xe ", "ô tô ")):
+            return None
+    before = re.split(r"[,;.!?]", text[:start])[-1]
+    if re.search(r"\b(?:không|chưa|chẳng|trừ|nếu|hay|hoặc|và|giả định|giả sử)\b", before + " " + fragment):
+        return None
+    observed = fragment.removeprefix("ô tô ").removeprefix("xe ")
+    if not observed:
+        return None
+    for item in exceptions.split(","):
+        item = item.strip().removeprefix("trường hợp ").strip()
+        purpose = _VEHICLE_USE.sub("", item, count=1).removeprefix("ô tô ").removeprefix("xe ")
+        if not purpose or purpose in ("xe", "ô tô"):
+            return None
+        if observed == purpose:
+            return True
+        if set(observed.split()) & set(purpose.split()) or purpose in text:
+            return None
+    return False if uses else None
+
+
 def _execute_car_depreciation_cap(
     args: CarDepreciationCapArgs, ctx: TaxToolContext
 ) -> CitCalcHint | MissingFacts | None:
     cap_info = parse_car_depreciation_cap(ctx.law_text)
-    if cap_info is None:
+    if cap_info is None or cap_info.max_seats is None:
+        return None
+    seats = _stated_count(_SEAT_COUNT, ctx.question)
+    if seats is None:
+        return _ask(["số chỗ ngồi của xe"], "giới hạn khấu hao ô tô")
+    if args.seat_count is not None and seats != args.seat_count:
         return None
 
-    is_exempt = bool(args.is_exempt_business) or (
-        args.seat_count is not None
-        and cap_info.max_seats is not None
-        and args.seat_count > cap_info.max_seats
-    )
+    is_exempt = seats > cap_info.max_seats
+    if not is_exempt and cap_info.exception_text is not None:
+        is_exempt = _matches_vehicle_exception(ctx.question, cap_info.exception_text, args)
+        if is_exempt is None:
+            return _ask(["mục đích sử dụng cụ thể của xe"], "giới hạn khấu hao ô tô")
 
     if is_exempt:
         authorized: set[str] = {"0"} | money_representations(cap_info.cap_vnd)
-        if args.seat_count is not None:
-            authorized.add(str(args.seat_count))
-        if cap_info.max_seats is not None:
-            authorized.add(str(cap_info.max_seats))
-
+        authorized.update((str(seats), str(cap_info.max_seats)))
         lines: list[str] = []
-        if (
-            args.seat_count is not None
-            and cap_info.max_seats is not None
-            and args.seat_count > cap_info.max_seats
-        ):
+        if seats > cap_info.max_seats:
             lines.append(
-                f"- Xe {args.seat_count} chỗ (trên {cap_info.max_seats} chỗ) thuộc trường hợp KHÔNG bị khống chế nguyên giá {format_vnd_human(cap_info.cap_vnd)}."
+                f"- Xe {seats} chỗ (trên {cap_info.max_seats} chỗ) thuộc trường hợp KHÔNG bị khống chế nguyên giá {format_vnd_human(cap_info.cap_vnd)}."
             )
         else:
             lines.append(
@@ -359,10 +372,7 @@ def _execute_car_depreciation_cap(
         authorized |= money_representations(excess_cost) | money_representations(annual_excess)
     else:
         authorized.add("0")
-    if args.seat_count is not None:
-        authorized.add(str(args.seat_count))
-    if cap_info.max_seats is not None:
-        authorized.add(str(cap_info.max_seats))
+    authorized.update((str(seats), str(cap_info.max_seats)))
 
     lines = [
         f"- Nguyên giá xe = {format_vnd_human(cost)}; mức nguyên giá tối đa được trích khấu hao = {format_vnd_human(cap_info.cap_vnd)}",
@@ -392,20 +402,28 @@ def _execute_statutory_expense_cap(
         law_caps,
         args.statutory_cap_per_unit,
         args.expense_label,
+        ctx.question,
     )
     if matched_cap is None:
         return None
 
+    missing = []
     if args.actual_spending is None:
-        if args.unit_count <= 1 and args.months <= 1:
-            return None
-        return _ask(
-            [f"số tiền {args.expense_label} thực tế đã chi"],
-            f"phần {args.expense_label} vượt mức, không được trừ",
-        )
+        missing.append(f"số tiền {args.expense_label} thực tế đã chi")
+    counts = stated_expense_counts(ctx.question)
+    effective_units = counts["unit_count"] if matched_cap.per_person else 1
+    effective_months = counts["months"] if matched_cap.per_month else 1
+    if effective_units is None:
+        missing.append("số người áp dụng khoản chi")
+    if effective_months is None:
+        missing.append("số tháng áp dụng khoản chi")
+    if missing:
+        return _ask(missing, f"phần {args.expense_label} vượt mức, không được trừ")
 
-    effective_units = max(args.unit_count, 1) if matched_cap.per_person else 1
-    effective_months = max(args.months, 1) if matched_cap.per_month else 1
+    if matched_cap.per_person and args.unit_count not in (None, effective_units):
+        return None
+    if matched_cap.per_month and args.months not in (None, effective_months):
+        return None
     total_cap = matched_cap.cap_vnd * effective_units * effective_months
     actual = max(float(args.actual_spending), 0.0)
     excess = max(actual - total_cap, 0.0)
@@ -416,7 +434,6 @@ def _execute_statutory_expense_cap(
         | money_representations(total_cap)
         | money_representations(actual)
         | money_representations(deductible)
-        | {str(effective_units), str(effective_months)}
     )
     if excess > 0:
         authorized |= money_representations(excess)
@@ -425,8 +442,10 @@ def _execute_statutory_expense_cap(
 
     unit_factors: list[str] = [format_vnd_human(matched_cap.cap_vnd)]
     if matched_cap.per_person:
+        authorized.add(str(effective_units))
         unit_factors.append(f"{effective_units} người")
     if matched_cap.per_month:
+        authorized.add(str(effective_months))
         unit_factors.append(f"{effective_months} tháng")
     formula_rhs = " × ".join(unit_factors)
     cap_line = (
@@ -459,7 +478,7 @@ def register_cap_tools(registry: ToolRegistry) -> None:
             name="calc_welfare_cap",
             description=(
                 "Calculate deductible and excess direct employee welfare spending against the statutory "
-                "average-monthly-salary cap (dividing annual payroll by 12 when average monthly salary is not given)."
+                "average-monthly-salary cap using the actual payroll period."
             ),
             args_model=WelfareCapArgs,
             is_available=lambda ctx: parse_welfare_cap_months(ctx.law_text) is not None,
@@ -471,7 +490,7 @@ def register_cap_tools(registry: ToolRegistry) -> None:
             name="calc_car_depreciation_cap",
             description=(
                 "Calculate passenger-car depreciation cap and annual non-deductible excess depreciation, "
-                "accounting for seat count and exempt transport/tourism/hotel/specialized businesses."
+                "using seat count and exceptions verified against the retrieved provision."
             ),
             args_model=CarDepreciationCapArgs,
             is_available=lambda ctx: parse_car_depreciation_cap(ctx.law_text) is not None,

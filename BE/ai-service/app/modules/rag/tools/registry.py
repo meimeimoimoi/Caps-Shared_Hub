@@ -25,6 +25,7 @@ class TaxToolContext:
     period_str: str = ""
     revenue_tier: str | None = None
     is_multi_year: bool = False
+    independent_amounts: tuple[float, ...] = ()
 
     @classmethod
     def from_chunks(
@@ -40,7 +41,7 @@ class TaxToolContext:
             str((getattr(hit, "payload", None) or {}).get("text_content") or "")
             for hit in (retrieved_chunks or [])
         ]
-        normalized_law = " ".join(" ".join(raw_texts).lower().split())
+        normalized_law = "\n".join(" ".join(text.lower().split()) for text in raw_texts)
         return cls(
             question=question or "",
             retrieved_chunks=list(retrieved_chunks or []),
