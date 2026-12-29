@@ -24,6 +24,8 @@ const names: Record<string, string> = {
   'chat-warning': 'Đã ghi nhắc hạn Chatbox',
   'shared-reference': 'Tệp còn nơi sử dụng',
   'classification-required': 'Cần xác minh phân loại',
+  'retention-start': 'Đã ghi ngày hiệu lực',
+  'retention-start-mismatch': 'Cấu hình khác ngày hiệu lực đã ghi',
   'sweep-failed': 'Lượt dọn gặp lỗi',
   sweep: 'Đã chạy tác vụ dọn',
 }
@@ -41,7 +43,7 @@ export function PrivacyOperations({ queue, canOperate, actor }: {
   const sweep = useMutation({ mutationFn: runSweep, onSettled: () => { void result.refetch() } })
   if (result.isError) return <p role="alert">Không đọc được dữ liệu vận hành. Kiểm tra môi trường D03.</p>
   if (!result.data) return <p>Đang tải…</p>
-  const { requests, events } = result.data
+  const { requests, events, schedule } = result.data
   if (queue) return <>
     {import.meta.env.DEV && import.meta.env.VITE_FIX06_IDENTITY === 'true' && <IdentityQueue actor={actor} />}
     {import.meta.env.DEV && import.meta.env.VITE_FIX06_CLOSURE === 'true' && hasAnyPermission(user, [Permission.UserManage]) && <ClosureQueue actor={actor} />}
@@ -61,6 +63,21 @@ export function PrivacyOperations({ queue, canOperate, actor }: {
     {!requests.length && <p className="p-4">Chưa ghi nhận yêu cầu xóa.</p>}
   </section></>
   return <section className="space-y-4">
+    {schedule && <section className="space-y-3 rounded-xl border p-4">
+      <h2 className="font-semibold">Lịch lưu nháp và Chatbox · {schedule.demo ? 'Mô phỏng' : 'Dữ liệu thử nghiệm'} (UTC+7)</h2>
+      <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[
+          ['Công bố dự kiến', schedule.publishedAt ? date(schedule.publishedAt) : 'Chưa khai báo'],
+          ['Hiệu lực áp dụng', schedule.effectiveAt ? date(schedule.effectiveAt) : 'Chưa có ngày hiệu lực'],
+          ['Đủ 90 ngày chuyển tiếp', schedule.transitionUntil ? date(schedule.transitionUntil) : 'Chưa xác định'],
+          ['Thời gian báo trước tối thiểu', schedule.noticeDays + ' ngày'],
+          ['Chính sách', !schedule.effectiveAt ? 'Chưa kích hoạt' : !schedule.active ? 'Chờ hiệu lực' : schedule.recordedAt ? 'Đã ghi nhận' : 'Đến hạn, chờ ghi nhận'],
+          ['Tác vụ bảo trì', schedule.automatic ? 'Tự động mỗi phút' : 'Thủ công'],
+        ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd className="font-semibold">{value}</dd></div>)}
+      </dl>
+      {schedule.mismatch && <p role="alert" className="text-danger">Cấu hình mới ({schedule.configuredAt ? date(schedule.configuredAt) : 'chưa đặt'}) khác ngày đã ghi. Hệ thống vẫn dùng ngày hiệu lực đã ghi.</p>}
+      {!schedule.active && <p role="status">Chưa tự dọn nháp và chat thường theo lịch mới. Các tác vụ khác có lịch riêng.</p>}
+    </section>}
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 className="font-semibold">Nhật ký tác vụ gần nhất</h2>
       {canOperate && <button className="btn btn-secondary" disabled={sweep.isPending} type="button"
@@ -105,7 +122,7 @@ function RequestLog({ actor }: { actor: string }) {
           <p>Lịch sao lưu tiếp theo {date(backup.next)} · Hạn diễn tập {date(backup.nextDrill)}</p>
           <p>Hạn lưu theo cấu hình {date(backup.expires)}. Bản thử và khóa tạm đã được dọn.</p>
           {backup.warning && <p role="alert">Dữ liệu mẫu đã đạt ngưỡng cảnh báo.</p>}
-          {(Date.parse(backup.next) < Date.now() || Date.parse(backup.nextDrill) < Date.now()) &&
+          {(Date.parse(backup.next) < result.dataUpdatedAt || Date.parse(backup.nextDrill) < result.dataUpdatedAt) &&
             <p role="alert">Quá lịch kiểm tra. Chưa có xác nhận mới.</p>}
         </>}
     </section>

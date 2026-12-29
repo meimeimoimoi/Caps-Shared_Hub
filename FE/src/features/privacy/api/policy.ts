@@ -44,6 +44,7 @@ type Snapshot = {
   canApprove: boolean
   rules: Entry[]
   changes: Change[]
+  warnings: { version: number; key: string; reviewBy: string; noApprover: boolean; late: boolean }[]
 }
 type Impact = {
   users: number
@@ -80,7 +81,19 @@ type Erasure = {
   manual: boolean
   nextAttempt: string | null
 }
-type Dashboard = { events: Operation[]; requests: Erasure[] }
+type Schedule = {
+  demo: boolean
+  publishedAt: string | null
+  configuredAt: string | null
+  effectiveAt: string | null
+  recordedAt: string | null
+  transitionUntil: string | null
+  automatic: boolean
+  noticeDays: number
+  active: boolean
+  mismatch: boolean
+}
+type Dashboard = { events: Operation[]; requests: Erasure[]; schedule?: Schedule | null }
 export const readOperations = async (signal: AbortSignal) =>
   (await api.get<{ data: Dashboard }>(base + '/operations', { signal })).data
 export const runSweep = () => api.post(base + '/sweep', {})

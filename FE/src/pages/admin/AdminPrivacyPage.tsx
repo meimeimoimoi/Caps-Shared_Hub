@@ -1,16 +1,15 @@
 import { PrivacyOperations } from '@/features/privacy/components/PrivacyOperations'
+import { ClosureQueue } from '@/features/privacy/components/ClosureQueue'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useAuthStore } from '@/features/auth'
+import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { useQuery, useMutation } from '@tanstack/react-query'
-import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
+import { AdminLayout, policyViews } from '@/app/layouts/admin/AdminLayout'
 import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import {
   previewPolicy, proposePolicy, readPolicy, reviewPolicy, type Entry,
 } from '@/features/privacy/api/policy'
 
-const groups = ['Tất cả', 'Bản nháp', 'Thẩm định', 'Tranh chấp', 'Định danh', 'Chatbox',
-  'Tệp tạm', 'PayOS', 'Log', 'Sao lưu', 'Ứng tuyển', 'Billing']
 const button = 'rounded-md border px-3 py-2 text-sm font-medium hover:bg-muted disabled:opacity-50'
 const input = 'mt-1 w-full rounded-md border bg-background px-3 py-2'
 const title = 'Chính sách bảo vệ dữ liệu'
@@ -67,41 +66,73 @@ function Editor({ entry, version, initial, close, saved }: {
 }
 
 export default function AdminPrivacyPage() {
+  const nav = useAdminNav()
   const session = useAuthStore(s => s.sessionScope)
-  return <PolicyPanel key={session} session={String(session)} />
+  const [params] = useSearchParams()
+  const query = usePolicy(String(session))
+  const canMonitor = !query.isError && !!query.data?.canOperate
+  const activeView = policyViews.find(view => view.id === params.get('view')
+    && (view.id !== 'monitoring' || canMonitor))?.id ?? 'policy'
+  return <AdminLayout {...nav} section="dataPolicy" breadcrumb={title}
+    canMonitor={canMonitor} activeView={activeView}>
+    <PolicyPanel key={JSON.stringify([session, activeView])} query={query} reviewer={false} />
+  </AdminLayout>
 }
 
-function PolicyPanel({ session }: { session: string }) {
-  const nav = useAdminNav()
+/** FIX-06.17 reviewer side: an assigned Author/Reviewer approves policy and closure proposals. */
+export function ReviewerPrivacyPage() {
+  const session = useAuthStore(s => s.sessionScope)
+  const query = usePolicy(String(session))
+  return <PolicyPanel key={session} query={query} reviewer />
+}
+
+function usePolicy(session: string) {
+  return useQuery({ queryKey: ['private', 'local-privacy', session], gcTime: 0, refetchInterval: 60000, queryFn: ({ signal }) => readPolicy(signal), retry: false })
+}
+
+// The BE decides who may propose, approve or operate; the tabs only hide what would be refused.
+function PolicyPanel({ query, reviewer }: { query: ReturnType<typeof usePolicy>; reviewer: boolean }) {
+  const user = useAuthStore(s => s.user)
   const [params, setParams] = useSearchParams()
-  const [group, setGroup] = useState(0)
   const view = params.get('view') === 'requests' ? 'Yêu cầu xóa'
-    : params.get('view') === 'monitoring' ? 'Giám sát' : 'Chính sách'
+    : params.get('view') === 'monitoring' && query.data?.canOperate && !query.isError ? 'Giám sát' : 'Chính sách'
   const [history, setHistory] = useState(false)
   const [editing, setEditing] = useState<{ entry: Entry; initial: number; version: number }>()
-  const query = useQuery({ queryKey: ['private', 'local-privacy', session], gcTime: 0, refetchInterval: 60000, queryFn: ({ signal }) => readPolicy(signal), retry: false })
   const data = query.isError ? undefined : query.data
   const saved = () => { setEditing(undefined); setHistory(true); void query.refetch() }
   const review = useMutation({ mutationFn: reviewPolicy, onSuccess: saved })
-  return <AdminLayout {...nav} section="dataPolicy" breadcrumb={title}>
-    <div className="space-y-5">
+  const closure = import.meta.env.VITE_FIX06_CLOSURE === 'true'
+    && hasAnyPermission(user, [Permission.AccountClosureApprove])
+  const tabs = ['Chính sách', ...(!reviewer || closure ? ['Yêu cầu xóa'] : []),
+    ...(data?.canOperate ? ['Giám sát'] : [])]
+  return <div className="space-y-5">
       <header className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">{title}</h1>
+        <h1 className="text-2xl font-semibold">{reviewer || view === 'Chính sách' ? title : view}</h1>
         <span className="rounded-md bg-muted px-3 py-1 text-sm">Local · Dữ liệu giả · v{data?.version ?? '—'}</span>
       </header>
-      <nav className="flex flex-wrap gap-4 border-b" aria-label="Quản lý dữ liệu">
-        {['Chính sách', 'Yêu cầu xóa', 'Giám sát'].map(name => <button key={name}
+      {reviewer && <nav className="flex flex-wrap gap-4 border-b" aria-label="Quản lý dữ liệu">
+        {tabs.map(name => <button key={name}
           type="button" className={'border-b-2 px-1 py-3 ' + (view === name ? 'border-primary font-semibold' : 'border-transparent')}
           aria-pressed={view === name} onClick={() => { setEditing(undefined)
             setParams(name === 'Yêu cầu xóa' ? { view: 'requests' }
               : name === 'Giám sát' ? { view: 'monitoring' } : {}) }}>{name}</button>)}
-      </nav>
-      {view !== 'Chính sách' && data && <PrivacyOperations actor={data.actor} canOperate={data.canOperate} queue={view === 'Yêu cầu xóa'} />}
+      </nav>}
+      {view === 'Yêu cầu xóa' && data && (reviewer ? closure && <ClosureQueue actor={data.actor} />
+        : <PrivacyOperations actor={data.actor} canOperate={data.canOperate} queue />)}
+      {view === 'Giám sát' && data?.canOperate && <PrivacyOperations actor={data.actor} canOperate queue={false} />}
       {view === 'Chính sách' && <div className="flex flex-wrap gap-2">
         <button className={button} onClick={() => { setHistory(!history); setEditing(undefined) }}>
           {history ? 'Xem cấu hình' : 'Lịch sử và phê duyệt'}</button>
         <button className={button} onClick={() => { setEditing(undefined); void query.refetch() }}>Tải lại</button>
       </div>}
+      {data?.warnings?.map(w => {
+        const label = data.rules.find(row => row.rule.key === w.key)?.rule.label ?? w.key
+        return <p key={w.version} role="alert" className="rounded-md bg-warning-soft p-3 text-sm text-warning">
+          Đề xuất v{w.version} · {label}: {w.noApprover ? 'chưa có người duyệt nào khác người đề xuất. ' : ''}
+          {w.late ? 'Đã quá hạn duyệt (' + date(w.reviewBy) + '). Hệ thống không tự duyệt; hãy từ chối và lập đề xuất mới.'
+            : 'Cần duyệt trước ' + date(w.reviewBy) + ' để đủ 7 ngày báo trước. Hệ thống không tự duyệt.'}
+        </p>
+      })}
       {query.isLoading && <p>Đang tải chính sách…</p>}
       {query.isError && <p role="alert">Không tải được chính sách. Kiểm tra quyền và cấu hình FIX-06 local.</p>}
       {editing && view === 'Chính sách' && data?.canEdit && editing.version !== data.version &&
@@ -133,16 +164,11 @@ function PolicyPanel({ session }: { session: string }) {
           </article>
         })}
       </section> : <>
-        <label className="block max-w-xs">Nhóm dữ liệu
-          <select className={input} value={group} onChange={e => setGroup(Number(e.target.value))}>
-            {groups.map((name, index) => <option key={name} value={index}>{name}</option>)}
-          </select>
-        </label>
         <div className="overflow-x-auto rounded-xl border">
           <table className="w-full text-left text-sm">
             <thead className="bg-muted"><tr>{['Tham số', 'Mốc tính', 'Áp dụng', 'Phiên bản tham số', 'Hiệu lực', 'Mặc định', 'Giới hạn', ''].map(label =>
               <th scope="col" className="p-3" key={label}>{label}</th>)}</tr></thead>
-            <tbody>{data.rules.filter(row => !group || row.rule.group === group).map(entry => {
+            <tbody>{data.rules.map(entry => {
               const { rule } = entry
               return <tr key={rule.key} className="border-t">
                 <th scope="row" className="p-3 font-medium">{rule.label}</th>
@@ -156,7 +182,7 @@ function PolicyPanel({ session }: { session: string }) {
                 </td>
                 <td className="whitespace-nowrap p-3">{entry.effectiveAt ? date(entry.effectiveAt) : 'Từ đầu'}</td>
                 <td className="p-3">{show(entry, rule.defaultValue)}</td><td className="p-3">{rule.minimum}–{rule.maximum}</td>
-                <td className="p-3">{data.canEdit && <button className={button} onClick={() => {
+                <td className="p-3">{data.canEdit && rule.minimum < rule.maximum && <button className={button} onClick={() => {
                   setEditing({ entry, initial: entry.current, version: data.version }); window.scrollTo(0, 0)
                 }}>Sửa</button>}</td>
               </tr>
@@ -165,5 +191,4 @@ function PolicyPanel({ session }: { session: string }) {
         </div>
       </>)}
     </div>
-  </AdminLayout>
 }

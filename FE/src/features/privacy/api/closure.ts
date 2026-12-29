@@ -91,8 +91,10 @@ export async function closureQueue(signal: AbortSignal) {
   ).data
 }
 
+// A System Admin proposes on /work; an assigned Author/Reviewer decides on /work/review (FIX-06.12).
 export async function decideClosure(
   input: Decision & { ticket: string; approve: boolean | null }
 ) {
-  return (await api.post<Envelope<ClosureWork>>(endpoint + '/work', input)).data
+  const path = input.approve === null ? '/work' : '/work/review'
+  return (await api.post<Envelope<ClosureWork>>(endpoint + path, input)).data
 }
