@@ -27,6 +27,8 @@ public static class DependencyInjection
     {
         services.AddServiceDatabase<AuthDbContext>(connectionString, "Auth", AuthDbContext.Schema);
         services.AddScoped<UserRepository>();
+        services.AddSingleton<ILegalImports,LegalImports>();
+        services.AddScoped<ILegalStore, LegalStore>();
         services.AddScoped<IUserRepository>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IUserAccessReader>(sp => sp.GetRequiredService<UserRepository>());
         services.AddScoped<IUserStatsReader, UserStatsReader>();
@@ -41,6 +43,9 @@ public static class DependencyInjection
         services.AddScoped<IAuthEmailOutbox, AuthEmailOutboxWriter>();
         services.AddScoped<IAccountEventOutbox, AccountEventOutboxWriter>();
         services.AddScoped<IAuditTrail, AuditTrailWriter>();
+        services.AddScoped<IAuthenticationLog, AuthenticationLogWriter>();
+        services.AddScoped<IAuthenticationLogRepository, AuthenticationLogRepository>();
+        services.AddHostedService<AuthenticationLogRetentionJob>();
         services.AddSingleton<IPasswordHasher, AspNetPasswordHasher>();
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         services.AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>();

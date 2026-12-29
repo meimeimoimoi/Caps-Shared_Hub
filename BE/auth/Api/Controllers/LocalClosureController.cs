@@ -45,8 +45,9 @@ public sealed class LocalClosureController(ICurrentUser currentUser) : Controlle
         return Ok(new { Data = progress });
     }
 
-    /// <summary>Lists pending work for a delegated reviewer of the isolated fixture.</summary>
-    [HttpGet("work"), RequirePermission(Permission.UserManage), RequireSessionCheck]
+    /// <summary>Lists pending work for a delegated operator or reviewer of the isolated fixture.</summary>
+    /// <remarks>The journal limits it to the configured operators and reviewers.</remarks>
+    [HttpGet("work"), Authorize, RequireSessionCheck]
     public async Task<IActionResult> Work(
         [FromServices] ICommandHandler<ReviewLocalClosureCommand, ClosureWork?> handler,
         CancellationToken ct
@@ -56,16 +57,43 @@ public sealed class LocalClosureController(ICurrentUser currentUser) : Controlle
         return Ok(new { Data = work });
     }
 
-    /// <summary>Proposes or independently reviews a documented extension or an external verification.</summary>
+    /// <summary>A System Admin proposes a documented extension or an external verification.</summary>
     [
         HttpPost("work"),
         RequirePermission(Permission.UserManage),
         RequireSessionCheck,
         RequireStaffAction
     ]
-    public async Task<IActionResult> Decide(
+    public Task<IActionResult> Decide(
         ClosureDecisionRequest input,
         [FromServices] ICommandHandler<ReviewLocalClosureCommand, ClosureWork?> handler,
+        CancellationToken ct
+    ) => Submit(input with { Approve = null }, handler, ct);
+
+    /// <summary>An assigned Author/Reviewer approves or rejects a proposal with a fresh passkey.</summary>
+    /// <response code="400">The decision is missing.</response>
+    /// <response code="503">Passkey verification is off or unavailable.</response>
+    [
+        HttpPost("work/review"),
+        RequirePermission(Permission.AccountClosureApprove),
+        RequireSessionCheck,
+        RequireStaffAction(RequireEnabledPolicy = true)
+    ]
+    public async Task<IActionResult> Review(
+        ClosureDecisionRequest input,
+        [FromServices] ICommandHandler<ReviewLocalClosureCommand, ClosureWork?> handler,
+        CancellationToken ct
+    )
+    {
+        if (input.Approve is null)
+            return BadRequest();
+        var result = await Submit(input, handler, ct);
+        return result;
+    }
+
+    private async Task<IActionResult> Submit(
+        ClosureDecisionRequest input,
+        ICommandHandler<ReviewLocalClosureCommand, ClosureWork?> handler,
         CancellationToken ct
     )
     {

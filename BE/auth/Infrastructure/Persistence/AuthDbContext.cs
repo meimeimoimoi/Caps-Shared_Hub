@@ -25,10 +25,65 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
     public DbSet<VerificationToken> VerificationTokens => Set<VerificationToken>();
     public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
     public DbSet<UserAvatar> UserAvatars => Set<UserAvatar>();
+    public DbSet<AuthenticationLog> AuthenticationLogs => Set<AuthenticationLog>();
+    public DbSet<AuthenticationLogHold> AuthenticationLogHolds => Set<AuthenticationLogHold>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.Entity<LegalRevision>(e =>
+        {
+            e.ToTable("legal_revision");
+            e.HasOne<LegalSource>().WithMany().HasForeignKey(x=>x.SourceViId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LegalSource>().WithMany().HasForeignKey(x=>x.SourceEnId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LegalRevision>().WithMany().HasForeignKey(x=>x.PreviousId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<LegalRevision>().WithMany().HasForeignKey(x=>x.AppendixTo).OnDelete(DeleteBehavior.Restrict);
+            e.HasKey(x => x.Id);
+            e.HasIndex(x => new { x.Kind, x.Version }).IsUnique();
+            e.Property(x => x.Content).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<LegalSource>(e=>{e.ToTable("legal_word_source");e.HasKey(x=>x.Id);});
+        modelBuilder.Entity<LegalAcceptance>(e =>
+        {
+            e.ToTable("legal_acceptance");
+            e.HasKey(x => new { x.RevisionId, x.UserId });
+            e.HasOne<LegalRevision>().WithMany().HasForeignKey(x => x.RevisionId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // No foreign key to users: a failed sign-in may name no account, and entries outlive a closed one
+        modelBuilder.Entity<AuthenticationLog>(e =>
+        {
+            e.ToTable("authentication_log");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.EventType).HasColumnName("event_type").HasMaxLength(32).IsRequired();
+            e.Property(x => x.OccurredAt).HasColumnName("occurred_at").IsRequired();
+            e.Property(x => x.IpAddress).HasColumnName("ip_address").HasColumnType("inet");
+            e.Property(x => x.SourcePort).HasColumnName("source_port");
+            e.Property(x => x.SessionReference).HasColumnName("session_reference");
+            e.Property(x => x.Result).HasColumnName("result").HasMaxLength(16).IsRequired();
+            e.Property(x => x.AuthMethod).HasColumnName("auth_method").HasMaxLength(16);
+            e.Property(x => x.ReasonCode).HasColumnName("reason_code").HasMaxLength(64);
+            e.Property(x => x.CorrelationId).HasColumnName("correlation_id").HasMaxLength(128);
+            e.HasIndex(x => x.OccurredAt);
+            e.HasIndex(x => new { x.UserId, x.OccurredAt });
+            e.HasIndex(x => new { x.EventType, x.OccurredAt });
+        });
+        modelBuilder.Entity<AuthenticationLogHold>(e =>
+        {
+            e.ToTable("authentication_log_hold");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.UserId).HasColumnName("user_id");
+            e.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(500).IsRequired();
+            e.Property(x => x.PlacedBy).HasColumnName("placed_by");
+            e.Property(x => x.PlacedAt).HasColumnName("placed_at");
+            e.Property(x => x.ReleasedBy).HasColumnName("released_by");
+            e.Property(x => x.ReleasedAt).HasColumnName("released_at");
+            e.Ignore(x => x.IsActive);
+            e.HasIndex(x => new { x.UserId, x.ReleasedAt });
+        });
 
         modelBuilder.Entity<SessionRevocationOutbox>(e =>
         {

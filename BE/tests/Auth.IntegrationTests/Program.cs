@@ -3,15 +3,20 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Caps.Auth.Api;
+using Caps.Auth.Api.Middleware;
 using Caps.Auth.Application;
 using Caps.Auth.Application.DTOs.Responses;
+using Caps.Auth.Application.Features.AuthenticationLogs;
 using Caps.Auth.Application.Features.EmailVerification;
 using Caps.Auth.Application.Features.Sessions;
 using Caps.Auth.Infrastructure;
 using Caps.Auth.Infrastructure.Email;
+using Caps.Auth.Infrastructure.Messaging;
 using Caps.Auth.Infrastructure.Persistence;
+using Caps.Auth.Infrastructure.Persistence.Repositories;
 using Caps.Auth.Infrastructure.Security;
 using Caps.Common.Application;
+using Caps.Common.Persistence;
 using Caps.Common.Security;
 using Caps.Contracts;
 using Caps.Notification;
@@ -457,7 +462,8 @@ Task<HttpResponseMessage> Upload(
     HttpClient client,
     string code,
     byte[] bytes,
-    string fileName = "evidence.pdf"
+    string fileName = "evidence.pdf",
+    string? replaceCvId = null
 )
 {
     var file = new ByteArrayContent(bytes);
@@ -467,7 +473,16 @@ Task<HttpResponseMessage> Upload(
         { new StringContent(code), "code" },
         { file, "file", fileName },
     };
+    if (replaceCvId != null)
+        form.Add(new StringContent(replaceCvId), "replaceCvId");
     return client.PostAsync(expertBase + "/evidence", form);
+}
+Task<HttpResponseMessage> UploadIdentity(HttpClient client, string kind, byte[] bytes)
+{
+    var file = new ByteArrayContent(bytes);
+    file.Headers.ContentType = new MediaTypeHeaderValue("image/png");
+    var form = new MultipartFormDataContent { { file, "file", "passport-scan.png" } };
+    return client.PostAsync($"{expertBase}/identity-documents/{kind}", form);
 }
 string Code(JsonElement j) => j.TryGetProperty("code", out var c) ? c.GetString() ?? "" : "";
 
@@ -485,7 +500,7 @@ Check(
     "changing the expert application requires a verified email"
 );
 
-var fakeUpload = await ExpertCall(Upload(deviceA, "EV-01", "<svg onload=alert(1)>"u8.ToArray()));
+var fakeUpload = await ExpertCall(Upload(deviceA, "EV-02", "<svg onload=alert(1)>"u8.ToArray()));
 Check(
     fakeUpload.Status == HttpStatusCode.BadRequest
         && Code(fakeUpload.Json) == "EVIDENCE_INVALID_TYPE",
@@ -521,26 +536,146 @@ Check(
     renamedCv.Status == HttpStatusCode.Conflict && Code(renamedCv.Json) == "EVIDENCE_DUPLICATE",
     "renaming a duplicate CV does not bypass content checks"
 );
-var changedCv = await ExpertCall(Upload(deviceA, "CV", "%PDF-1.5\n%%EOF\n"u8.ToArray()));
+var replacementBytes = "%PDF-1.5\n%%EOF\n"u8.ToArray();
+var secondCv = await ExpertCall(Upload(deviceA, "CV", replacementBytes));
 Check(
-    changedCv.Status == HttpStatusCode.OK
-        && changedCv.Json.GetProperty("data").GetProperty("evidence").GetArrayLength() == 2,
-    "a CV with the same name and size but different content is accepted without storing duplicates"
+    secondCv.Status == HttpStatusCode.Conflict && Code(secondCv.Json) == "CV_LIMIT",
+    "a second CV needs an explicit replacement"
+);
+var badCv = await ExpertCall(Upload(deviceA, "CV", "invalid"u8.ToArray(), replaceCvId: cvId));
+Check(
+    badCv.Status == HttpStatusCode.BadRequest
+        && (await deviceA.GetByteArrayAsync($"{expertBase}/evidence/{cvId}/file")).SequenceEqual(
+            pdf
+        ),
+    "a failed replacement preserves the previous CV"
 );
 var parallelCvUploads = await Task.WhenAll(
-    ExpertCall(Upload(deviceA, "CV", "%PDF-1.6\n%%EOF\n"u8.ToArray())),
-    ExpertCall(Upload(deviceA, "CV", "%PDF-1.6\n%%EOF\n"u8.ToArray(), "parallel-copy.pdf"))
+    ExpertCall(Upload(deviceA, "CV", replacementBytes, replaceCvId: cvId)),
+    ExpertCall(Upload(deviceA, "CV", "%PDF-1.6\n%%EOF\n"u8.ToArray(), replaceCvId: cvId))
 );
 Check(
     parallelCvUploads.Count(x => x.Status == HttpStatusCode.OK) == 1
         && parallelCvUploads.Count(x =>
-            x.Status == HttpStatusCode.Conflict && Code(x.Json) == "EVIDENCE_DUPLICATE"
+            x.Status == HttpStatusCode.Conflict && Code(x.Json) == "CV_CHANGED"
         ) == 1,
-    "concurrent duplicate CV uploads store only one file"
+    "only one concurrent replacement can win"
 );
+var currentCv = parallelCvUploads
+    .Single(x => x.Status == HttpStatusCode.OK)
+    .Json.GetProperty("data")
+    .GetProperty("evidence");
+Check(
+    currentCv.GetArrayLength() == 1
+        && (await deviceA.GetAsync($"{expertBase}/evidence/{cvId}/file")).StatusCode
+            == HttpStatusCode.NotFound,
+    "only the replacement CV remains available"
+);
+var restored = await ExpertCall(
+    Upload(deviceA, "CV", pdf, replaceCvId: currentCv[0].GetProperty("id").GetString())
+);
+cvId = restored.Json.GetProperty("data").GetProperty("evidence")[0].GetProperty("id").GetString();
 
 // Submitting also needs the legal eligibility (EV-01) and tax qualification (EV-02) evidence
-await ExpertCall(Upload(deviceA, "EV-01", "%PDF-1.4 ev01"u8.ToArray()));
+var plainEv01 = await ExpertCall(Upload(deviceA, "EV-01", "%PDF-1.4 ev01"u8.ToArray()));
+Check(
+    plainEv01.Status == HttpStatusCode.BadRequest && Code(plainEv01.Json) == "IDENTITY_STORE_ONLY",
+    "EV-01 papers are not accepted as ordinary evidence"
+);
+foreach (
+    var retiredRoute in new[]
+    {
+        expertBase + "/evidence/link",
+        $"/api/v1/experts/me/qualifications/{Guid.NewGuid()}/evidence/link",
+    }
+)
+{
+    using var retired = await deviceA.PostAsJsonAsync(
+        retiredRoute,
+        new { code = "EV-02", sourceUrl = "https://example.com/certificate.pdf" }
+    );
+    Check(
+        retired.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed,
+        "retired evidence link endpoint is unavailable: " + retiredRoute
+    );
+}
+var passportPng = new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 7, 7, 7 };
+foreach (
+    var (slug, code) in new[]
+    {
+        ("id-card-front", "IDENTITY_FRONT"),
+        ("id-card-back", "IDENTITY_BACK"),
+    }
+)
+{
+    var upload = await ExpertCall(UploadIdentity(deviceA, slug, passportPng));
+    var route = $"{expertBase}/identity-documents/{slug}";
+    Check(
+        upload.Status == HttpStatusCode.OK
+            && upload
+                .Json.GetProperty("data")
+                .GetProperty("identity")[0]
+                .GetProperty("kind")
+                .GetString() == code
+            && (await deviceA.GetAsync(route)).IsSuccessStatusCode
+            && (await deviceA.DeleteAsync(route)).IsSuccessStatusCode,
+        $"EV-01 {slug} supports upload, preview and deletion with the original business code"
+    );
+}
+var residence = await ExpertCall(UploadIdentity(deviceA, "residence", passportPng));
+Check(
+    residence.Status == HttpStatusCode.BadRequest
+        && Code(residence.Json) == "RESIDENCE_NOT_REQUESTED",
+    "a residence paper is taken only when the reviewer asks for EV-01"
+);
+var passport = await ExpertCall(UploadIdentity(deviceA, "passport", passportPng));
+var identityRows = passport.Json.GetProperty("data").GetProperty("identity");
+Check(
+    passport.Status == HttpStatusCode.OK
+        && identityRows.GetArrayLength() == 1
+        && identityRows[0].GetProperty("kind").GetString() == "PASSPORT"
+        && !passport
+            .Json.GetProperty("data")
+            .GetProperty("evidence")
+            .ToString()
+            .Contains("PASSPORT")
+        && !passport.Json.ToString().Contains("passport-scan.png"),
+    "the passport page goes to the identity store without its file name"
+);
+await using (var auditDb = new AuthDbContext(options))
+{
+    var uploads = await auditDb
+        .Database.SqlQueryRaw<string>(
+            """
+            SELECT payload AS "Value" FROM expert.notification_outbox
+            WHERE message_type='AuditRecordedEvent'
+            """
+        )
+        .ToListAsync();
+    var events = uploads.Select(x => JsonSerializer.Deserialize<AuditRecordedEvent>(x)!).ToArray();
+    Check(
+        events.Any(x =>
+            x.ActorUserId == userId
+            && x.Action == "IDENTITY_UPLOADED"
+            && x.Detail!.Contains(identityRows[0].GetProperty("id").GetString()!)
+        )
+            && events.Any(x => x.ActorUserId == userId && x.Action == "EVIDENCE_UPLOADED")
+            && events.Any(x => x.ActorUserId == userId && x.Action == "EVIDENCE_UPLOAD_REFUSED")
+            && uploads.All(x => !x.Contains("passport-scan.png") && !x.Contains("renamed-cv.pdf")),
+        "Gate 1 audit identifies the uploader and retains rejections without filenames"
+    );
+}
+var ownPassport = await deviceA.GetAsync($"{expertBase}/identity-documents/passport");
+Check(
+    ownPassport.IsSuccessStatusCode
+        && (await ownPassport.Content.ReadAsByteArrayAsync()).SequenceEqual(passportPng),
+    "the applicant can view their unsent identity image"
+);
+Check(
+    (await applicant.GetAsync($"{expertBase}/identity-documents/passport")).StatusCode
+        == HttpStatusCode.NotFound,
+    "another user cannot open the identity image"
+);
 await ExpertCall(Upload(deviceA, "EV-02", "%PDF-1.4 ev02"u8.ToArray()));
 var draft = await ExpertCall(
     deviceA.PutAsJsonAsync(
@@ -568,6 +703,16 @@ Check(
     submitted.Status == HttpStatusCode.OK
         && submitted.Json.GetProperty("data").GetProperty("status").GetString() == "SUBMITTED",
     "submit expert application"
+);
+var lockedIdentity = await ExpertCall(
+    deviceA.DeleteAsync($"{expertBase}/identity-documents/passport")
+);
+Check(
+    lockedIdentity.Status == HttpStatusCode.Conflict
+        && Code(lockedIdentity.Json) == "APPLICATION_LOCKED"
+        && (await deviceA.GetAsync($"{expertBase}/identity-documents/passport")).StatusCode
+            == HttpStatusCode.NotFound,
+    "a submitted identity image can be neither removed nor reopened by the applicant"
 );
 var lockedEdit = await ExpertCall(deviceA.PutAsJsonAsync(expertBase, new { yearsExperience = 1 }));
 Check(
@@ -638,6 +783,31 @@ var reviewerLogin = await Post(
     new { email = applicantEmail, password }
 );
 Bearer(applicant, Access(reviewerLogin.Json));
+
+// With passkey verification off, a reviewer's identity image request fails closed instead of serving it.
+var reviewIdentity = await ExpertCall(
+    applicant.GetAsync(
+        $"/api/v1/admin/experts/applications/{submitted.Json.GetProperty("data").GetProperty("id").GetString()}"
+            + $"/identity/{identityRows[0].GetProperty("id").GetString()}"
+    )
+);
+Check(
+    reviewIdentity.Status == HttpStatusCode.ServiceUnavailable
+        && Code(reviewIdentity.Json) == "SESSION_CHECK_UNAVAILABLE",
+    "a reviewer cannot open identity images while passkey verification is off"
+);
+var holdPath =
+    "/api/v1/admin/experts/identity-holds/"
+    + submitted.Json.GetProperty("data").GetProperty("id").GetString();
+var holdVersionPath = holdPath + "/" + identityRows[0].GetProperty("id").GetString();
+Check(
+    (await applicant.GetAsync(holdPath)).StatusCode == HttpStatusCode.Forbidden
+        && (await deviceA.GetAsync(holdPath)).StatusCode == HttpStatusCode.Forbidden
+        && (
+            await applicant.PostAsJsonAsync(holdVersionPath, new { caseCode = "KN-001" })
+        ).StatusCode == HttpStatusCode.Forbidden,
+    "only System Admin can inspect or change EV-01 holds"
+);
 const string fieldsBase = "/api/v1/experts/me/fields";
 const string fieldQueue = "/api/v1/admin/experts/field-changes";
 Task<HttpResponseMessage> RequestField(string field, string? replaces, byte[] bytes)
@@ -885,6 +1055,8 @@ core.AddSingleton(Microsoft.Extensions.Options.Options.Create(new AuthOptions())
 core.AddSingleton<Caps.Auth.Application.Abstractions.IEmailDomainPolicy, AllowAllEmails>();
 core.AddAuthApplication();
 core.AddAuthInfrastructure(connection);
+core.AddHttpContextAccessor();
+core.AddScoped<Caps.Auth.Application.Abstractions.Security.IRequestOrigin, HttpRequestOrigin>();
 await using var coreServices = core.BuildServiceProvider();
 T Fresh<T>()
     where T : notnull => coreServices.CreateScope().ServiceProvider.GetRequiredService<T>();
@@ -1148,6 +1320,471 @@ finally
 {
     await publisher.StopAsync(default);
     await bus.StopAsync();
+}
+
+// Authentication log (FIX-06 item 08): sign-ins through the gateway are logged, views are masked, erasure at 12 months
+{
+    using var logged = Client();
+    // The earlier steps may have used up this minute's auth quota (30 per IP): wait it out instead of failing
+    async Task<(HttpResponseMessage Response, JsonElement Json)> AuthPost(string path, object body)
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            var r = await logged.PostAsJsonAsync(path, body);
+            if (r.StatusCode != HttpStatusCode.TooManyRequests || attempt == 15)
+            {
+                var text = await r.Content.ReadAsStringAsync();
+                return (r, JsonDocument.Parse(text.Length == 0 ? "{}" : text).RootElement.Clone());
+            }
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+    }
+    var logEmail = "authlog-" + Guid.NewGuid().ToString("N") + "@caps.test";
+    var logReg = await AuthPost(
+        "/api/v1/auth/register",
+        new
+        {
+            email = logEmail,
+            password,
+            displayName = "Log User",
+        }
+    );
+    var logUserId = Guid.Parse(
+        logReg.Json.GetProperty("data").GetProperty("user").GetProperty("userId").GetString()!
+    );
+    var since = DateTimeOffset.UtcNow.AddSeconds(-5);
+    var unknown = await AuthPost(
+        "/api/v1/auth/login",
+        new { email = "nobody-" + Guid.NewGuid().ToString("N") + "@caps.test", password }
+    );
+    var wrong = await AuthPost(
+        "/api/v1/auth/login",
+        new { email = logEmail, password = "Wrong-pass-123!" }
+    );
+    var logLogin = await AuthPost("/api/v1/auth/login", new { email = logEmail, password });
+    Check(
+        unknown.Response.StatusCode == HttpStatusCode.Unauthorized
+            && wrong.Response.StatusCode == HttpStatusCode.Unauthorized
+            && logLogin.Response.IsSuccessStatusCode,
+        $"sign-ins for the log answer 401, 401, 200 (got {(int)unknown.Response.StatusCode}, {(int)wrong.Response.StatusCode}, {(int)logLogin.Response.StatusCode})"
+    );
+    await using (var db = new AuthDbContext(options))
+    {
+        var rows = await db
+            .AuthenticationLogs.Where(x => x.OccurredAt >= since)
+            .OrderBy(x => x.OccurredAt)
+            .ToListAsync();
+        Check(
+            rows.Any(x =>
+                x.UserId == null
+                && x.EventType == "LOGIN_FAILED"
+                && x.ReasonCode == "UNKNOWN_ACCOUNT"
+                && x.IpAddress != null
+            ),
+            "a failed sign-in with no account is logged without a user and with the address"
+        );
+        var mine = rows.Where(x => x.UserId == logUserId).ToList();
+        Check(
+            mine.Any(x =>
+                x.EventType == "LOGIN_FAILED"
+                && x.Result == "FAILURE"
+                && x.ReasonCode == "WRONG_PASSWORD"
+            )
+                && mine.Any(x =>
+                    x.EventType == "LOGIN_SUCCEEDED"
+                    && x.AuthMethod == "PASSWORD"
+                    && x.SessionReference != null
+                    && x.SourcePort == null
+                    && x.CorrelationId != null
+                ),
+            "wrong and right passwords are logged against the account, the port stays empty until the gateway vouches"
+        );
+    }
+    Bearer(logged, Access(logLogin.Json));
+    var history = await logged.GetAsync("/api/v1/users/me/login-history");
+    var historyRows = JsonDocument
+        .Parse(await history.Content.ReadAsStringAsync())
+        .RootElement.GetProperty("data")
+        .EnumerateArray()
+        .ToList();
+    Check(
+        history.IsSuccessStatusCode
+            && historyRows.Count >= 2
+            && historyRows.All(x =>
+                x.GetProperty("ipAddress").GetString()!.EndsWith('*')
+                && !x.TryGetProperty("sourcePort", out _)
+                && !x.TryGetProperty("reasonCode", out _)
+            ),
+        "my sign-in history is masked and shows no port or internal reason"
+    );
+    Check(
+        (await logged.GetAsync("/api/v1/admin/users/authentication-logs")).StatusCode
+            == HttpStatusCode.Forbidden,
+        "a customer cannot list the authentication log"
+    );
+    await using (var db = new AuthDbContext(options))
+    {
+        // Permissions reach only active accounts
+        var adminRole = await db.Roles.SingleAsync(x => x.Code == "SYSTEM_ADMIN");
+        (await db.Users.SingleAsync(x => x.Id == logUserId)).VerifyEmail(DateTimeOffset.UtcNow);
+        db.UserRoles.Add(new() { UserId = logUserId, RoleId = adminRole.Id });
+        await db.SaveChangesAsync();
+    }
+    logLogin = await AuthPost("/api/v1/auth/login", new { email = logEmail, password });
+    Bearer(logged, Access(logLogin.Json));
+    var receipts = await ExpertCall(logged.GetAsync(holdPath));
+    Check(
+        receipts.Status == HttpStatusCode.OK
+            && receipts.Json.GetProperty("data").GetArrayLength() == 1
+            && !receipts.Json.ToString().Contains("storageKey", StringComparison.OrdinalIgnoreCase)
+            && !receipts.Json.ToString().Contains("fileName", StringComparison.OrdinalIgnoreCase),
+        "EV-01 hold lookup exposes only metadata to System Admin"
+    );
+    foreach (var action in new[] { holdVersionPath, $"{holdVersionPath}/{Guid.NewGuid()}/release" })
+    {
+        var refused = await ExpertCall(logged.PostAsJsonAsync(action, new { caseCode = "KN-001" }));
+        Check(
+            refused.Status == HttpStatusCode.ServiceUnavailable
+                && Code(refused.Json) == "SESSION_CHECK_UNAVAILABLE",
+            "EV-01 hold changes fail closed without staff verification"
+        );
+    }
+    var adminList = await logged.GetAsync(
+        $"/api/v1/admin/users/authentication-logs?userId={logUserId}"
+    );
+    Check(
+        adminList.IsSuccessStatusCode,
+        $"the System Admin can open the authentication log (got {(int)adminList.StatusCode})"
+    );
+    var adminRows = JsonDocument
+        .Parse(await adminList.Content.ReadAsStringAsync())
+        .RootElement.GetProperty("data")
+        .GetProperty("items")
+        .EnumerateArray()
+        .ToList();
+    Check(
+        adminList.IsSuccessStatusCode
+            && adminRows.Count >= 3
+            && adminRows.All(x =>
+                x.GetProperty("ipAddress").GetString()!.EndsWith('*')
+                && !x.TryGetProperty("sourcePort", out _)
+                && !x.TryGetProperty("sessionReference", out _)
+                && !x.TryGetProperty("correlationId", out _)
+            ),
+        "the System Admin list masks addresses and hides ports and session references"
+    );
+    var investigate = await Post(
+        logged,
+        "/api/v1/admin/users/authentication-logs/investigations",
+        new
+        {
+            entryId = adminRows[0].GetProperty("id").GetGuid(),
+            reason = "Checking a reported account takeover",
+        }
+    );
+    Check(
+        investigate.Response.StatusCode == HttpStatusCode.ServiceUnavailable
+            && Code(investigate.Json) == "SESSION_CHECK_UNAVAILABLE",
+        "full addresses cannot be opened while passkey verification is off"
+    );
+
+    // Erasure: due at exactly 12 months, kept while the account has an active hold
+    var sweepAt = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+    var cutoff = Caps.Auth.Domain.Sessions.AuthenticationLog.ErasureCutoff(sweepAt);
+    var free = Guid.NewGuid();
+    var heldUser = Guid.NewGuid();
+    Caps.Auth.Domain.Sessions.AuthenticationLog Old(Guid? user, DateTimeOffset when) =>
+        Caps.Auth.Domain.Sessions.AuthenticationLog.Record(
+            "LOGIN_SUCCEEDED",
+            user,
+            "PASSWORD",
+            null,
+            null,
+            null,
+            null,
+            null,
+            when
+        );
+    var before = Old(free, cutoff.AddSeconds(-1));
+    var atCutoff = Old(free, cutoff);
+    var after = Old(free, cutoff.AddSeconds(1));
+    var heldOld = Old(heldUser, cutoff.AddDays(-30));
+    var noAccount = Old(null, cutoff.AddSeconds(-1));
+    var hold = Caps.Auth.Domain.Sessions.AuthenticationLogHold.Place(
+        heldUser,
+        "Open investigation INV-2026-12",
+        logUserId,
+        sweepAt
+    );
+    await using (var db = new AuthDbContext(options))
+    {
+        db.AuthenticationLogs.AddRange(before, atCutoff, after, heldOld, noAccount);
+        db.AuthenticationLogHolds.Add(hold);
+        await db.SaveChangesAsync();
+        await AuthenticationLogRetentionJob.EraseDueAsync(db, sweepAt, default);
+        var left = await db
+            .AuthenticationLogs.Where(x =>
+                new[] { before.Id, atCutoff.Id, after.Id, heldOld.Id, noAccount.Id }.Contains(x.Id)
+            )
+            .Select(x => x.Id)
+            .ToListAsync();
+        Check(
+            left.Count == 2 && left.Contains(after.Id) && left.Contains(heldOld.Id),
+            "entries before and at 12 months are erased, newer ones and held ones are kept"
+        );
+        var tracked = await db.AuthenticationLogHolds.SingleAsync(x => x.Id == hold.Id);
+        tracked.Release(logUserId, sweepAt);
+        await db.SaveChangesAsync();
+        await AuthenticationLogRetentionJob.EraseDueAsync(db, sweepAt, default);
+        Check(
+            !await db.AuthenticationLogs.AnyAsync(x => x.Id == heldOld.Id)
+                && await db.AuthenticationLogs.AnyAsync(x => x.Id == after.Id),
+            "once the hold is released the next pass erases the held entries"
+        );
+    }
+
+    await using (var db = new AuthDbContext(options))
+    {
+        var repo = new AuthenticationLogRepository(db);
+        var auditWriter = new AuditTrailWriter(db, TimeProvider.System);
+        var uow = new EfUnitOfWork<AuthDbContext>(db);
+        var settings = new AuthOptions { AuthenticationLogInvestigators = [logUserId] };
+        var inspect = new InvestigateAuthenticationLogsHandler(repo, auditWriter, uow, settings);
+        var selectedId = adminRows[0].GetProperty("id").GetGuid();
+        const string reason = "Synthetic investigation INV-001";
+        var denied = false;
+        try
+        {
+            await inspect.HandleAsync(new(Guid.NewGuid(), selectedId, reason), default);
+        }
+        catch (Caps.Common.Domain.AppException)
+        {
+            denied = true;
+        }
+        Check(denied, "investigation requires individual designation");
+        var place = new PlaceAuthenticationLogHoldHandler(
+            repo,
+            auditWriter,
+            uow,
+            settings,
+            TimeProvider.System
+        );
+        var placed = await place.HandleAsync(new(logUserId, logUserId, reason), default);
+        var selected = await inspect.HandleAsync(new(logUserId, selectedId, reason), default);
+        Check(
+            selected.EntryId == selectedId
+                && selected.IpAddress != null
+                && selected.Holds.Any(h => h.Id == placed.Id)
+                && await db.AccountEventOutbox.AnyAsync(x =>
+                    x.Payload.Contains("AUTHENTICATION_LOG_INVESTIGATED")
+                    && x.Payload.Contains(selectedId.ToString())
+                    && !x.Payload.Contains("127.0.0.1")
+                ),
+            "one event investigation records the scope without its address and shows the account hold"
+        );
+        var release = new ReleaseAuthenticationLogHoldHandler(
+            repo,
+            auditWriter,
+            uow,
+            settings,
+            TimeProvider.System
+        );
+        await release.HandleAsync(new(logUserId, placed.Id), default);
+        Check(
+            (await repo.ListActiveHoldsAsync(logUserId, default)).Count == 0,
+            "an investigator can release the account hold"
+        );
+        var subject = Guid.NewGuid();
+        var sincePersonal = sweepAt.AddDays(-30);
+        db.AuthenticationLogs.AddRange(
+            Old(subject, sincePersonal),
+            Old(subject, sincePersonal.AddSeconds(-1)),
+            Old(Guid.NewGuid(), sincePersonal),
+            Caps.Auth.Domain.Sessions.AuthenticationLog.Record(
+                "LOGOUT",
+                subject,
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                sweepAt
+            )
+        );
+        await db.SaveChangesAsync();
+        var personal = await repo.ListForUserAsync(subject, sincePersonal, 100, default);
+        Check(
+            personal.Count == 1
+                && personal[0].OccurredAt == sincePersonal
+                && personal[0].UserId == subject,
+            "personal history starts at 30 days and excludes other users and sign-outs"
+        );
+    }
+
+    // Source port (FIX-06 4B): this client stands in for Caddy (loopback is a trusted proxy of the gateway), so
+    // its X-Forwarded-For / X-Client-Port pair must reach the log; a pair that cannot be verified keeps no port
+    using var edge = Client();
+    async Task<HttpResponseMessage> ViaEdge(
+        string path,
+        string? forwardedFor,
+        string[] ports,
+        string? access = null,
+        string? cookie = null
+    )
+    {
+        for (var attempt = 0; ; attempt++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, path)
+            {
+                Content = JsonContent.Create(new { email = logEmail, password }),
+            };
+            if (forwardedFor != null)
+                request.Headers.Add("X-Forwarded-For", forwardedFor);
+            if (ports.Length > 0)
+                request.Headers.TryAddWithoutValidation("X-Client-Port", ports);
+            if (access != null)
+                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", access);
+            if (cookie != null)
+                request.Headers.Add("Cookie", cookie);
+            var r = await edge.SendAsync(request);
+            if (r.StatusCode != HttpStatusCode.TooManyRequests || attempt == 15)
+                return r;
+            await Task.Delay(TimeSpan.FromSeconds(5));
+        }
+    }
+    var since4B = DateTimeOffset.UtcNow.AddSeconds(-1);
+    var portLogin = await ViaEdge("/api/v1/auth/login", "203.0.113.10", ["51234"]);
+    var portJson = JsonDocument.Parse(await portLogin.Content.ReadAsStringAsync()).RootElement;
+    var portSteps = new[]
+    {
+        portLogin,
+        await ViaEdge("/api/v1/auth/login", "203.0.113.10", ["51235"]),
+        await ViaEdge("/api/v1/auth/login", "2001:db8::10", ["40000"]),
+        await ViaEdge("/api/v1/auth/login", "203.0.113.11", ["70000"]),
+        await ViaEdge("/api/v1/auth/login", "203.0.113.12", ["12a"]),
+        await ViaEdge("/api/v1/auth/login", "203.0.113.13", ["51236", "51237"]),
+        await ViaEdge("/api/v1/auth/login", null, ["51238"]),
+        await ViaEdge("/api/v1/auth/login", "192.0.2.1, 192.0.2.2", ["51240"]),
+        // Signing out from another network: the sign-out keeps its own pair, not the sign-in's
+        await ViaEdge(
+            "/api/v1/auth/logout",
+            "198.51.100.20",
+            ["52000"],
+            Access(portJson),
+            Refresh(portLogin)
+        ),
+    };
+    Check(
+        portSteps.All(x => x.IsSuccessStatusCode),
+        $"sign-ins and the sign-out through the stand-in proxy succeed (got {string.Join(", ", portSteps.Select(x => (int)x.StatusCode))})"
+    );
+    await using (var db = new AuthDbContext(options))
+    {
+        var pairs = (
+            await db
+                .AuthenticationLogs.Where(x => x.UserId == logUserId && x.OccurredAt >= since4B)
+                .ToListAsync()
+        ).ConvertAll(x => (x.EventType, Ip: x.IpAddress?.ToString(), x.SourcePort));
+        bool Has(string eventType, string? ip, int? port) => pairs.Contains((eventType, ip, port));
+        Check(
+            Has("LOGIN_SUCCEEDED", "203.0.113.10", 51234)
+                && Has("LOGIN_SUCCEEDED", "203.0.113.10", 51235),
+            "two connections from one address keep their own source ports"
+        );
+        Check(
+            Has("LOGIN_SUCCEEDED", "2001:db8::10", 40000),
+            "an IPv6 address and its port are stored as the entry point saw them"
+        );
+        Check(
+            Has("LOGIN_SUCCEEDED", "203.0.113.11", null)
+                && Has("LOGIN_SUCCEEDED", "203.0.113.12", null)
+                && Has("LOGIN_SUCCEEDED", "203.0.113.13", null),
+            "an out-of-range, non-numeric or repeated port is dropped and the address kept"
+        );
+        Check(
+            Has("LOGIN_SUCCEEDED", "127.0.0.1", null)
+                && !pairs.Any(x => x.SourcePort is 51238 or 51240),
+            "a port sent without the client address it belongs to is dropped"
+        );
+        Check(
+            Has("LOGOUT", "198.51.100.20", 52000),
+            "a sign-out records its own address and port, not the sign-in's"
+        );
+    }
+    // Calling auth directly, bypassing the gateway: only a trusted gateway may hand auth a port
+    var forwarding = Microsoft.Extensions.Options.Options.Create(
+        new Microsoft.AspNetCore.Builder.ForwardedHeadersOptions()
+    );
+    if (Environment.GetEnvironmentVariable("FIX06_CADDY_URL") is { } caddyUrl)
+    {
+        var local = new Uri(caddyUrl);
+        if (!local.IsLoopback || local.Scheme != "http")
+            throw new InvalidOperationException("Local fixture only.");
+        using var throughCaddy = new HttpClient(
+            new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false }
+        )
+        {
+            BaseAddress = local,
+        };
+        throughCaddy.DefaultRequestHeaders.Add("X-Caps-Client", "spa");
+        throughCaddy.DefaultRequestHeaders.Add("Origin", "http://localhost:5173");
+        throughCaddy.DefaultRequestHeaders.Add("X-Client-Port", "17");
+        throughCaddy.DefaultRequestHeaders.Add("X-Forwarded-For", "203.0.113.99");
+        throughCaddy.DefaultRequestHeaders.ConnectionClose = true;
+        foreach (var operation in new[] { "login", "logout" })
+        {
+            var started = DateTimeOffset.UtcNow.AddMilliseconds(-5);
+            var response = await throughCaddy.PostAsJsonAsync(
+                "/api/v1/auth/" + operation,
+                new { email = logEmail, password }
+            );
+            response.EnsureSuccessStatusCode();
+            var ip = IPAddress.Parse(response.Headers.GetValues("X-Fixture-Ip").Single());
+            var observedPort = int.Parse(
+                response.Headers.GetValues("X-Fixture-Port").Single(),
+                System.Globalization.CultureInfo.InvariantCulture
+            );
+            var expectedEvent = operation == "login" ? "LOGIN_SUCCEEDED" : "LOGOUT";
+            await using var db = new AuthDbContext(options);
+            var recorded = await db.AuthenticationLogs.SingleAsync(x =>
+                x.UserId == logUserId && x.EventType == expectedEvent && x.OccurredAt >= started
+            );
+            Check(
+                ip.ToString() != "203.0.113.99"
+                    && observedPort != 17
+                    && recorded.IpAddress?.Equals(ip) == true
+                    && recorded.SourcePort == observedPort,
+                "real Caddy overwrites client headers and Auth records the observed pair on "
+                    + operation
+            );
+            if (operation == "login")
+            {
+                Bearer(
+                    throughCaddy,
+                    Access(
+                        JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement
+                    )
+                );
+                throughCaddy.DefaultRequestHeaders.Add("Cookie", Refresh(response));
+            }
+        }
+    }
+    var portGuard = new ClientPortTrustMiddleware(_ => Task.CompletedTask, forwarding);
+    var outsider = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+    outsider.Connection.RemoteIpAddress = IPAddress.Parse("198.51.100.9");
+    outsider.Request.Headers[ClientPortTrustMiddleware.Header] = "51239";
+    var fromGateway = new Microsoft.AspNetCore.Http.DefaultHttpContext();
+    fromGateway.Connection.RemoteIpAddress = IPAddress.Loopback;
+    fromGateway.Request.Headers[ClientPortTrustMiddleware.Header] = "51239";
+    fromGateway.Request.Headers["X-Forwarded-For"] = "192.0.2.9";
+    await portGuard.InvokeAsync(outsider);
+    await portGuard.InvokeAsync(fromGateway);
+    Check(
+        !outsider.Request.Headers.ContainsKey(ClientPortTrustMiddleware.Header)
+            && fromGateway.Request.Headers[ClientPortTrustMiddleware.Header] == "51239",
+        "auth drops a source port that does not come from a trusted gateway"
+    );
 }
 Console.WriteLine($"{passed} HTTP/database/email assertions passed.");
 
