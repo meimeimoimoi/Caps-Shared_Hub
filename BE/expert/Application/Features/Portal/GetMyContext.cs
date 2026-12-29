@@ -30,6 +30,7 @@ public sealed class GetMyContextHandler(
     IServiceCatalogRepository catalog,
     IExpertPolicyProvider policies,
     IExpertViolations violations,
+    IExpertAgreements agreements,
     TimeProvider clock
 ) : IQueryHandler<GetMyContextQuery, ExpertContextResponse>
 {
@@ -67,6 +68,9 @@ public sealed class GetMyContextHandler(
         var accountActive = query.AccountStatus == ActiveAccount;
         var capacitySet = profile?.Capacity > 0;
 
+        var signed =
+            !agreements.Enabled
+            || (profile != null && (await agreements.FindAsync(profile.Id, ct))?.SignedAt != null);
         var readiness = services
             .Select(service =>
             {
@@ -79,6 +83,7 @@ public sealed class GetMyContextHandler(
                     types.Any(t => t.ServiceCode == service.Code && t.IsOpen(policy)),
                     accountActive,
                     capacitySet,
+                    signed,
                     points < ViolationRules.HideAt
                 );
             })
@@ -115,10 +120,11 @@ public sealed class GetMyContextHandler(
         bool anyTypeOpen,
         bool accountActive,
         bool capacitySet,
+        bool signed,
         bool goodStanding
     )
     {
-        var accepting = qualification?.AcceptingRequests == true;
+        var accepting = signed && qualification?.AcceptingRequests == true;
         var facts =
             qualification == null
                 ? null

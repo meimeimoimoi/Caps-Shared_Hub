@@ -24,6 +24,8 @@ builder.Services.AddExpertApplication();
 builder.Services.AddExpertInfrastructure(postgres);
 
 builder.AddFixtureClosure<ExpertDbContext, ExpertClosureStep>();
+if (builder.Environment.IsDevelopment())
+    builder.Services.AddLocalPublications();
 var app = builder.Build();
 app.MigrateInDevelopment<ExpertDbContext>();
 app.UseCommonApi();

@@ -24,6 +24,8 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
     public DbSet<ExpertApplication> ExpertApplications => Set<ExpertApplication>();
     public DbSet<ExpertApplicationEvent> ExpertApplicationEvents => Set<ExpertApplicationEvent>();
     public DbSet<ExpertEvidence> ExpertEvidences => Set<ExpertEvidence>();
+    public DbSet<IdentityDocumentHold> IdentityDocumentHolds => Set<IdentityDocumentHold>();
+    public DbSet<IdentityDocument> IdentityDocuments => Set<IdentityDocument>();
     public DbSet<EligibilityCheck> EligibilityChecks => Set<EligibilityCheck>();
     public DbSet<ExpertServiceQualification> Qualifications => Set<ExpertServiceQualification>();
     public DbSet<QualificationEvent> QualificationEvents => Set<QualificationEvent>();
@@ -55,6 +57,16 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.Entity<ExpertAgreement>(e =>
+        {
+            e.ToTable("expert_agreement_demo");
+            e.HasKey(x => new { x.ProfileId, x.Version });
+            e.HasOne<ExpertProfile>()
+                .WithMany()
+                .HasForeignKey(x => x.ProfileId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.Property(x => x.SignedAt).IsConcurrencyToken();
+        });
 
         modelBuilder.Entity<ExpertProfile>(e =>
         {
@@ -946,6 +958,70 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
                 .HasConstraintName("fk_screening_point_evidence");
         });
 
+        modelBuilder.Entity<IdentityDocument>(e =>
+        {
+            e.ToTable(
+                "identity_document",
+                t =>
+                    t.HasCheckConstraint(
+                        "ck_identity_document_kind",
+                        "kind IN ('IDENTITY_FRONT', 'IDENTITY_BACK', 'PASSPORT', 'RESIDENCE')"
+                    )
+            );
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.ApplicationId).HasColumnName("application_id");
+            e.Property(x => x.ExpertProfileId).HasColumnName("expert_profile_id");
+            e.Property(x => x.Kind).HasColumnName("kind").HasMaxLength(16).IsRequired();
+            e.Property(x => x.StorageKey).HasColumnName("storage_key").IsRequired();
+            e.Property(x => x.ContentType)
+                .HasColumnName("content_type")
+                .HasMaxLength(32)
+                .IsRequired();
+            e.Property(x => x.SizeBytes).HasColumnName("size_bytes");
+            e.Property(x => x.UploadedAt).HasColumnName("uploaded_at");
+            e.Property(x => x.SubmittedAt).HasColumnName("submitted_at");
+            e.Property(x => x.ErasedAt).HasColumnName("erased_at");
+            e.Property(x => x.EraseReason).HasColumnName("erase_reason").HasMaxLength(16);
+            e.HasIndex(x => x.ApplicationId).HasDatabaseName("ix_identity_document_application");
+            e.HasOne<ExpertApplication>()
+                .WithMany()
+                .HasForeignKey(x => x.ApplicationId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_identity_document_application");
+        });
+
+        modelBuilder.Entity<IdentityDocumentHold>(e =>
+        {
+            e.ToTable(
+                "identity_document_hold",
+                t =>
+                    t.HasCheckConstraint(
+                        "ck_identity_hold_release",
+                        "(released_by IS NULL) = (released_at IS NULL) AND (released_at IS NULL OR released_at >= placed_at)"
+                    )
+            );
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).HasColumnName("id");
+            e.Property(x => x.DocumentId).HasColumnName("document_id");
+            e.Property(x => x.CaseCode).HasColumnName("case_code").HasMaxLength(32).IsRequired();
+            e.Property(x => x.Reason).HasColumnName("reason").HasMaxLength(500);
+            e.Property(x => x.PlacedBy).HasColumnName("placed_by");
+            e.Property(x => x.PlacedAt).HasColumnName("placed_at");
+            e.Property(x => x.ReleasedBy).HasColumnName("released_by");
+            e.Property(x => x.ReleasedAt).HasColumnName("released_at");
+            e.HasOne<IdentityDocument>()
+                .WithMany()
+                .HasForeignKey(x => x.DocumentId)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("fk_identity_hold_document");
+            e.HasIndex(x => new { x.DocumentId, x.CaseCode })
+                .IsUnique()
+                .HasFilter("released_at IS NULL")
+                .HasDatabaseName("ux_identity_hold_active_case");
+            e.HasIndex(x => x.DocumentId).HasDatabaseName("ix_identity_hold_document");
+        });
+
         modelBuilder.Entity<ScreeningEvent>(e =>
         {
             e.ToTable("screening_event");
@@ -971,5 +1047,15 @@ public sealed class ExpertDbContext(DbContextOptions<ExpertDbContext> options) :
                 .OnDelete(DeleteBehavior.Cascade)
                 .HasConstraintName("fk_screening_event_run");
         });
+    }
+
+    /// <summary>Queues the activity events of this save's new history rows, in the same transaction (FIX-06 4C).</summary>
+    public override Task<int> SaveChangesAsync(
+        bool acceptAllChangesOnSuccess,
+        CancellationToken cancellationToken = default
+    )
+    {
+        ActivityAudit.Add(this);
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 }

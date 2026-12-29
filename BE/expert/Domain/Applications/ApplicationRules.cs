@@ -88,6 +88,26 @@ public static class ApplicationRules
     /// <summary>Max files per application, so one application cannot fill the storage.</summary>
     public const int MaxFilesPerApplication = 20;
 
+    public static ExpertEvidence? ResolveCvReplacement(
+        ExpertApplication application,
+        IEnumerable<ExpertEvidence> files,
+        string code,
+        Guid? replaceCvId
+    )
+    {
+        if (code != CvCode)
+            return replaceCvId.HasValue ? throw ExpertErrors.CvChanged() : null;
+        var cvs = files.Where(x => x.EvidenceType == CvCode).Take(2).ToArray();
+        if (cvs.Length > 1 || (cvs.Length == 1 && !replaceCvId.HasValue))
+            throw ExpertErrors.CvLimit();
+        var current = cvs.SingleOrDefault();
+        if (current?.Id != replaceCvId)
+            throw ExpertErrors.CvChanged();
+        if (current != null && !application.CanRemove(current))
+            throw ExpertErrors.EvidenceLocked();
+        return current;
+    }
+
     /// <summary>Checks that one more file fits, given how many the application already holds.</summary>
     public static void EnsureRoomForFile(int currentCount)
     {
@@ -113,7 +133,15 @@ public static class ApplicationRules
     {
         if (code != SupplementCode && !EvidenceCodes.Contains(code))
             throw ExpertErrors.InvalidEvidenceCode();
+        EnsureNotIdentity(code);
         return ValidateContent(content);
+    }
+
+    /// <summary>EV-01 papers go only to the identity store (IdentityDocument), never to ordinary evidence.</summary>
+    public static void EnsureNotIdentity(string code)
+    {
+        if (code == EligibilityCriteria.LegalEligibility)
+            throw ExpertErrors.IdentityStoreOnly();
     }
 
     /// <summary>Validates the bytes of an upload; returns the content type detected from them.</summary>

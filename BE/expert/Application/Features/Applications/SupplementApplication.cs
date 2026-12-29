@@ -25,6 +25,7 @@ public sealed class SupplementApplicationHandler(
     IApplicationLoader loader,
     IExpertApplicationRepository applications,
     IExpertEvidenceRepository evidences,
+    IIdentityDocumentRepository identityDocuments,
     IExpertNotificationOutbox outbox,
     IKnownReviewerRepository reviewers,
     IApplicationDescriber describer,
@@ -49,11 +50,10 @@ public sealed class SupplementApplicationHandler(
             throw ExpertErrors.ApplicationLocked(application.Status);
         applicant.EnsureVerified();
         var note = string.IsNullOrWhiteSpace(command.Note) ? null : command.Note.Trim();
-        var addedFiles = await evidences.AnyAddedAfterAsync(
-            application.Id,
-            application.SubmittedAt,
-            ct
-        );
+        var identity = await identityDocuments.ListTrackedAsync(application.Id, ct);
+        var addedFiles =
+            await evidences.AnyAddedAfterAsync(application.Id, application.SubmittedAt, ct)
+            || identity.Any(x => !x.IsErased && x.UploadedAt > application.SubmittedAt);
         // Changed details count as new information too (edited in the form or in the expert settings)
         var history = await applications.ListEventsAsync(application.Id, ct);
         var detailsChanged =
@@ -65,7 +65,7 @@ public sealed class SupplementApplicationHandler(
         var submission = policy.Submission;
         var files = await evidences.ListTrackedAsync(application.Id, ct);
         var missing = profile.MissingRequirements(
-            files.Select(x => x.EvidenceType).Distinct().ToArray(),
+            IdentityDocument.EvidenceCodes(files, identity, clock.GetUtcNow()),
             submission
         );
         if (missing.Length > 0)
@@ -77,6 +77,8 @@ public sealed class SupplementApplicationHandler(
         var snapshot = ProfileSnapshot.Of(profile, applicant.Email, declarations);
         var resubmitted = application.Resubmit(applicant.UserId, note, now, snapshot);
         applications.AddEvent(resubmitted);
+        foreach (var document in identity)
+            document.MarkSubmitted(now);
         // The reviewer who asked keeps the application (Resubmit), so tell them it is back
         if (application.ClaimedByUserId is { } reviewer)
         {

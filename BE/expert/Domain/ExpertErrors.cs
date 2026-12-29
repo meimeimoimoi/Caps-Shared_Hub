@@ -5,6 +5,21 @@ namespace Caps.Expert.Domain;
 /// <summary>Business error codes of the expert service; the FE relies on these codes.</summary>
 public static class ExpertErrors
 {
+    public static AppException AgreementRequired() =>
+        new(ErrorType.Forbidden, "AGREEMENT_REQUIRED", "Complete both expert agreements first.");
+
+    public static AppException AgreementChanged() =>
+        new(ErrorType.Conflict, "AGREEMENT_CHANGED", "Reload the documents before confirming.");
+
+    public static AppException AgreementWait() =>
+        new(ErrorType.Conflict, "AGREEMENT_WAIT", "Wait one minute before requesting a new code.");
+
+    public static AppException AgreementCode() =>
+        new(ErrorType.Validation, "AGREEMENT_CODE", "Invalid or expired confirmation code.");
+
+    public static AppException AgreementUnavailable() =>
+        new(ErrorType.Unavailable, "AGREEMENT_UNAVAILABLE", "Demo signing is unavailable.");
+
     public static AppException ApplicationNotFound() =>
         new(ErrorType.NotFound, "APPLICATION_NOT_FOUND", "Expert application not found.");
 
@@ -72,6 +87,19 @@ public static class ExpertErrors
     public static AppException EvidenceRequired() =>
         new(ErrorType.Validation, "EVIDENCE_REQUIRED", "File is required.");
 
+    public static AppException InvalidHoldReason() =>
+        new(ErrorType.Validation, "INVALID_HOLD_REASON", "Provide a reason of up to 500 characters.");
+
+    public static AppException InvalidIdentityCase() =>
+        new(
+            ErrorType.Validation,
+            "INVALID_IDENTITY_CASE",
+            "Invalid preservation reference."
+        );
+
+    public static AppException IdentityHoldConflict() =>
+        new(ErrorType.Conflict, "IDENTITY_HOLD_CONFLICT", "Check the version and active case.");
+
     public static AppException EvidenceInvalidUrl() =>
         new(
             ErrorType.Validation,
@@ -95,8 +123,51 @@ public static class ExpertErrors
     public static AppException EvidenceNotFound() =>
         new(ErrorType.NotFound, "EVIDENCE_NOT_FOUND", "File not found.");
 
+    public static AppException CvLimit() =>
+        new(ErrorType.Conflict, "CV_LIMIT", "Keep one CV per application.");
+
+    public static AppException CvChanged() =>
+        new(ErrorType.Conflict, "CV_CHANGED", "Reload the application before replacing the CV.");
+
     public static AppException EvidenceDuplicate() =>
         new(ErrorType.Conflict, "EVIDENCE_DUPLICATE", "This file or link has already been added.");
+
+    public static AppException IdentityMixed() =>
+        new(
+            ErrorType.Validation,
+            "IDENTITY_MIXED",
+            "Use both ID card sides or a passport, never both."
+        );
+
+    public static AppException IdentityKindInvalid() =>
+        new(ErrorType.Validation, "IDENTITY_KIND_INVALID", "Unknown identity paper.");
+
+    public static AppException IdentityStoreOnly() =>
+        new(
+            ErrorType.Validation,
+            "IDENTITY_STORE_ONLY",
+            "Upload identity papers (EV-01) in the identity section; files and links in EV-01 are not accepted."
+        );
+
+    public static AppException IdentityInvalidType() =>
+        new(ErrorType.Validation, "IDENTITY_INVALID_TYPE", "Only PNG or JPG images are allowed.");
+
+    public static AppException IdentityTooLarge() =>
+        new(ErrorType.Validation, "IDENTITY_TOO_LARGE", "Image must be 5 MB or smaller.");
+
+    public static AppException ResidenceNotRequested() =>
+        new(
+            ErrorType.Validation,
+            "RESIDENCE_NOT_REQUESTED",
+            "A residence paper is accepted only when the reviewer asks for it."
+        );
+
+    public static AppException IdentityStorageUnavailable() =>
+        new(
+            ErrorType.Unavailable,
+            "IDENTITY_STORAGE_UNAVAILABLE",
+            "Identity papers cannot be stored or opened securely right now; try again later."
+        );
 
     public static AppException EvidenceLocked() =>
         new(ErrorType.Conflict, "EVIDENCE_LOCKED", "Submitted files cannot be removed.");

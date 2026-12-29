@@ -280,6 +280,124 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                     b.ToTable("expert_evidence", "expert");
                 });
 
+            modelBuilder.Entity("Caps.Expert.Domain.Applications.IdentityDocument", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ApplicationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("application_id");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("content_type");
+
+                    b.Property<string>("EraseReason")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("erase_reason");
+
+                    b.Property<DateTimeOffset?>("ErasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("erased_at");
+
+                    b.Property<Guid>("ExpertProfileId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("expert_profile_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("kind");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint")
+                        .HasColumnName("size_bytes");
+
+                    b.Property<string>("StorageKey")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("storage_key");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ApplicationId")
+                        .HasDatabaseName("ix_identity_document_application");
+
+                    b.ToTable("identity_document", "expert", t =>
+                        {
+                            t.HasCheckConstraint("ck_identity_document_kind", "kind IN ('IDENTITY_FRONT', 'IDENTITY_BACK', 'PASSPORT', 'RESIDENCE')");
+                        });
+                });
+
+            modelBuilder.Entity("Caps.Expert.Domain.Applications.IdentityDocumentHold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CaseCode")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("case_code");
+
+                    b.Property<Guid>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<DateTimeOffset>("PlacedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("placed_at");
+
+                    b.Property<Guid>("PlacedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("placed_by");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid?>("ReleasedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("released_by");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DocumentId")
+                        .HasDatabaseName("ix_identity_hold_document");
+
+                    b.HasIndex("DocumentId", "CaseCode")
+                        .IsUnique()
+                        .HasDatabaseName("ux_identity_hold_active_case")
+                        .HasFilter("released_at IS NULL");
+
+                    b.ToTable("identity_document_hold", "expert", t =>
+                        {
+                            t.HasCheckConstraint("ck_identity_hold_release", "(released_by IS NULL) = (released_at IS NULL) AND (released_at IS NULL OR released_at >= placed_at)");
+                        });
+                });
+
             modelBuilder.Entity("Caps.Expert.Domain.Applications.ScreeningEvent", b =>
                 {
                     b.Property<Guid>("Id")
@@ -924,6 +1042,61 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                         .HasDatabaseName("ix_offering_change_history");
 
                     b.ToTable("service_offering_change", "expert");
+                });
+
+            modelBuilder.Entity("Caps.Expert.Domain.Profiles.ExpertAgreement", b =>
+                {
+                    b.Property<Guid>("ProfileId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Version")
+                        .HasColumnType("text");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Challenge")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Contract")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Method")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Nda")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("Nonce")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("SignedAt")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Signer")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("ProfileId", "Version");
+
+                    b.ToTable("expert_agreement_demo", "expert");
                 });
 
             modelBuilder.Entity("Caps.Expert.Domain.Profiles.ExpertCaseRating", b =>
@@ -1695,6 +1868,26 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                     b.Navigation("Application");
                 });
 
+            modelBuilder.Entity("Caps.Expert.Domain.Applications.IdentityDocument", b =>
+                {
+                    b.HasOne("Caps.Expert.Domain.Applications.ExpertApplication", null)
+                        .WithMany()
+                        .HasForeignKey("ApplicationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_document_application");
+                });
+
+            modelBuilder.Entity("Caps.Expert.Domain.Applications.IdentityDocumentHold", b =>
+                {
+                    b.HasOne("Caps.Expert.Domain.Applications.IdentityDocument", null)
+                        .WithMany()
+                        .HasForeignKey("DocumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_identity_hold_document");
+                });
+
             modelBuilder.Entity("Caps.Expert.Domain.Applications.ScreeningEvent", b =>
                 {
                     b.HasOne("Caps.Expert.Domain.Applications.ExpertApplication", null)
@@ -1800,6 +1993,15 @@ namespace Caps.Expert.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_offering_change_offering");
+                });
+
+            modelBuilder.Entity("Caps.Expert.Domain.Profiles.ExpertAgreement", b =>
+                {
+                    b.HasOne("Caps.Expert.Domain.Profiles.ExpertProfile", null)
+                        .WithMany()
+                        .HasForeignKey("ProfileId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Caps.Expert.Domain.Profiles.ExpertCaseRating", b =>

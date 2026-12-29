@@ -55,7 +55,8 @@ public sealed record ReviewApplicationResponse(
     string[] DeclarationPassedCriteria,
     ReviewClaimStateResponse Claim,
     InformationRoundsResponse Rounds,
-    ReviewScreeningResponse? Screening = null
+    ReviewScreeningResponse? Screening = null,
+    IdentityDocumentResponse[]? Identity = null
 );
 
 /// <summary>A statement the applicant agreed to, shown under the criterion it supports.</summary>

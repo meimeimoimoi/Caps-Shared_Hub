@@ -14,7 +14,8 @@ public sealed record AddEvidenceCommand(
     Applicant Applicant,
     string Code,
     string FileName,
-    byte[] Content
+    byte[] Content,
+    Guid? ReplaceCvId = null
 );
 
 /// <summary>Validates an upload by its content, stores it and records it on the application.</summary>
@@ -28,7 +29,8 @@ public sealed class AddEvidenceHandler(
     IScreeningWakeup wakeup,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    IRealtimeNotifier realtime
+    IRealtimeNotifier realtime,
+    IAuditTrail? audit = null
 ) : ICommandHandler<AddEvidenceCommand, ExpertApplicationResponse>
 {
     public async Task<ExpertApplicationResponse> HandleAsync(
@@ -67,7 +69,14 @@ public sealed class AddEvidenceHandler(
             if (contentHash.AsSpan().SequenceEqual(existingHash))
                 throw ExpertErrors.EvidenceDuplicate();
         }
-        ApplicationRules.EnsureRoomForFile(await evidences.CountAsync(application.Id, ct));
+        var replaced = ApplicationRules.ResolveCvReplacement(
+            application,
+            existingFiles,
+            command.Code,
+            command.ReplaceCvId
+        );
+        if (replaced == null)
+            ApplicationRules.EnsureRoomForFile(await evidences.CountAsync(application.Id, ct));
         var now = clock.GetUtcNow();
         var evidence = ExpertEvidence.Create(
             application,
@@ -79,10 +88,35 @@ public sealed class AddEvidenceHandler(
             now
         );
         await storage.PutAsync(evidence.FileUrl, command.Content, contentType, ct);
-        evidences.Add(evidence);
-        application.Touch(now);
         try
         {
+            evidences.Add(evidence);
+            application.Touch(now);
+            if (replaced != null)
+            {
+                evidences.Remove(replaced);
+                audit?.Record(
+                    "EXPERT_APPLICATION",
+                    application.Id,
+                    "EVIDENCE_REMOVED",
+                    command.Applicant.UserId,
+                    now,
+                    new { versionId = replaced.Id, result = "SUCCESS" }
+                );
+            }
+            audit?.Record(
+                "EXPERT_APPLICATION",
+                application.Id,
+                "EVIDENCE_UPLOADED",
+                command.Applicant.UserId,
+                clock.GetUtcNow(),
+                new
+                {
+                    versionId = evidence.Id,
+                    result = "SUCCESS",
+                    scanResult = storage.ScansUploads ? "PASSED" : "NOT_SCANNED",
+                }
+            );
             await unitOfWork.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }
@@ -92,6 +126,9 @@ public sealed class AddEvidenceHandler(
             await storage.DeleteQuietlyAsync(evidence.FileUrl);
             throw;
         }
+        // Keep the previous object reachable until the database swap is committed.
+        if (replaced is { IsLink: false })
+            await storage.DeleteQuietlyAsync(replaced.FileUrl);
         // Start one-time extraction immediately after commit, even while DRAFT (Section 4 #1).
         if (evidence.RequiresAiExtraction)
             wakeup.Notify();

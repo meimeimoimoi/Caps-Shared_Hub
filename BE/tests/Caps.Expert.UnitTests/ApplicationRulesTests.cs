@@ -10,6 +10,43 @@ public sealed class ApplicationRulesTests
     private static readonly DateTimeOffset Now = new(2026, 10, 13, 8, 0, 0, TimeSpan.Zero);
     private static readonly byte[] Pdf = Encoding.ASCII.GetBytes("%PDF-1.7 minimal");
 
+    [Fact]
+    public void Cv_swap_requires_the_current_id_and_does_not_limit_other_evidence()
+    {
+        var user = Guid.NewGuid();
+        var app = ExpertApplication.Open(Guid.NewGuid(), null, user, Now).Application;
+        ExpertEvidence Cv() =>
+            ExpertEvidence.Create(app, user, "CV", "cv.pdf", "application/pdf", 100, Now);
+        var old = Cv();
+        Assert.Null(ApplicationRules.ResolveCvReplacement(app, [], "CV", null));
+        Assert.Same(old, ApplicationRules.ResolveCvReplacement(app, [old], "CV", old.Id));
+        Assert.Null(ApplicationRules.ResolveCvReplacement(app, [old], "EV-02", null));
+        Assert.Equal(
+            "CV_LIMIT",
+            Errors.CodeOf(() => ApplicationRules.ResolveCvReplacement(app, [old], "CV", null))
+        );
+        Assert.Equal(
+            "CV_LIMIT",
+            Errors.CodeOf(() =>
+                ApplicationRules.ResolveCvReplacement(app, [old, Cv()], "CV", old.Id)
+            )
+        );
+        Assert.Equal(
+            "CV_CHANGED",
+            Errors.CodeOf(() =>
+                ApplicationRules.ResolveCvReplacement(app, [old], "CV", Guid.NewGuid())
+            )
+        );
+        Assert.Equal(
+            "CV_CHANGED",
+            Errors.CodeOf(() => ApplicationRules.ResolveCvReplacement(app, [], "CV", old.Id))
+        );
+        Assert.Equal(
+            "CV_CHANGED",
+            Errors.CodeOf(() => ApplicationRules.ResolveCvReplacement(app, [old], "EV-02", old.Id))
+        );
+    }
+
     [Theory]
     [InlineData(" https://www.linkedin.com/in/expert ", "https://www.linkedin.com/in/expert")]
     [InlineData("https://EXAMPLE.com", "https://example.com/")]

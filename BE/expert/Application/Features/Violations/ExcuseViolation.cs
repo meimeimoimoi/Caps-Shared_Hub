@@ -48,12 +48,7 @@ public sealed class ExcuseViolationHandler(
             AuditActions.ViolationExcused,
             command.AdminUserId,
             now,
-            new
-            {
-                expertProfileId = command.ExpertProfileId,
-                kind = violation.Kind,
-                reason = violation.ExcusedReason,
-            }
+            new { expertProfileId = command.ExpertProfileId, kind = violation.Kind }
         );
         await unitOfWork.SaveChangesAsync(ct);
     }

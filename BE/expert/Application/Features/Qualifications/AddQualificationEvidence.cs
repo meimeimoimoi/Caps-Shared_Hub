@@ -30,7 +30,8 @@ public sealed class AddQualificationEvidenceHandler(
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     ICompetencyAssessmentRepository assessments,
-    IRealtimeNotifier realtime
+    IRealtimeNotifier realtime,
+    IAuditTrail? audit = null
 ) : ICommandHandler<AddQualificationEvidenceCommand, ExpertQualificationResponse>
 {
     public async Task<ExpertQualificationResponse> HandleAsync(
@@ -98,6 +99,19 @@ public sealed class AddQualificationEvidenceHandler(
         qualification.Touch(now);
         try
         {
+            audit?.Record(
+                "EXPERT_QUALIFICATION",
+                qualification.Id,
+                "EVIDENCE_UPLOADED",
+                command.Applicant.UserId,
+                clock.GetUtcNow(),
+                new
+                {
+                    versionId = evidence.Id,
+                    result = "SUCCESS",
+                    scanResult = storage.ScansUploads ? "PASSED" : "NOT_SCANNED",
+                }
+            );
             await unitOfWork.SaveChangesAsync(ct);
             await tx.CommitAsync(ct);
         }

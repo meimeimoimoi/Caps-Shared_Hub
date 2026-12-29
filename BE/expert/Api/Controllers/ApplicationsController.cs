@@ -5,6 +5,7 @@ using Caps.Expert.Api.DTOs.Requests;
 using Caps.Expert.Application.Common;
 using Caps.Expert.Application.DTOs.Responses;
 using Caps.Expert.Application.Features.Applications;
+using Caps.Expert.Domain;
 using Caps.Expert.Domain.Applications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -57,20 +58,24 @@ public sealed class ApplicationsController(ICurrentUser currentUser) : Controlle
     }
 
     /// <summary>Uploads one evidence file (multipart fields <c>code</c> and <c>file</c>).</summary>
-    /// <remarks>Codes: CV, EV-01…EV-05, or SUPPLEMENT while more information is requested. PDF, PNG or JPG up to 10 MB, at most 20 files.</remarks>
+    /// <remarks>Codes: CV, EV-01…EV-05, or SUPPLEMENT while more information is requested. PDF, PNG or JPG up to 10 MB, at most 20 files. For CV replacement, send the current draft CV id as replaceCvId.</remarks>
     /// <response code="200">The application with the new file.</response>
     /// <response code="400">EVIDENCE_REQUIRED, EVIDENCE_TOO_LARGE, EVIDENCE_INVALID_TYPE, INVALID_EVIDENCE_CODE (unknown group) or SUPPLEMENT_NOT_REQUESTED.</response>
     /// <response code="403">EMAIL_NOT_VERIFIED.</response>
-    /// <response code="409">EVIDENCE_LIMIT or APPLICATION_LOCKED.</response>
+    /// <response code="409">CV_LIMIT, CV_CHANGED, EVIDENCE_LOCKED, EVIDENCE_LIMIT or APPLICATION_LOCKED.</response>
     [HttpPost("evidence")]
+    [EvidenceRejection("GATE_1")]
     [RequestSizeLimit(UploadLimit), RequestFormLimits(MultipartBodyLengthLimit = UploadLimit)]
     public async Task<IActionResult> AddEvidence(
         [FromForm] string? code,
+        [FromForm] Guid? replaceCvId,
         IFormFile? file,
         [FromServices] ICommandHandler<AddEvidenceCommand, ExpertApplicationResponse> handler,
         CancellationToken ct
     )
     {
+        if (code == ApplicationRules.CvCode && Request.Form.Files.Count > 1)
+            throw ExpertErrors.CvLimit();
         // Size and format are validated by the domain from the bytes themselves
         await using var buffer = new MemoryStream();
         if (file != null)
@@ -79,26 +84,9 @@ public sealed class ApplicationsController(ICurrentUser currentUser) : Controlle
             Applicant,
             code ?? "",
             file?.FileName ?? "",
-            buffer.ToArray()
+            buffer.ToArray(),
+            replaceCvId
         );
-        var application = await handler.HandleAsync(command, ct);
-        return Result(application);
-    }
-
-    /// <summary>Adds a public CV or supporting evidence link.</summary>
-    /// <remarks>JSON fields: code (CV, EV-01…EV-05, or SUPPLEMENT) and sourceUrl. HTTP(S) URLs only, at most 2048 characters. Links share file limits and submission rules. The server does not download or verify remote content.</remarks>
-    /// <response code="200">The application with the new link.</response>
-    /// <response code="400">EVIDENCE_INVALID_URL, INVALID_EVIDENCE_CODE or SUPPLEMENT_NOT_REQUESTED.</response>
-    /// <response code="403">EMAIL_NOT_VERIFIED.</response>
-    /// <response code="409">EVIDENCE_DUPLICATE, EVIDENCE_LIMIT or APPLICATION_LOCKED.</response>
-    [HttpPost("evidence/link")]
-    public async Task<IActionResult> AddEvidenceLink(
-        AddEvidenceLinkRequest request,
-        [FromServices] ICommandHandler<AddEvidenceLinkCommand, ExpertApplicationResponse> handler,
-        CancellationToken ct
-    )
-    {
-        var command = new AddEvidenceLinkCommand(Applicant, request.Code ?? "", request.SourceUrl);
         var application = await handler.HandleAsync(command, ct);
         return Result(application);
     }

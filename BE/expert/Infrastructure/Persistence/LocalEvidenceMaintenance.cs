@@ -161,6 +161,20 @@ public sealed partial class LocalEvidenceMaintenance(
                 else if (row.IsLink || await storage.EraseFixtureAsync(database, row.FileUrl, ct))
                 {
                     await db.ExpertEvidences.Where(e => e.Id == id).ExecuteDeleteAsync(ct);
+                    new Messaging.AuditTrailWriter(db).Record(
+                        "EXPERT_APPLICATION",
+                        row.ApplicationId,
+                        "EVIDENCE_ERASED",
+                        null,
+                        now,
+                        new
+                        {
+                            versionId = id,
+                            actorRole = "SYSTEM",
+                            result = "SUCCESS",
+                        }
+                    );
+                    await db.SaveChangesAsync(ct);
                     await Record("Confirmed");
                 }
             }

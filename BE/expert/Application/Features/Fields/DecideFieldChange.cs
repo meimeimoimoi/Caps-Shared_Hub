@@ -65,12 +65,7 @@ public sealed class DecideFieldChangeHandler(
                 field = request.Field,
                 replaces = request.ReplacesField,
                 status = request.Status,
-                results = request.Results.Select(x => new
-                {
-                    x.Code,
-                    x.Result,
-                    x.Note,
-                }),
+                results = request.Results.Select(x => new { x.Code, x.Result }),
             }
         );
         // Tell the expert (email + in-app); older profiles without an email are skipped

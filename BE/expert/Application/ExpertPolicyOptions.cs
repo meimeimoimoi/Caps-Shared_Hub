@@ -37,8 +37,11 @@ public sealed class ExpertPolicyOptions
     /// <summary>pricing.max_fee: highest price an expert may set, in VND (POL-MKT-02).</summary>
     public int PricingMaxFee { get; set; } = 30_000_000;
 
-    /// <summary>pricing.platform_fee_notice_days: days ahead a platform fee change must be announced.</summary>
-    public int PlatformFeeNoticeDays { get; set; } = 7;
+    /// <summary>
+    /// pricing.platform_fee_notice_days: days ahead a platform fee change must be published. Decree 248/2026 art. 8(2)
+    /// requires at least 20 calendar days.
+    /// </summary>
+    public int PlatformFeeNoticeDays { get; set; } = 20;
 
     /// <summary>pricing.change_warning_percent: price change that shows the expert a red warning.</summary>
     public int PriceChangeWarningPercent { get; set; } = 50;
@@ -59,10 +62,9 @@ public sealed class ExpertPolicyOptions
     public string[]? RequiredEvidenceCodes { get; set; }
 
     /// <summary>
-    /// Statements the applicant agrees to on every submission, one entry per code and language. Null uses the
-    /// default wording; ethics and confidentiality share one statement that supports EV-04 and EV-05.
+    /// Statements the applicant agrees to on every submission, one entry per code and language. Ethics and confidentiality share one statement that supports EV-04 and EV-05.
     /// </summary>
-    public Declaration[]? Declarations { get; set; }
+    public Declaration[] Declarations { get; set; } = [];
 
     /// <summary>Eligibility criteria each statement supports, by statement code. Null uses the default mapping.</summary>
     public Dictionary<string, string[]>? DeclarationCriteria { get; set; }
@@ -91,34 +93,10 @@ public sealed class ExpertPolicyOptions
         EligibilityCriteria.ContinuingEducation,
     ];
 
-    private static readonly Declaration[] DefaultDeclarations =
-    [
-        new(
-            DeclarationCodes.Accuracy,
-            "vi",
-            "Tôi xác nhận thông tin cung cấp trong hồ sơ này là chính xác và đầy đủ."
-        ),
-        new(
-            DeclarationCodes.Accuracy,
-            "en",
-            "I confirm that the information in this application is accurate and complete."
-        ),
-        new(
-            DeclarationCodes.ProfessionalConduct,
-            "vi",
-            "Tôi cam kết tuân thủ đạo đức nghề nghiệp (không thông đồng hay hỗ trợ hành vi vi phạm pháp luật thuế) và bảo mật thông tin của người dùng, chỉ sử dụng dữ liệu trong phạm vi dịch vụ."
-        ),
-        new(
-            DeclarationCodes.ProfessionalConduct,
-            "en",
-            "I commit to professional ethics (no collusion in or support for tax law violations) and to keeping user information confidential, using data only within the scope of the service."
-        ),
-    ];
-
     public SubmissionPolicy Submission =>
         new(
             RequiredEvidenceCodes ?? DefaultRequiredEvidenceCodes,
-            Declarations ?? DefaultDeclarations,
+            Declarations,
             DeclarationCriteria ?? DefaultDeclarationCriteria
         );
 

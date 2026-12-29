@@ -105,6 +105,45 @@ public sealed class ExpertApplicationRepository(ExpertDbContext db) : IExpertApp
 }
 
 /// <summary>EF Core store for evidence metadata.</summary>
+public sealed class IdentityDocumentRepository(ExpertDbContext db) : IIdentityDocumentRepository
+{
+    public async Task<IReadOnlyList<IdentityDocument>> ListAsync(
+        Guid applicationId,
+        CancellationToken ct
+    ) =>
+        await db
+            .IdentityDocuments.AsNoTracking()
+            .Where(x => x.ApplicationId == applicationId)
+            .OrderBy(x => x.UploadedAt)
+            .ToListAsync(ct);
+
+    public async Task<IReadOnlyList<IdentityDocument>> ListTrackedAsync(
+        Guid applicationId,
+        CancellationToken ct
+    ) =>
+        await db
+            .IdentityDocuments.Where(x => x.ApplicationId == applicationId)
+            .OrderBy(x => x.UploadedAt)
+            .ToListAsync(ct);
+
+    public Task<IdentityDocument?> FindAsync(
+        Guid documentId,
+        Guid applicationId,
+        CancellationToken ct
+    ) =>
+        db
+            .IdentityDocuments.AsNoTracking()
+            .SingleOrDefaultAsync(x => x.Id == documentId && x.ApplicationId == applicationId, ct);
+
+    public Task<bool> IsHeldAsync(Guid documentId, CancellationToken ct) =>
+        db.IdentityDocumentHolds.AnyAsync(
+            h => h.DocumentId == documentId && h.ReleasedAt == null,
+            ct
+        );
+
+    public void Add(IdentityDocument document) => db.IdentityDocuments.Add(document);
+}
+
 public sealed class ExpertEvidenceRepository(ExpertDbContext db) : IExpertEvidenceRepository
 {
     public async Task<IReadOnlyList<ExpertEvidence>> ListAsync(
@@ -220,7 +259,8 @@ public sealed class ServiceCatalogRepository(ExpertDbContext db) : IServiceCatal
 }
 
 /// <summary>EF Core store for Expert-Service qualifications and their history.</summary>
-public sealed class QualificationRepository(ExpertDbContext db) : IQualificationRepository
+public sealed class QualificationRepository(ExpertDbContext db, DemoSigningSettings? signing = null)
+    : IQualificationRepository
 {
     public Task<ExpertServiceQualification?> FindLatestAsync(
         Guid profileId,
@@ -314,6 +354,17 @@ public sealed class QualificationRepository(ExpertDbContext db) : IQualification
             .Where(x =>
                 x.Status == QualificationStatus.ApprovedForService
                 && x.AcceptingRequests
+                && (
+                    signing == null
+                    || !signing.Enabled
+                    || db.Set<ExpertAgreement>()
+                        .Any(a =>
+                            a.ProfileId == x.ExpertProfileId
+                            && a.UserId == x.ExpertProfile.UserId
+                            && a.Version == Caps.Expert.Application.Common.DemoTerms.Version
+                            && a.SignedAt != null
+                        )
+                )
                 && (serviceCode == null || x.ServiceCode == serviceCode)
                 && (profileId == null || x.ExpertProfileId == profileId)
             )

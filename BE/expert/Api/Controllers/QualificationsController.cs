@@ -88,6 +88,7 @@ public sealed class QualificationsController(ICurrentUser currentUser) : Control
     /// <response code="404">QUALIFICATION_NOT_FOUND.</response>
     /// <response code="409">QUALIFICATION_LOCKED or EVIDENCE_LIMIT.</response>
     [HttpPost("{id:guid}/evidence")]
+    [EvidenceRejection("GATE_2")]
     [RequestSizeLimit(UploadLimit), RequestFormLimits(MultipartBodyLengthLimit = UploadLimit)]
     public async Task<IActionResult> AddEvidence(
         Guid id,
@@ -108,35 +109,6 @@ public sealed class QualificationsController(ICurrentUser currentUser) : Control
             file?.FileName ?? "",
             buffer.ToArray(),
             competencies
-        );
-        var qualification = await handler.HandleAsync(command, ct);
-        return Result(qualification);
-    }
-
-    /// <summary>Adds a public link as competency evidence; reviewers open it directly.</summary>
-    /// <remarks>Same states and limit as file uploads; the link is never downloaded.</remarks>
-    /// <response code="200">The qualification with the new link.</response>
-    /// <response code="400">EVIDENCE_INVALID_URL, EVIDENCE_COMPETENCY_REQUIRED or INVALID_COMPETENCY_CODE.</response>
-    /// <response code="403">EMAIL_NOT_VERIFIED.</response>
-    /// <response code="404">QUALIFICATION_NOT_FOUND.</response>
-    /// <response code="409">QUALIFICATION_LOCKED or EVIDENCE_LIMIT.</response>
-    [HttpPost("{id:guid}/evidence/link")]
-    public async Task<IActionResult> AddEvidenceLink(
-        Guid id,
-        AddQualificationEvidenceLinkRequest r,
-        [FromServices]
-            ICommandHandler<
-            AddQualificationEvidenceLinkCommand,
-            ExpertQualificationResponse
-        > handler,
-        CancellationToken ct
-    )
-    {
-        var command = new AddQualificationEvidenceLinkCommand(
-            Applicant,
-            id,
-            r.SourceUrl,
-            r.Competencies
         );
         var qualification = await handler.HandleAsync(command, ct);
         return Result(qualification);

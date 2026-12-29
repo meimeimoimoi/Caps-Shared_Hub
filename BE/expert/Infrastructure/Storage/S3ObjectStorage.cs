@@ -20,6 +20,12 @@ public sealed class StorageOptions
     public string SecretKey { get; set; } = "";
     public string Bucket { get; set; } = "caps-expert-evidence";
 
+    /// <summary>Separate bucket for EV-01 identity images; must differ from Bucket and stay out of backups.</summary>
+    public string IdentityBucket { get; set; } = "caps-expert-identity";
+
+    /// <summary>Development only: store identity images without a file scanner configured.</summary>
+    public bool AllowUnscannedIdentity { get; set; }
+
     /// <summary>Create the bucket if missing (enable in dev only).</summary>
     public bool CreateBucket { get; set; }
 }
@@ -31,6 +37,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     private readonly StorageOptions o;
     private readonly StoredFileScan? fileScan;
     private readonly ManagedFileScan managedScan;
+    public bool ScansUploads => managedScan.Enabled || fileScan != null;
     private readonly ExpertEvidenceProtection protection;
     private readonly SemaphoreSlim bucketLock = new(1, 1);
     private bool bucketReady;
@@ -200,6 +207,13 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
             ct
         );
         return result.S3Objects?.Any(item => item.Key == key) != true;
+    }
+
+    /// <summary>Deletes and lets failures surface, for callers that record the deletion.</summary>
+    internal async Task DeleteAsync(string key, CancellationToken ct)
+    {
+        await EnsureBucket(ct);
+        await client.DeleteObjectAsync(o.Bucket, key, ct);
     }
 
     public async Task DeleteQuietlyAsync(string key)
