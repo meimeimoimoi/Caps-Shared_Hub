@@ -10,20 +10,22 @@ public sealed partial class ReviewCase
     public string? RatingComment { get; private set; }
     public DateTimeOffset? RatedAt { get; private set; }
 
+    /// <summary>Days after the case ends in which the client may rate (2026-12-29).</summary>
+    public const int RatingWindowDays = 30;
+
     /// <summary>
-    /// The client rates the expert once, after the case ends with a delivery the client accepted or an admin
-    /// decided. A rating cannot be changed, so the expert's average never has to be recomputed.
+    /// The client rates the expert once, within RatingWindowDays of the end: a delivery the client accepted, an
+    /// admin's dispute decision, no delivery at all, or an expert who accepted and then gave the case up (a buyer may
+    /// rate a seller who failed them, TMĐT law art. 17.2(h)): the same cases as <see cref="Claimable"/>. A rating
+    /// cannot be changed, so the expert's average never has to be recomputed.
     /// </summary>
     public void Rate(Guid requesterUserId, int stars, string? comment, DateTimeOffset now)
     {
         EnsureRequester(requesterUserId);
         if (
-            Status
-            is not (
-                ReviewCaseStatus.Completed
-                or ReviewCaseStatus.AutoConfirmed
-                or ReviewCaseStatus.Resolved
-            )
+            !Claimable
+            // UpdatedAt keeps the moment the case closed: a rating does not move it
+            || now > (CompletedAt ?? UpdatedAt).AddDays(RatingWindowDays)
         )
         {
             throw WorkflowErrors.RatingClosed(Status);

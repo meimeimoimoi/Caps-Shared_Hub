@@ -158,7 +158,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="400">CONTRACT_NOT_AGREED.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not the case's expert).</response>
     /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED.</response>
-    [HttpPost("{caseId:guid}/accept")]
+    [HttpPost("{caseId:guid}/accept"), RequireSessionCheck]
     public async Task<IActionResult> Accept(
         Guid caseId,
         AcceptReviewRequest r,
@@ -265,7 +265,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="400">TEXT_REQUIRED or TEXT_TOO_LONG.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     // <response code="409">CASE_STATUS_INVALID or INFO_REQUEST_LIMIT (asked twice already).</response>
-    [HttpPost("{caseId:guid}/request-information")]
+    [HttpPost("{caseId:guid}/request-information"), RequireSessionCheck]
     public async Task<IActionResult> RequestInformation(
         Guid caseId,
         RequestInformationRequest r,
@@ -283,7 +283,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="400">EXTENSION_DAYS_INVALID, TEXT_REQUIRED or TEXT_TOO_LONG.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">CASE_STATUS_INVALID, CASE_DEADLINE_PASSED or EXTENSION_ALREADY_REQUESTED.</response>
-    [HttpPost("{caseId:guid}/extension")]
+    [HttpPost("{caseId:guid}/extension"), RequireSessionCheck]
     public async Task<IActionResult> RequestExtension(
         Guid caseId,
         ExtensionRequest r,
@@ -299,7 +299,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="200">The case with its new delivery deadline.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">EXTENSION_NOT_PENDING, CASE_STATUS_INVALID or CASE_DEADLINE_PASSED.</response>
-    [HttpPost("{caseId:guid}/extension/accept")]
+    [HttpPost("{caseId:guid}/extension/accept"), RequireSessionCheck]
     public async Task<IActionResult> AcceptExtension(
         Guid caseId,
         [FromServices] ICommandHandler<DecideExtensionCommand, ReviewCaseResponse> handler,
@@ -314,7 +314,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="200">The case, deadline unchanged.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">EXTENSION_NOT_PENDING, CASE_STATUS_INVALID or CASE_DEADLINE_PASSED.</response>
-    [HttpPost("{caseId:guid}/extension/decline")]
+    [HttpPost("{caseId:guid}/extension/decline"), RequireSessionCheck]
     public async Task<IActionResult> DeclineExtension(
         Guid caseId,
         [FromServices] ICommandHandler<DecideExtensionCommand, ReviewCaseResponse> handler,
@@ -330,7 +330,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="400">TEXT_REQUIRED or TEXT_TOO_LONG.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">CASE_STATUS_INVALID or INFO_REQUEST_CLOSED.</response>
-    [HttpPost("{caseId:guid}/provide-information")]
+    [HttpPost("{caseId:guid}/provide-information"), RequireSessionCheck]
     public async Task<IActionResult> ProvideInformation(
         Guid caseId,
         CaseTextRequest r,
@@ -369,7 +369,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="400">RESULT_INVALID, TEXT_REQUIRED, TEXT_TOO_LONG or REVISED_CONTENT_INVALID or ATTESTATION_REQUIRED or CITATIONS_INVALID or FIX_REPLIES_INVALID or FIX_UNCHANGED (an error marked fixed, the result identical).</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED (past the late cancel hours).</response>
-    [HttpPost("{caseId:guid}/deliver")]
+    [HttpPost("{caseId:guid}/deliver"), RequireSessionCheck]
     public async Task<IActionResult> Deliver(
         Guid caseId,
         DeliverReviewRequest r,
@@ -403,7 +403,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="400">FIX_ITEMS_INVALID or TEXT_REQUIRED.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">CASE_STATUS_INVALID, CASE_DEADLINE_PASSED or FIX_NOT_AVAILABLE.</response>
-    [HttpPost("{caseId:guid}/request-fix")]
+    [HttpPost("{caseId:guid}/request-fix"), RequireSessionCheck]
     public async Task<IActionResult> RequestFix(
         Guid caseId,
         RequestFixRequest r,
@@ -438,7 +438,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also for the expert).</response>
     /// <response code="409">RATING_CLOSED or RATING_EXISTS.</response>
     /// <response code="503">SERVICE_LINK_UNAVAILABLE.</response>
-    [HttpPost("{caseId:guid}/rating")]
+    [HttpPost("{caseId:guid}/rating"), RequireSessionCheck]
     public async Task<IActionResult> Rate(
         Guid caseId,
         RateReviewRequest request,
@@ -459,7 +459,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <response code="400">REPORT_REASON_INVALID.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also for the expert).</response>
     /// <response code="409">EXPERT_ALREADY_REPORTED.</response>
-    [HttpPost("{caseId:guid}/report")]
+    [HttpPost("{caseId:guid}/report"), RequireSessionCheck]
     public async Task<IActionResult> ReportExpert(
         Guid caseId,
         ReportExpertRequest request,

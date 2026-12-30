@@ -13,8 +13,8 @@ public sealed record SettleRevokedFieldCommand(
 );
 
 /// <summary>
-/// For the expert's open cases whose document type needed the revoked field and none of the remaining ones covers: a
-/// waiting request is refunded
+/// For the expert's open cases whose document type needed the revoked field and none of the remaining ones covers: an
+/// unpaid booking is cancelled, a waiting request is refunded
 /// in full, a running one gets a step that lets its client stop with a full refund. Delivered cases are left alone, and so
 /// are cases whose type never needed the revoked field (its fields may have changed since booking).
 /// Safe to run again: a closed request is skipped and a running case is told once.
@@ -33,7 +33,13 @@ public sealed class SettleRevokedFieldHandler(
     public async Task HandleAsync(SettleRevokedFieldCommand command, CancellationToken ct)
     {
         var waiting = new List<Guid>();
-        foreach (var open in await stuck.ListStuckAsync(command.ExpertUserId, ct))
+        string[] statuses =
+        [
+            ReviewCaseStatus.AwaitingPayment,
+            ReviewCaseStatus.PendingExpertResponse,
+            .. ReviewCase.StoppableWhenFieldRevoked,
+        ];
+        foreach (var open in await stuck.ListStuckAsync(command.ExpertUserId, statuses, ct))
         {
             // A case without a known type was booked before types: nothing to compare with
             var template = open.DocumentType is { } code
@@ -58,7 +64,18 @@ public sealed class SettleRevokedFieldHandler(
             }
             await using var tx = await unitOfWork.BeginTransactionAsync(ct);
             var running = await cases.FindForUpdateAsync(open.Id, ct);
-            if (running?.RecordFieldRevoked(clock.GetUtcNow()) is { } step)
+            var now = clock.GetUtcNow();
+            // Not paid yet: nothing to refund, the booking just ends
+            var step = running?.Status switch
+            {
+                null => null,
+                ReviewCaseStatus.AwaitingPayment => running.CancelUnpaid(
+                    ReviewCase.FieldRevoked,
+                    now
+                ),
+                _ => running.RecordFieldRevoked(now),
+            };
+            if (running is not null && step is not null)
             {
                 cases.AddHistory(step);
                 await events.StatusChangedAsync(running, step, ct);

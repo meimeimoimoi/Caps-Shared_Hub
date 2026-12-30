@@ -182,11 +182,11 @@ export function CasePanel({
         ? 'EXPERT_RETURNED'
         : c.expertLocked
           ? 'EXPERT_LOCKED'
-        : c.fieldRevoked
-          ? 'EXPERT_FIELD_REVOKED'
-        : c.expertWithdrew
-          ? 'EXPERT_WITHDREW'
-          : k
+          : c.fieldRevoked
+            ? 'EXPERT_FIELD_REVOKED'
+            : c.expertWithdrew
+              ? 'EXPERT_WITHDREW'
+              : k
       const rebookParams = c.rebook
         ? new URLSearchParams({
             // Same service and document, so only the expert and the payment are left to choose
@@ -285,6 +285,15 @@ export function CasePanel({
             </Body>
           )}
           {c.live && !c.settlement && <CaseRefundStatus caseId={c.id} />}
+          {/* An expert who accepted and then gave the case up can be rated (TMĐT law art. 17(2)(h)) */}
+          {c.ratable && (
+            <Rating
+              rating={c.rating}
+              since={c.updatedAt}
+              onRate={actions.rate}
+              busy={actions.busy}
+            />
+          )}
           {/* Its own line: next to the verdict text it read as part of the sentence */}
           <CaseStatusActions>
             {/* Retry directly with the original document and request, using current booking terms. */}
@@ -439,7 +448,9 @@ export function CasePanel({
           )}
           {!c.live && (
             <div>
-              <h3 className="text-fg-strong text-sm font-semibold">{t('panel.IN_REVIEW.progress')}</h3>
+              <h3 className="text-fg-strong text-sm font-semibold">
+                {t('panel.IN_REVIEW.progress')}
+              </h3>
               <ol className="mt-3 grid gap-x-8 sm:grid-cols-2">
                 {TASKS.map((k) => {
                   const state = c.tasks.includes(k)
@@ -606,11 +617,7 @@ export function CasePanel({
                   disabled={actions.busy}
                   className="btn btn-secondary disabled:opacity-60 max-sm:w-full"
                 >
-                  {t(
-                    actions.requestFix
-                      ? 'fix.request'
-                      : 'fix.sendToAdmin'
-                  )}
+                  {t(actions.requestFix ? 'fix.request' : 'fix.sendToAdmin')}
                 </button>
               )}
               <button
@@ -661,7 +668,12 @@ export function CasePanel({
                 : 'panel.COMPLETED.USER_ACCEPTED'
             )}
           </CaseStatusNotice>
-          <Rating rating={c.rating} onRate={actions.rate} busy={actions.busy} />
+          <Rating
+            rating={c.rating}
+            since={c.settlement?.settledAt ?? c.updatedAt}
+            onRate={actions.rate}
+            busy={actions.busy}
+          />
         </Frame>
       )
 
@@ -987,7 +999,12 @@ export function CasePanel({
                       />
                     </summary>
                     <div className="mt-4">
-                      <Rating rating={c.rating} onRate={actions.rate} busy={actions.busy} />
+                      <Rating
+                        rating={c.rating}
+                        since={c.settlement?.settledAt ?? c.updatedAt}
+                        onRate={actions.rate}
+                        busy={actions.busy}
+                      />
                     </div>
                   </details>
                 </div>
@@ -1042,6 +1059,15 @@ export function CasePanel({
           >
             {copy(`TERMINATED.${rule}`)}
           </CaseStatusNotice>
+          {/* A client left without a result may still rate the expert (TMĐT law art. 17(2)(h)) */}
+          {rule === 'EXPERT_ABANDON' && (
+            <Rating
+              rating={c.rating}
+              since={c.settlement?.settledAt ?? c.updatedAt}
+              onRate={actions.rate}
+              busy={actions.busy}
+            />
+          )}
           {rule === 'USER_NON_RESPONSE' &&
             !c.settlement &&
             !challenge &&
@@ -1244,11 +1270,14 @@ function Stars({ n }: { n: number }) {
 /* Đánh giá một lần sau khi hồ sơ đóng có kết quả; hiện công khai trên hồ sơ chuyên gia */
 function Rating({
   rating,
+  since,
   onRate,
   busy = false,
 }: {
   busy?: boolean
   rating: ReviewCase['rating']
+  /** When the case closed; the form stays open 30 days (ReviewCase.RatingWindowDays) */
+  since?: string
   onRate: (stars: number, comment: string) => void
 }) {
   const { t } = useTranslation('reviewCase')
@@ -1257,11 +1286,16 @@ function Rating({
   const [comment, setComment] = useState('')
   const [hovered, setHovered] = useState(0)
   const [error, setError] = useState(false)
+  const [now] = useState(Date.now)
+
+  if (!rating && since && now > Date.parse(since) + 30 * 86_400_000) return null
 
   if (rating)
     return (
       <div className="space-y-4">
-        <h3 className="text-fg-strong text-sm font-semibold">{t('rating.yours')}</h3>
+        <h3 className="text-fg-strong text-sm font-semibold">
+          {t('rating.yours')}
+        </h3>
         <div className="mt-2 flex items-center gap-3">
           <Stars n={rating.stars} />
           <span className="text-fg-strong text-sm font-semibold">
@@ -1285,44 +1319,62 @@ function Rating({
         onRate(stars, comment.trim())
       }}
     >
-      <fieldset disabled={busy} aria-describedby={error ? `${id}-error` : undefined}>
+      <fieldset
+        disabled={busy}
+        aria-describedby={error ? `${id}-error` : undefined}
+      >
         <legend className="text-fg-strong font-semibold">
-          <span className="inline-flex items-center gap-2">{t('rating.title')}<span className="text-danger" aria-hidden="true">*</span><HelpTip label={t('rating.title')}>{t('rating.hint')}</HelpTip></span>
+          <span className="inline-flex items-center gap-2">
+            {t('rating.title')}
+            <span className="text-danger" aria-hidden="true">
+              *
+            </span>
+            <HelpTip label={t('rating.title')}>{t('rating.hint')}</HelpTip>
+          </span>
         </legend>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-        <div className="flex gap-1" onMouseLeave={() => setHovered(0)}>
-          {[1, 2, 3, 4, 5].map((n) => (
-            <label
-              key={n}
-              onMouseEnter={() => setHovered(n)}
-              className="has-[:focus-visible]:bg-accent-soft relative grid size-11 cursor-pointer place-items-center rounded-lg transition-colors hover:bg-accent-soft has-disabled:cursor-wait"
-            >
-              <input
-                type="radio"
-                required
-                name={`${id}-stars`}
-                value={n}
-                checked={stars === n}
-                onChange={() => {
-                  setStars(n)
-                  setError(false)
-                }}
-                className="sr-only"
-              />
-              <Star
-                size={28}
-                aria-hidden="true"
-                className={
-                  n <= (hovered || stars)
-                    ? 'fill-accent text-accent-text'
-                    : 'text-border-control'
-                }
-              />
-              <span className="sr-only">{t('rating.star', { count: n })}</span>
-            </label>
-          ))}
-        </div>
-        <span aria-live="polite" className="text-accent-text text-sm font-semibold">{(hovered || stars) > 0 ? t(`rating.levels.${(hovered || stars) as 1 | 2 | 3 | 4 | 5}`) : t('rating.selectStars')}</span>
+          <div className="flex gap-1" onMouseLeave={() => setHovered(0)}>
+            {[1, 2, 3, 4, 5].map((n) => (
+              <label
+                key={n}
+                onMouseEnter={() => setHovered(n)}
+                className="has-[:focus-visible]:bg-accent-soft hover:bg-accent-soft relative grid size-11 cursor-pointer place-items-center rounded-lg transition-colors has-disabled:cursor-wait"
+              >
+                <input
+                  type="radio"
+                  required
+                  name={`${id}-stars`}
+                  value={n}
+                  checked={stars === n}
+                  onChange={() => {
+                    setStars(n)
+                    setError(false)
+                  }}
+                  className="sr-only"
+                />
+                <Star
+                  size={28}
+                  aria-hidden="true"
+                  className={
+                    n <= (hovered || stars)
+                      ? 'fill-accent text-accent-text'
+                      : 'text-border-control'
+                  }
+                />
+                <span className="sr-only">
+                  {t('rating.star', { count: n })}
+                </span>
+              </label>
+            ))}
+          </div>
+          <span
+            aria-live="polite"
+            className="text-accent-text text-sm font-semibold"
+          >
+            {(hovered || stars) > 0
+              ? t(`rating.levels.${(hovered || stars) as 1 | 2 | 3 | 4 | 5}`)
+              : t('rating.selectStars')}
+          </span>
         </div>
         {error && (
           <p
@@ -1351,10 +1403,23 @@ function Rating({
           className={cn(fieldClass, 'resize-y')}
         />
       </FormField>
-      <CaseStatusActions><button type="submit" disabled={busy} aria-busy={busy} className="btn btn-press btn-primary min-w-36 disabled:opacity-60 max-sm:w-full">
-        {busy && <LoaderCircle size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
-        {t('rating.submit')}
-      </button></CaseStatusActions>
+      <CaseStatusActions>
+        <button
+          type="submit"
+          disabled={busy}
+          aria-busy={busy}
+          className="btn btn-press btn-primary min-w-36 disabled:opacity-60 max-sm:w-full"
+        >
+          {busy && (
+            <LoaderCircle
+              size={16}
+              aria-hidden="true"
+              className="animate-spin motion-reduce:animate-none"
+            />
+          )}
+          {t('rating.submit')}
+        </button>
+      </CaseStatusActions>
     </form>
   )
 }

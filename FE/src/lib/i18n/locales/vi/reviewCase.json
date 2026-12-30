@@ -608,6 +608,7 @@
       "disputedTitle": "Hồ sơ chuyển sang Đang tranh chấp",
       "heldTitle": "Shared Hub tiếp tục giữ phí chờ quyết định",
       "refundIfApproved": "Hoàn nếu khiếu nại được chấp thuận",
+      "refundAll": "Toàn bộ phí",
       "placeholder": "Nêu nội dung còn thiếu hoặc chưa đáp ứng, kèm vị trí và bằng chứng liên quan…",
       "outcomeWarning": "Gửi báo cáo không đồng nghĩa với được hoàn tiền. Nếu khiếu nại bị bác bỏ, phí được quyết toán như khi bạn nghiệm thu.",
       "title": "Báo cáo vấn đề với kết quả",
@@ -719,7 +720,7 @@
       "late": "Bàn giao trễ tới <keyword>{{hours}} giờ</keyword>",
       "noDelivery": "Chuyên gia <keyword>không bàn giao</keyword>",
       "noResponse": "Bạn không bổ sung trong <keyword>{{days}} ngày làm việc</keyword>",
-      "dispute": "Khiếu nại <keyword>được chấp thuận</keyword>",
+      "dispute": "Khiếu nại <keyword>được chấp thuận</keyword> (vi phạm nghiêm trọng: hoàn toàn bộ phí)",
       "refund": "Hoàn {{amount}}",
       "noRefund": "Không hoàn"
     },
@@ -1642,6 +1643,8 @@
       "CLAIM_REPLIED": "Chuyên gia trả lời yêu cầu bồi thường",
       "CLAIM_NEGOTIATING": "Bắt đầu thương lượng",
       "CLAIM_CLOSED": "Kết thúc yêu cầu bồi thường",
+      "CLAIM_CHECK_DUE": "Nhắc admin: quá hạn kiểm tra yêu cầu bồi thường",
+      "CLAIM_NEGOTIATION_ENDED": "Nhắc admin: hết 30 ngày thương lượng",
       "EXPERT_DRAFT_SAVED": "Lưu nháp"
     }
   },

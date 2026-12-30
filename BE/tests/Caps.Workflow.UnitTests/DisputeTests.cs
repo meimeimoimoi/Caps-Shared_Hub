@@ -44,12 +44,22 @@ public sealed class DisputeTests
         return reviewCase;
     }
 
-    private static (ReviewCase Case, ReviewDispute Dispute) Disputed()
+    // An ordinary complaint, opened after the fix round: upheld, it refunds half (a serious breach refunds all)
+    private const string Ordinary = "OBLIGATION_NOT_MET";
+
+    internal static void FixUsed(ReviewCase reviewCase, DateTimeOffset at) =>
+        typeof(ReviewCase).GetProperty(nameof(ReviewCase.FixRequestedAt))!.SetValue(reviewCase, at);
+
+    private static (ReviewCase Case, ReviewDispute Dispute) Disputed(string reason = Reason)
     {
         var reviewCase = Delivered();
+        if (reason != ReviewDispute.SeriousBreach)
+        {
+            FixUsed(reviewCase, Now);
+        }
         var (dispute, _) = reviewCase.OpenDispute(
             Client,
-            Reason,
+            reason,
             "The VAT part is missing",
             Now.AddHours(1)
         );
@@ -260,7 +270,7 @@ public sealed class DisputeTests
         long expert
     )
     {
-        var (reviewCase, dispute) = Disputed();
+        var (reviewCase, dispute) = Disputed(Ordinary);
         reviewCase.AddExpertStatement(dispute, Expert, "VAT was out of scope", Now.AddHours(2));
 
         var history = reviewCase.ResolveDispute(
@@ -286,7 +296,7 @@ public sealed class DisputeTests
     [Fact]
     public void From_contract_1_4_the_rest_of_an_upheld_dispute_splits_as_booked()
     {
-        var (reviewCase, dispute) = Disputed();
+        var (reviewCase, dispute) = Disputed(Ordinary);
         typeof(ReviewCase)
             .GetProperty(nameof(ReviewCase.AgreedContractVersion))!
             .SetValue(reviewCase, "1.4");
@@ -302,6 +312,30 @@ public sealed class DisputeTests
 
         // Half back to the client; the platform takes its 20% of the other half, the expert the rest
         Assert.Equal(new ReviewSettlement(500_000, 100_000, 400_000), reviewCase.Settle());
+    }
+
+    [Fact]
+    public void An_upheld_serious_breach_refunds_the_whole_fee()
+    {
+        var reviewCase = Delivered();
+        var (dispute, _) = reviewCase.OpenDispute(
+            Client,
+            ReviewDispute.SeriousBreach,
+            "The expert asked me to pay outside",
+            Now.AddHours(1)
+        );
+        reviewCase.AddExpertStatement(dispute, Expert, "I did not", Now.AddHours(2));
+
+        reviewCase.ResolveDispute(
+            dispute,
+            Admin,
+            ReviewCase.DisputeUpheldRefundPct,
+            "Proven by the chat",
+            Now.AddHours(5)
+        );
+
+        Assert.Equal((short)100, dispute.RefundPct);
+        Assert.Equal(new ReviewSettlement(reviewCase.Fee, 0, 0), reviewCase.Settle());
     }
 
     [Theory]
@@ -435,9 +469,10 @@ public sealed class DisputeTests
             true,
             delivered
         );
+        FixUsed(reviewCase, delivered);
         var (dispute, _) = reviewCase.OpenDispute(
             Client,
-            Reason,
+            Ordinary,
             "The VAT part is missing",
             delivered.AddHours(1)
         );

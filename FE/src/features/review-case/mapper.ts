@@ -244,6 +244,7 @@ export function toReviewCase(
       !returnOf(d.declineReason),
     expertLocked: d.declineReason === 'EXPERT_LOCKED',
     fieldRevoked: d.declineReason === 'EXPERT_FIELD_REVOKED',
+    ratable: claimable(d),
     expertReturned:
       (d.status === 'EXPERT_DECLINED' && returnOf(d.declineReason)) ||
       undefined,

@@ -396,8 +396,6 @@ export interface ExpertReport {
   closedBy: string | null
   closedAt: string | null
   outcome: string | null
-  /** The expert was locked during this case: staff may close it with a full refund */
-  canRefundCase?: boolean
 }
 
 /** Open reports newest first, or the closed ones most recently closed first */
@@ -413,14 +411,10 @@ export async function getExpertReports(
   return res.data
 }
 
-/** Closes the report; with refund it also ends the locked expert's case and orders the client's full refund */
-export async function closeExpertReport(
-  report: ExpertReport,
-  outcome: string,
-  refund = false
-) {
-  await api.post(
-    `${CASES}/${report.reviewCaseId}/report/${refund ? 'refund' : 'close'}`,
-    { reportId: report.id, outcome }
-  )
+/** Closes the report with the outcome told to the reporter */
+export async function closeExpertReport(report: ExpertReport, outcome: string) {
+  await api.post(`${CASES}/${report.reviewCaseId}/report/close`, {
+    reportId: report.id,
+    outcome,
+  })
 }

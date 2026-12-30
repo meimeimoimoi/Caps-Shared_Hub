@@ -224,7 +224,8 @@
         "CLAIM_CLOSED": "The compensation claim is closed.",
         "expertLocked": "An administrator closed the case because the expert cannot go on. The whole fee will be refunded by bank transfer.",
         "fieldRevoked": "The expert no longer holds the field this case needs. You can stop it for a full refund.",
-        "fieldRevokedStopped": "You stopped the case. The whole fee will be refunded by bank transfer."
+        "fieldRevokedStopped": "You stopped the case. The whole fee will be refunded by bank transfer.",
+        "unpaidCancelled": "Your unpaid request was cancelled because the expert can no longer take it. You were not charged."
       },
       "acceptanceDue": "Your review result confirms itself soon. Accept it or report a problem before the deadline.",
       "answerDue": "Your answer to the expert is due soon. After the deadline the case ends and you may lose the whole fee.",

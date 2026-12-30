@@ -69,6 +69,24 @@ public sealed class RefundSuspendedServiceTests
     }
 
     [Fact]
+    public async Task An_announced_lock_refunds_the_waiting_requests_of_every_service()
+    {
+        var waiting = Paid("HUMAN_VERIFICATION");
+        var otherService = Paid("CIT_REVIEW");
+        var running = Paid("HUMAN_VERIFICATION");
+        running.Accept(ExpertProfile, Expert, TimeProvider.System.GetUtcNow());
+        var escrows = new FakeEscrows();
+
+        await Handler(escrows, new RecordedEvents(), waiting, otherService, running)
+            .HandleAsync(new(Expert, null, DateTimeOffset.MaxValue), default);
+
+        Assert.Equal([waiting.Id, otherService.Id], escrows.Refunded);
+        Assert.Equal(ReviewCaseStatus.ExpertDeclined, otherService.Status);
+        // Accepted work runs on until the lock takes effect
+        Assert.Equal(ReviewCaseStatus.InReview, running.Status);
+    }
+
+    [Fact]
     public async Task A_failed_refund_keeps_the_reason_so_expiry_closes_it_as_declined()
     {
         var waiting = Paid("HUMAN_VERIFICATION");

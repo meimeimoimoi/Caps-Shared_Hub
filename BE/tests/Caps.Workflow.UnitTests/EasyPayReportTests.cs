@@ -124,6 +124,7 @@ internal sealed class EasyPaid(int earlier) : IExpertReportRepository, IExpertCo
 
     public Task<IReadOnlyList<ReviewCase>> ListStuckAsync(
         Guid expertUserId,
+        IReadOnlyCollection<string> statuses,
         CancellationToken ct
     ) => throw new NotSupportedException();
 

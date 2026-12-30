@@ -70,6 +70,12 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.DisputeRefundInvalid();
         }
+        // An upheld serious breach (fraud, leaked information) voids the deal: the whole fee goes back (BLDS art.
+        // 127, 131, 423, 427; Trí 2026-12-29), so the expert and the platform keep nothing
+        if (refundPct > 0 && dispute.Reason == ReviewDispute.SeriousBreach)
+        {
+            refundPct = 100;
+        }
         var reason = RequiredText(note, "Decision note", fromStaff: true);
         dispute.EnsureDecidable(now);
         dispute.Resolve(adminUserId, refundPct, reason, now);

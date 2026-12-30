@@ -120,14 +120,12 @@ public sealed class SettleRevokedFieldTests
     {
         public Task<IReadOnlyList<ReviewCase>> ListStuckAsync(
             Guid expertUserId,
+            IReadOnlyCollection<string> statuses,
             CancellationToken ct
         ) =>
             Task.FromResult<IReadOnlyList<ReviewCase>>(
                 cases
-                    .Where(x =>
-                        x.ExpertUserId == expertUserId
-                        && ReviewCase.StuckWhenExpertLocked.Contains(x.Status)
-                    )
+                    .Where(x => x.ExpertUserId == expertUserId && statuses.Contains(x.Status))
                     .ToList()
             );
 

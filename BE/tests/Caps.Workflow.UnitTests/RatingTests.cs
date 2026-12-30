@@ -83,6 +83,40 @@ public sealed class RatingTests
         Assert.Equal((short)2, Rated(reviewCase, 2).Rating);
     }
 
+    // 2026-12-29: a case the expert never delivered can be rated too, and any rating closes 30 days after the end
+    [Fact]
+    public void An_undelivered_case_can_be_rated_within_30_days()
+    {
+        var overdue = InReview();
+        overdue.ExpireIfOverdue(Now.AddDays(30));
+        Assert.Equal(ReviewCaseStatus.DeliveryOverdue, overdue.Status);
+        overdue.Rate(Client, 1, null, overdue.UpdatedAt.AddDays(ReviewCase.RatingWindowDays));
+        Assert.Equal((short)1, overdue.Rating);
+
+        var late = Completed();
+        var tooLate = late.UpdatedAt.AddDays(ReviewCase.RatingWindowDays + 1);
+        Assert.Equal("RATING_CLOSED", Errors.CodeOf(() => late.Rate(Client, 5, null, tooLate)));
+    }
+
+    // 2026-12-30: an expert who accepted and then gave the case up can be rated; a no-fault hand-back cannot
+    [Fact]
+    public void A_case_given_up_after_accepting_can_be_rated()
+    {
+        var withdrawn = InReview();
+        withdrawn.WithdrawAccepted(ExpertProfile, Expert, "Too busy", Now.AddHours(-1));
+        Assert.Equal((short)2, Rated(withdrawn, 2).Rating);
+
+        var returned = InReview();
+        returned.ReturnAccepted(
+            ExpertProfile,
+            Expert,
+            "WRONG_DOCUMENT_TYPE",
+            "It is a VAT form",
+            Now.AddHours(-1)
+        );
+        Assert.Equal("RATING_CLOSED", Errors.CodeOf(() => returned.Rate(Client, 1, null, Now)));
+    }
+
     private static ReviewCase Rated(ReviewCase reviewCase, int stars)
     {
         reviewCase.Rate(Client, stars, null, Now);

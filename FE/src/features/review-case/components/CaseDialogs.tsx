@@ -133,10 +133,24 @@ export function AcceptDialog({
             </span>
             <div className="flex min-w-0 items-center gap-2">
               <h3 className="text-fg-strong text-sm font-semibold">
-                {t(withdrawDispute ? 'dialogs.withdrawDispute.paymentTitle' : 'dialogs.accept.paymentTitle')}
+                {t(
+                  withdrawDispute
+                    ? 'dialogs.withdrawDispute.paymentTitle'
+                    : 'dialogs.accept.paymentTitle'
+                )}
               </h3>
-              <HelpTip label={t(withdrawDispute ? 'dialogs.withdrawDispute.paymentTitle' : 'dialogs.accept.paymentTitle')}>
-                {t(withdrawDispute ? 'dialogs.withdrawDispute.paymentBody' : 'dialogs.accept.paymentBody')}
+              <HelpTip
+                label={t(
+                  withdrawDispute
+                    ? 'dialogs.withdrawDispute.paymentTitle'
+                    : 'dialogs.accept.paymentTitle'
+                )}
+              >
+                {t(
+                  withdrawDispute
+                    ? 'dialogs.withdrawDispute.paymentBody'
+                    : 'dialogs.accept.paymentBody'
+                )}
               </HelpTip>
             </div>
           </div>
@@ -157,10 +171,14 @@ export function AcceptDialog({
           </dl>
         )}
         {withdrawDispute && refund == null && (
-          <p role="status" className="text-fg text-sm">{t('dialogs.withdrawDispute.refundUnknownShort')}</p>
+          <p role="status" className="text-fg text-sm">
+            {t('dialogs.withdrawDispute.refundUnknownShort')}
+          </p>
         )}
         {withdrawDispute && refund != null && refund > 0 && (
-          <p className="text-fg text-sm">{t('dialogs.withdrawDispute.refundTransferShort')}</p>
+          <p className="text-fg text-sm">
+            {t('dialogs.withdrawDispute.refundTransferShort')}
+          </p>
         )}
         <div className="bg-warning-soft text-warning flex items-start gap-2 rounded-lg p-3.5 text-sm leading-relaxed">
           <TriangleAlert
@@ -271,9 +289,11 @@ export function EarlyCancelDialog({
     <Modal
       title={t(`dialogs.earlyCancel.${stage}.title`)}
       description={
-        unpaid || paidWaiting ? undefined : live && stage === 'PENDING_EXPERT_RESPONSE'
-          ? t('live.earlyCancelPaid')
-          : t(`dialogs.earlyCancel.${stage}.body`)
+        unpaid || paidWaiting
+          ? undefined
+          : live && stage === 'PENDING_EXPERT_RESPONSE'
+            ? t('live.earlyCancelPaid')
+            : t(`dialogs.earlyCancel.${stage}.body`)
       }
       onClose={onClose}
       preventClose={busy}
@@ -281,7 +301,12 @@ export function EarlyCancelDialog({
       bodyClassName="[&_h2]:font-sans [&_h2]:text-xl [&_h2]:font-semibold"
       footer={
         <>
-          <button type="button" onClick={onClose} disabled={busy} className="btn btn-press btn-secondary min-w-32 disabled:opacity-60 max-sm:flex-1">
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={busy}
+            className="btn btn-press btn-secondary min-w-32 disabled:opacity-60 max-sm:flex-1"
+          >
             {t('dialogs.earlyCancel.keep')}
           </button>
           <button
@@ -291,7 +316,13 @@ export function EarlyCancelDialog({
             aria-busy={busy}
             className="btn btn-press btn-primary min-w-36 disabled:opacity-60 max-sm:flex-1"
           >
-            {busy && <LoaderCircle size={16} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />}
+            {busy && (
+              <LoaderCircle
+                size={16}
+                aria-hidden="true"
+                className="animate-spin motion-reduce:animate-none"
+              />
+            )}
             {t(`dialogs.earlyCancel.${stage}.confirm`)}
           </button>
         </>
@@ -299,21 +330,35 @@ export function EarlyCancelDialog({
     >
       {unpaid && (
         <div className="mt-4 space-y-4 text-sm">
-          <p className="text-fg-strong leading-relaxed">{t('dialogs.earlyCancel.AWAITING_PAYMENT.outcome')}</p>
+          <p className="text-fg-strong leading-relaxed">
+            {t('dialogs.earlyCancel.AWAITING_PAYMENT.outcome')}
+          </p>
           <div className="bg-sunken/60 text-fg flex items-center gap-2.5 rounded-lg p-3">
-            <Wallet size={18} aria-hidden="true" className="text-accent-text shrink-0" />
+            <Wallet
+              size={18}
+              aria-hidden="true"
+              className="text-accent-text shrink-0"
+            />
             <p>{t('dialogs.earlyCancel.AWAITING_PAYMENT.moneySafe')}</p>
           </div>
         </div>
       )}
       {paidWaiting && (
         <div className="mt-4 space-y-4 text-sm">
-          <p className="text-fg-strong leading-relaxed">{t('dialogs.earlyCancel.paidOutcome')}</p>
+          <p className="text-fg-strong leading-relaxed">
+            {t('dialogs.earlyCancel.paidOutcome')}
+          </p>
           <dl className="bg-sunken/60 flex flex-wrap items-center justify-between gap-3 rounded-lg p-4">
             <dt className="text-fg">{t('dialogs.earlyCancel.fullRefund')}</dt>
-            <dd className="text-accent-text text-xl font-semibold tabular-nums">{amount == null ? t('dialogs.earlyCancel.fullRefundUnknown') : f.money(amount)}</dd>
+            <dd className="text-accent-text text-xl font-semibold tabular-nums">
+              {amount == null
+                ? t('dialogs.earlyCancel.fullRefundUnknown')
+                : f.money(amount)}
+            </dd>
           </dl>
-          <p className="text-fg leading-relaxed">{t('dialogs.earlyCancel.refundTiming')}</p>
+          <p className="text-fg leading-relaxed">
+            {t('dialogs.earlyCancel.refundTiming')}
+          </p>
         </div>
       )}
     </Modal>
@@ -682,7 +727,10 @@ export function ReportDialog({
               {t('dialogs.report.refundIfApproved')}
             </dt>
             <dd className="text-fg-strong num font-semibold">
-              {f.money(disputeRefund)}
+              {/* An upheld serious breach refunds the whole fee (BLDS art. 423, 427) */}
+              {issue === 'SERIOUS_BREACH'
+                ? t('dialogs.report.refundAll')
+                : f.money(disputeRefund)}
             </dd>
           </dl>
         )}

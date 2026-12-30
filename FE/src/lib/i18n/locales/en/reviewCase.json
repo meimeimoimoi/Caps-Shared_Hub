@@ -608,6 +608,7 @@
       "disputedTitle": "The case moves to Disputed",
       "heldTitle": "Shared Hub keeps the fee on hold pending a decision",
       "refundIfApproved": "Refund if the dispute is upheld",
+      "refundAll": "The whole fee",
       "placeholder": "Describe what is missing or unmet, including its location and supporting evidence…",
       "outcomeWarning": "Submitting a report does not guarantee a refund. If the dispute is rejected, the fee is settled as if you had accepted the result.",
       "title": "Report an issue with the result",
@@ -719,7 +720,7 @@
       "late": "Delivery up to <keyword>{{hours}} hours</keyword> late",
       "noDelivery": "Expert <keyword>does not deliver</keyword>",
       "noResponse": "You do not respond within <keyword>{{days}} business days</keyword>",
-      "dispute": "Dispute <keyword>upheld</keyword>",
+      "dispute": "Dispute <keyword>upheld</keyword> (serious breach: the whole fee back)",
       "refund": "{{amount}} back",
       "noRefund": "No refund"
     },
@@ -1643,6 +1644,8 @@
       "CLAIM_REPLIED": "Expert answered the claim",
       "CLAIM_NEGOTIATING": "Negotiation started",
       "CLAIM_CLOSED": "Claim closed",
+      "CLAIM_CHECK_DUE": "Admin reminded: claim check overdue",
+      "CLAIM_NEGOTIATION_ENDED": "Admin reminded: 30 days to agree ended",
       "EXPERT_DRAFT_SAVED": "Saved a draft"
     }
   },

@@ -28,8 +28,8 @@ public sealed class AdminDisputeHandlerTests
         Assert.Equal(ReviewDispute.Resolved, response.Status);
         Assert.Equal(ReviewCaseStatus.Resolved, run.Case.Status);
         Assert.Equal(Admin, run.Dispute.ResolvedBy);
-        // Upheld: half back, the platform keeps the other half
-        Assert.Equal(new ReviewSettlement(500_000, 500_000, 0), run.Escrows.Settlement);
+        // An upheld serious breach: the whole fee back, nothing kept (Trí 2026-12-29)
+        Assert.Equal(new ReviewSettlement(1_000_000, 0, 0), run.Escrows.Settlement);
         Assert.True(run.Escrows.SettledBeforeSave);
         Assert.Equal([(ExpertProfile, run.Case.Id)], run.Slots.Released);
         Assert.True(run.UnitOfWork.Committed);

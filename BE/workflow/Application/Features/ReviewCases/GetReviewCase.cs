@@ -106,6 +106,8 @@ public sealed class GetReviewCaseHandler(
             ResultVersionId =
                 query.UserId == reviewCase.RequesterUserId
                 && !ReviewCase.OpenStatuses.Contains(reviewCase.Status)
+                // Refunded in full because the expert was locked: the work is not the client's
+                && reviewCase.DeclineReason != ReviewCase.ExpertLocked
                 && document is { Status: not Document.InReview }
                 && evidence is not null
                     ? (await evidence.ListVersionsAsync(reviewCase, ct))
