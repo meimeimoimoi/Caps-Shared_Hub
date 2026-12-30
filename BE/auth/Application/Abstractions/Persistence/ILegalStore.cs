@@ -6,6 +6,9 @@ namespace Caps.Auth.Application.Abstractions.Persistence;
 /// <summary>Persistence for legal revisions and individual receipts.</summary>
 public interface ILegalStore
 {
+    Task ChangeAsync(ChangeLegalStatusCommand command, CancellationToken ct);
+    Task<LegalStatusChange[]> ChangesAsync(string kind, CancellationToken ct);
+    Task<Dictionary<Guid, string>> UserNamesAsync(Guid[] ids, CancellationToken ct);
     Task<LegalItem[]> LibraryAsync(CancellationToken ct);
     Task<LegalRevision[]> ReadAsync(
         string kind,
@@ -13,10 +16,10 @@ public interface ILegalStore
         DateTimeOffset now,
         CancellationToken ct
     );
+    Task<int> ReceiptCountAsync(DateTimeOffset now, LegalEventsQuery query, CancellationToken ct);
     Task<LegalEvent[]> EventsAsync(
-        Guid? recipient,
+        LegalEventsQuery query,
         DateTimeOffset now,
-        int page,
         CancellationToken ct
     );
     Task<LegalSource?> SourceAsync(

@@ -393,6 +393,10 @@ namespace auth.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<Guid?>("LastChangeId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("PreviousId")
                         .HasColumnType("uuid");
 
@@ -405,6 +409,12 @@ namespace auth.Migrations
                     b.Property<bool>("RequireAcceptance")
                         .HasColumnType("boolean");
 
+                    b.Property<string>("Restriction")
+                        .HasColumnType("text");
+
+                    b.Property<int>("RevisionNumber")
+                        .HasColumnType("integer");
+
                     b.Property<Guid?>("SourceEnId")
                         .HasColumnType("uuid");
 
@@ -413,6 +423,9 @@ namespace auth.Migrations
 
                     b.Property<int>("Version")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("WithdrawnEarly")
+                        .HasColumnType("boolean");
 
                     b.HasKey("Id");
 
@@ -424,8 +437,12 @@ namespace auth.Migrations
 
                     b.HasIndex("SourceViId");
 
-                    b.HasIndex("Kind", "Version")
+                    b.HasIndex("Kind", "RevisionNumber")
                         .IsUnique();
+
+                    b.HasIndex("Kind", "Version")
+                        .IsUnique()
+                        .HasFilter("\"PublishedAt\" IS NOT NULL");
 
                     b.ToTable("legal_revision", "identity");
                 });
@@ -451,6 +468,36 @@ namespace auth.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("legal_word_source", "identity");
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Users.LegalStatusChange", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("ActorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RevisionId");
+
+                    b.ToTable("legal_status_change", "identity");
                 });
 
             modelBuilder.Entity("Caps.Auth.Domain.Users.Permission", b =>
@@ -998,6 +1045,15 @@ namespace auth.Migrations
                         .WithMany()
                         .HasForeignKey("SourceViId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Users.LegalStatusChange", b =>
+                {
+                    b.HasOne("Caps.Auth.Domain.Users.LegalRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Caps.Auth.Domain.Users.RolePermission", b =>

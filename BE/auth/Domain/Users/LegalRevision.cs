@@ -30,8 +30,47 @@ public sealed record LegalCopy(LegalText Vi, LegalText En);
 /// <summary>An immutable draft or published snapshot with a notice period.</summary>
 public sealed class LegalRevision
 {
+    public string? Restriction { get; private set; }
+    public Guid? LastChangeId { get; private set; }
+    public bool WithdrawnEarly { get; private set; }
+
+    public string Status(DateTimeOffset now, bool replaced) =>
+        PublishedAt == null ? "draft"
+        : Restriction == "revoked" ? "revoked"
+        : replaced ? "replaced"
+        : Restriction ?? (EffectiveAt > now ? "scheduled" : "active");
+
+    public LegalStatusChange ChangeStatus(
+        Guid actor,
+        string action,
+        string reason,
+        DateTimeOffset now,
+        bool replaced,
+        Guid? expected
+    )
+    {
+        if (string.IsNullOrWhiteSpace(reason) || reason.Length > 500)
+            throw new AppException(ErrorType.Validation, "LEGAL_REASON", "Provide a reason.");
+        if (LastChangeId != expected || replaced || PublishedAt == null || Restriction == "revoked")
+            throw Changed();
+        Restriction = action switch
+        {
+            "pause" when Restriction == null && EffectiveAt <= now => "paused",
+            "resume" when Restriction == "paused" => null,
+            "revoke" => "revoked",
+            _ => throw Changed(),
+        };
+        WithdrawnEarly = EffectiveAt > now;
+        LastChangeId = Guid.NewGuid();
+        return new(LastChangeId.Value, Id, actor, action, reason.Trim(), now);
+    }
+
+    private static AppException Changed() =>
+        new(ErrorType.Conflict, "LEGAL_CHANGED", "Reload the version.");
+
     public Guid Id { get; private set; }
     public string Kind { get; private set; } = null!;
+    public int RevisionNumber { get; private set; }
     public int Version { get; private set; }
     public Guid AuthorId { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }
@@ -151,7 +190,11 @@ public sealed class LegalRevision
                 appendix ? previous?.Id
                 : previous?.PublishedAt == null ? previous?.AppendixTo
                 : null,
-            Version = version,
+            RevisionNumber = (previous?.RevisionNumber ?? 0) + 1,
+            Version =
+                previous == null
+                    ? version
+                    : previous.Version + (previous.PublishedAt == null ? 0 : 1),
             AuthorId = author,
             CreatedAt = now,
             Content = System.Text.Json.JsonSerializer.Serialize(copy),
@@ -167,7 +210,8 @@ public sealed class LegalRevision
         bool requireAcceptance = false,
         string? reason = null,
         string? destination = null,
-        int destinationVersion = 0
+        int destinationVersion = 0,
+        int? destinationRevision = null
     )
     {
         if (IsStandalone(Kind) != (destination != null))
@@ -197,7 +241,10 @@ public sealed class LegalRevision
             Reason = reason,
             AppendixTo = AppendixTo,
             RequireAcceptance = requireAcceptance,
-            Version = (destination == null ? Version : destinationVersion) + 1,
+            RevisionNumber =
+                (destination == null ? RevisionNumber : destinationRevision ?? destinationVersion)
+                + 1,
+            Version = destination == null ? Version : destinationVersion + 1,
             AuthorId = author,
             CreatedAt = now,
             PublishedAt = now,
@@ -249,3 +296,13 @@ public sealed class LegalAcceptance
         };
     }
 }
+
+/// <summary>Records the actor, time and reason for a publication status transition.</summary>
+public sealed record LegalStatusChange(
+    Guid Id,
+    Guid RevisionId,
+    Guid ActorId,
+    string Action,
+    string Reason,
+    DateTimeOffset ChangedAt
+);

@@ -1,3 +1,4 @@
+import { AdminEmptyStates } from '@/components/ui/feedback/empty-state'
 import {
   useEffect,
   useLayoutEffect,
@@ -361,7 +362,7 @@ export function AdminLayout({
           to: '/admin/legal',
           active: section === 'legal',
           children: [
-            ['documents','Quản lý văn bản'],['appendices','Phụ lục hợp đồng'],['signed','Hợp đồng đã ký'],['versions','Lịch sử phiên bản'],['audit','Nhật ký thay đổi']
+            ['documents','Quản lý văn bản'],['appendices','Phụ lục hợp đồng'],['signed','Hợp đồng đã ký'],['versions','Lịch sử phiên bản'],['audit','Nhật ký thay đổi'],['consents','Lịch sử xác nhận']
           ].map(([id,label])=>({id,label,to:'/admin/legal?view='+id,active:section==='legal' && activeView===id})),
         }] : []),
         ...(import.meta.env.DEV
@@ -555,7 +556,10 @@ export function RoleShell({
   }
   const closeDrawer = () => drawer.current?.close()
   return (
-    <div data-density="compact" className="bg-desk-2 text-fg min-h-svh">
+    <div
+      data-density="compact"
+      className="bg-desk-2 text-fg min-h-svh [&_h1:not(.legal-typeset_*)]:text-[30px]! max-sm:[&_h1:not(.legal-typeset_*)]:text-[27px]! [&_:is(h1,h2,h3):not(.legal-typeset_*)]:font-sans! [&_:is(h1,h2,h3):not(.legal-typeset_*)]:font-semibold!"
+    >
       <a
         href="#admin-main"
         className="focus:bg-paper sr-only z-50 focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:p-3"
@@ -651,7 +655,7 @@ export function RoleShell({
               systemAdmin={hasAnyPermission(user, [Permission.UserManage])}
             />
           )}
-          {children}
+          <AdminEmptyStates>{children}</AdminEmptyStates>
         </main>
       </div>
     </div>

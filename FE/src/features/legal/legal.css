@@ -11,6 +11,9 @@
   border: 1px solid #dfded9;
   border-radius: 4px;
 }
+.legal-sheet .legal-typeset :is(h1, h2, h3, h4, h5, h6) {
+  color: #202126;
+}
 .legal-sheet:before {
   content: 'SHARED HUB';
   position: absolute;

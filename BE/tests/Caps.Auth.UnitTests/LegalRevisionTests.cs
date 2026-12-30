@@ -6,6 +6,53 @@ namespace Caps.Auth.UnitTests;
 public sealed class LegalRevisionTests
 {
     [Fact]
+    public void OnlyStartingANewDraftAfterPublicationAdvancesTheVersion()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var user = Guid.NewGuid();
+        var text = new LegalText("Title", "Body", []);
+        var copy = new LegalCopy(text, text);
+        var draft = LegalRevision.Draft("terms", 1, user, copy, now);
+        var first = draft.Publish(user, now, now.AddDays(8), false, null);
+        var next = LegalRevision.Draft("terms", 1, user, copy, now, first);
+        var edit = LegalRevision.Draft("terms", 1, user, copy, now, next);
+        var second = edit.Publish(user, now, now.AddDays(9), false, first.EffectiveAt);
+        Assert.Equal(1, first.Version);
+        Assert.Equal(2, next.Version);
+        Assert.Equal(2, edit.Version);
+        Assert.Equal(2, second.Version);
+        Assert.Equal(5, second.RevisionNumber);
+        Assert.Equal(edit.Id, second.PreviousId);
+        Assert.Equal(3, LegalRevision.Draft("terms", 1, user, copy, now, second).Version);
+    }
+
+    [Fact]
+    public void RestrictionsRejectStaleActionsAndPermanentRevocationCannotBeUndone()
+    {
+        var now = DateTimeOffset.UnixEpoch;
+        var user = Guid.NewGuid();
+        var text = new LegalText("Title", "Body", []);
+        var draft = LegalRevision.Draft("terms", 1, user, new LegalCopy(text, text), now);
+        var due = now.AddDays(8);
+        var row = draft.Publish(user, now, due, false, null);
+        Assert.Throws<AppException>(() =>
+            row.ChangeStatus(user, "pause", "test", now, false, null)
+        );
+        var pause = row.ChangeStatus(user, "pause", "test", due, false, null);
+        Assert.Equal("paused", row.Status(due, false));
+        Assert.Throws<AppException>(() =>
+            row.ChangeStatus(user, "resume", "test", due, false, null)
+        );
+        var resume = row.ChangeStatus(user, "resume", "test", due, false, pause.Id);
+        Assert.Equal("active", row.Status(due, false));
+        var revoke = row.ChangeStatus(user, "revoke", "test", due, false, resume.Id);
+        Assert.Throws<AppException>(() =>
+            row.ChangeStatus(user, "resume", "test", due, false, revoke.Id)
+        );
+        Assert.Equal("revoked", row.Status(due, false));
+    }
+
+    [Fact]
     public void IndependentDraftMustPublishToAnApplicationSlot()
     {
         var now = DateTimeOffset.UnixEpoch;

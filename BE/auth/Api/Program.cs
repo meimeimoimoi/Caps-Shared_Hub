@@ -11,6 +11,8 @@ var env = builder.Environment;
 var postgres = config.GetRequiredConnectionString("Postgres");
 
 builder.Services.AddCommonApi(config, "auth");
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<LegalPublicationUpdates>();
 builder.Services.AddAuthSwagger();
 builder.Services.AddAuthSettings(config, env);
 builder.Services.AddAuthSecrets(config, env);
@@ -24,6 +26,8 @@ var app = builder.Build();
 app.MigrateInDevelopment<AuthDbContext>();
 await app.InitializeFixtureClosureAsync();
 app.UseAuthPipeline();
+if (env.IsDevelopment())
+    app.MapHub<LegalPublicationHub>("/api/v1/users/legal/live");
 app.Run();
 
 /// <summary>Entry point type, public so integration tests can host the API.</summary>

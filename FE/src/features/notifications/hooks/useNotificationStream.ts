@@ -19,6 +19,10 @@ const notificationParts = [
 
 // Query key parts each topic of RealtimeChangedEvent refetches (BE: <Service>RealtimeTopics)
 const topicParts: Record<string, string[]> = {
+  'legal.documents': ['legal-library', 'legal-history'],
+  'legal.receipts': ['legal.receipts'],
+  'legal.experts': ['legal.experts'],
+  'legal.review-cases': ['legal.review-cases'],
   'workflow.templates': ['templates','template-approvals','published-checklists','notifications'],
   'expert.applications': [
     'queue',
@@ -82,9 +86,13 @@ export function useNotificationStream() {
       .configureLogging(LogLevel.Warning)
       .build()
     connection.on('notificationCreated', refresh(matching(notificationParts)))
-    connection.on('changed', (change: { topic?: unknown }) =>
-      refresh(forTopic(change?.topic))(),
-    )
+    connection.on('changed', (change: { topic?: unknown }) => {
+      const topic = change?.topic
+      if (typeof topic === 'string' && topic.startsWith('legal.') && document.hidden) {
+        return client.invalidateQueries({ predicate: forTopic(topic), refetchType: 'none' })
+      }
+      return refresh(forTopic(topic))()
+    })
     connection.onreconnected(refresh(forTopic(undefined)))
     const start = async () => {
       try {

@@ -170,12 +170,12 @@ export function LegalPaper({
     <div className="legal-sheet">
       <div className="border-accent mb-7 flex items-center justify-between gap-4 border-b pb-4">
         <BrandLogo className="h-8 w-32" />
-        <span className="text-text-muted truncate text-xs font-medium tracking-wide uppercase">
+        <span className="text-[#626262] truncate text-xs font-medium tracking-wide uppercase">
           {label}
         </span>
       </div>
       {body}
-      <footer className="border-border text-text-muted mt-10 flex justify-between border-t pt-3 text-xs">
+      <footer className="border-[#dfded9] text-[#626262] mt-10 flex justify-between border-t pt-3 text-xs">
         <span>SHARED HUB</span>
         <span>{label}</span>
       </footer>

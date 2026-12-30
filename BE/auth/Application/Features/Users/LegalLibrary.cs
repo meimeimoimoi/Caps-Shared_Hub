@@ -15,10 +15,11 @@ public sealed record LegalItem(
     DateTimeOffset? PublishedAt,
     DateTimeOffset? EffectiveAt,
     string Title,
-    string? AppliedTo
+    string? AppliedTo,
+    string Status
 );
 
-/// <summary>Reads the current head of each document.</summary>
+/// <summary>Lists the latest revision, effective publication and scheduled publications.</summary>
 public sealed class LegalLibraryHandler(ILegalStore store)
     : IQueryHandler<LegalLibraryQuery, LegalItem[]>
 {

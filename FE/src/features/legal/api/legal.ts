@@ -3,6 +3,11 @@ import { SERVICE_CONTRACT_VERSION } from '@/features/review-case/api/reviewCaseA
 import vi from '@/lib/i18n/locales/vi/legal.json'
 import en from '@/lib/i18n/locales/en/legal.json'
 
+export const legalRefreshOptions = {
+  refetchInterval: false,
+  refetchOnWindowFocus: 'always',
+} as const
+
 export const kinds = [
   'terms',
   'privacy',
@@ -17,10 +22,22 @@ export const kinds = [
 export type Kind = (typeof kinds)[number]
 export type LegalText = typeof vi.terms & { markup?: string | null }
 export type Copy = { vi: LegalText; en: LegalText }
+export const legalStatuses = {
+  draft: ['Bản nháp', 'Draft'],
+  scheduled: ['Sắp có hiệu lực', 'Upcoming'],
+  active: ['Đang có hiệu lực', 'In effect'],
+  paused: ['Tạm dừng', 'Paused'],
+  replaced: ['Đã thay thế', 'Superseded'],
+  revoked: ['Đã thu hồi', 'Revoked'],
+} as const
 export type Revision = {
+  status: keyof typeof legalStatuses
+  lastChangeId: string | null
+  changes: { action: 'pause' | 'resume' | 'revoke'; reason: string; changedAt: string; actorName: string | null }[]
   id: string
   version: number
   authorId: string | null
+  authorName?: string | null
   createdAt: string
   publishedAt: string | null
   effectiveAt: string | null
@@ -35,6 +52,7 @@ export type Revision = {
 }
 export type Snapshot = {
   versions: Revision[]
+  draftHistory?: Revision[] | null
   currentId: string | null
   acceptedAt: string | null
 }
@@ -70,7 +88,7 @@ export const standalone = (kind: DocumentKey): kind is `draft-${string}` =>
   kind.startsWith('draft-')
 export type LibraryItem = Pick<
   Revision,
-  'id' | 'version' | 'createdAt' | 'publishedAt' | 'effectiveAt'
+  'status' | 'id' | 'version' | 'createdAt' | 'publishedAt' | 'effectiveAt'
 > & { kind: DocumentKey; title: string; appliedTo: Kind | null }
 export const readLibrary = async () =>
   (await api.get<{ data: LibraryItem[] }>('/api/v1/users/legal/library/items'))
@@ -151,6 +169,7 @@ export type LegalEvent = {
   version: number
   effectiveAt: string
   acceptedAt: string | null
+  userName?: string | null
   userId: string | null
   language: string | null
   required: boolean
@@ -164,10 +183,10 @@ export type SignedRow = {
 }
 export const notices = async () =>
   (await api.get<{ data: LegalEvent[] }>('/api/v1/users/me/legal-notices')).data
-export const receipts = async (page: number) =>
+export const receipts = async (page: number, pageSize: number, kind?: Kind, filters = "") =>
   (
-    await api.get<{ data: LegalEvent[] }>(
-      '/api/v1/admin/users/legal-receipts?page=' + page
+    await api.get<{ data: { items: LegalEvent[]; total: number } }>(
+      '/api/v1/admin/users/legal-receipts?page=' + page + '&pageSize=' + pageSize + (kind ? '&kind=' + encodeURIComponent(kind) : '') + filters
     )
   ).data
 export const register = async (
@@ -179,3 +198,6 @@ export const register = async (
       '/api/v1/admin/' + source + '/signed-register?page=' + page
     )
   ).data
+
+export const changeLegalStatus = (kind: DocumentKey, row: Revision, action: Revision['changes'][number]['action'], reason: string) =>
+  api.post(path(kind) + '/status', { revisionId: row.id, expected: row.lastChangeId, action, reason })

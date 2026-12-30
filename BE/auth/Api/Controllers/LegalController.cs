@@ -15,10 +15,19 @@ namespace Caps.Auth.Api.Controllers;
     Route("api/v1/users/legal/{kind}"),
     ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)
 ]
-public sealed class LegalController(ICurrentUser currentUser, IWebHostEnvironment env)
-    : ControllerBase
+public sealed class LegalController(
+    ICurrentUser currentUser,
+    IWebHostEnvironment env,
+    LegalPublicationUpdates updates
+) : ControllerBase
 {
     private Guid UserId => currentUser.RequireUserId();
+    private bool IsStaff =>
+        User.FindAll("permission")
+            .Any(claim =>
+                Enum.TryParse<Permission>(claim.Value, out var permission)
+                && StaffVerification.IsStaffPermission(permission)
+            );
 
     /// <summary>Lists the latest administrative documents.</summary>
     /// <remarks>Only metadata is returned, without document bodies or original files.</remarks>
@@ -48,14 +57,15 @@ public sealed class LegalController(ICurrentUser currentUser, IWebHostEnvironmen
         RequireSessionCheck
     ]
     public async Task<IActionResult> Notices(
-        [FromServices] IQueryHandler<LegalEventsQuery, LegalEvent[]> handler,
+        [FromServices] IQueryHandler<LegalEventsQuery, LegalEventPage> handler,
         CancellationToken ct
     )
     {
         if (!env.IsDevelopment())
             return NotFound();
         var data = await handler.HandleAsync(new(UserId, 1), ct);
-        return Ok(ApiResponse<LegalEvent[]>.Ok(data));
+        var items = IsStaff ? data.Items.Where(item => item.Kind != "terms").ToArray() : data.Items;
+        return Ok(ApiResponse<LegalEvent[]>.Ok(items));
     }
 
     /// <summary>Lists explicit acceptance receipts for administrators.</summary>
@@ -67,15 +77,27 @@ public sealed class LegalController(ICurrentUser currentUser, IWebHostEnvironmen
         RequireSessionCheck
     ]
     public async Task<IActionResult> Receipts(
-        [FromServices] IQueryHandler<LegalEventsQuery, LegalEvent[]> handler,
+        [FromServices] IQueryHandler<LegalEventsQuery, LegalEventPage> handler,
         CancellationToken ct,
-        [FromQuery, System.ComponentModel.DataAnnotations.Range(1, 1000000)] int page = 1
+        [FromQuery, System.ComponentModel.DataAnnotations.Range(1, 1000000)] int page = 1,
+        [FromQuery] string? kind = null,
+        [FromQuery, System.ComponentModel.DataAnnotations.Range(1, 50)] int? pageSize = null,
+        [FromQuery, System.ComponentModel.DataAnnotations.MaxLength(150)] string? search = null,
+        [FromQuery] DateTimeOffset? from = null,
+        [FromQuery] DateTimeOffset? until = null,
+        [FromQuery, System.ComponentModel.DataAnnotations.Range(1, int.MaxValue)]
+            int? version = null
     )
     {
         if (!env.IsDevelopment())
             return NotFound();
-        var data = await handler.HandleAsync(new(null, page), ct);
-        return Ok(ApiResponse<LegalEvent[]>.Ok(data));
+        var data = await handler.HandleAsync(
+            new(null, page, kind, pageSize ?? 30, search?.Trim(), from, until, version),
+            ct
+        );
+        if (pageSize.HasValue)
+            return Ok(ApiResponse<LegalEventPage>.Ok(data));
+        return Ok(ApiResponse<LegalEvent[]>.Ok(data.Items));
     }
 
     /// <summary>Reads a previously effective public contract by its original number.</summary>
@@ -127,12 +149,22 @@ public sealed class LegalController(ICurrentUser currentUser, IWebHostEnvironmen
         if (!env.IsDevelopment())
             return NotFound();
         var result = await handler.HandleAsync(new(kind, false, UserId), ct);
+        if (kind == "terms" && IsStaff)
+        {
+            result = result with
+            {
+                Versions = result
+                    .Versions.Select(v => v with { RequireAcceptance = false })
+                    .ToArray(),
+            };
+        }
         return Ok(ApiResponse<LegalResult>.Ok(result));
     }
 
     /// <summary>Records explicit acceptance of an effective version.</summary>
     /// <remarks>Repeated confirmation preserves the original receipt.</remarks>
     /// <response code="204">Recorded.</response>
+    /// <response code="403">Staff accounts do not accept customer terms.</response>
     /// <response code="409">Version changed.</response>
     [HttpPost("accept"), Authorize(Policy = "ActiveAccount"), RequireSessionCheck]
     public async Task<IActionResult> Accept(
@@ -144,6 +176,8 @@ public sealed class LegalController(ICurrentUser currentUser, IWebHostEnvironmen
     {
         if (!env.IsDevelopment())
             return NotFound();
+        if (kind == "terms" && IsStaff)
+            return Forbid();
         await handler.HandleAsync(new(UserId, kind, request.RevisionId, request.Language), ct);
         return NoContent();
     }
@@ -280,6 +314,35 @@ public sealed class LegalController(ICurrentUser currentUser, IWebHostEnvironmen
             ),
             ct
         );
+        if (request.EffectiveAt != null)
+            await updates.NotifyAsync(request.Destination ?? kind);
+        return NoContent();
+    }
+
+    /// <summary>Pause, resume or revoke a publication.</summary>
+    /// <remarks>Requires fresh staff verification and a reason.</remarks>
+    /// <response code="204">Status updated.</response>
+    /// <response code="409">Invalid transition or stale revision.</response>
+    [
+        HttpPost("status"),
+        RequirePermission(Permission.UserManage),
+        RequireSessionCheck,
+        RequireStaffAction(RequireEnabledPolicy = true)
+    ]
+    public async Task<IActionResult> ChangeStatus(
+        string kind,
+        LegalStatusRequest request,
+        [FromServices] ICommandHandler<ChangeLegalStatusCommand> handler,
+        CancellationToken ct
+    )
+    {
+        if (!env.IsDevelopment())
+            return NotFound();
+        await handler.HandleAsync(
+            new(UserId, kind, request.RevisionId, request.Action, request.Reason, request.Expected),
+            ct
+        );
+        await updates.NotifyAsync(kind);
         return NoContent();
     }
 }

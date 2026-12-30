@@ -1,4 +1,10 @@
-import { EmptyState } from '@/components/ui/feedback/empty-state'
+import { useDebouncedValue } from "@/hooks/useDebouncedValue"
+import { ListFilter, ListSearchInput, ListToolbar } from '@/components/ui/forms/list-toolbar'
+import { Pagination } from '@/components/ui/navigation/pagination'
+import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
+import { paginate } from '@/lib/pagination'
+import { AdminLoadError, EmptyState } from '@/components/ui/feedback/empty-state'
+import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { createPortal, flushSync } from 'react-dom'
 import { useRef, useState, useEffect } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -6,10 +12,11 @@ import { useBlocker, useSearchParams } from 'react-router-dom'
 import {
   BookOpen,
   ArrowLeft,
-  CheckCircle2,
+  FilePlus2,
   ChevronRight,
   CloudUpload,
   RefreshCw,
+  FilterX,
   TriangleAlert,
   Check,
   Download,
@@ -24,13 +31,15 @@ import {
   Save,
   Send,
 } from 'lucide-react'
-import { Records, Register } from '@/features/legal/LegalRecords'
+import { Records, Register, legalFilterHeader, legalFilterProps } from '@/features/legal/LegalRecords'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
 import { useAdminNav } from '@/app/layouts/admin/useAdminNav'
 import { useAuthStore } from '@/features/auth'
 import {
   kinds,
+  legalRefreshOptions,
   readLibrary,
+  legalStatuses,
   standalone,
   type DocumentKey,
   type LibraryItem,
@@ -50,6 +59,7 @@ import { LegalPaper } from '@/features/legal/LegalPaper'
 import { toMarkup, importWord } from '@/features/legal/word'
 import { Button } from '@/components/ui/actions/button'
 import { PageHeader } from '@/components/ui/layout/page-header'
+import { useTranslation } from 'react-i18next'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { DatePicker } from '@/components/ui/forms/date-picker'
 import { formControlClassName } from '@/components/ui/forms/form-control'
@@ -62,13 +72,14 @@ import {
 import { ApiError } from '@/lib/api-client'
 
 const documentAction =
-  'h-11 rounded-lg hover:bg-accent-soft hover:text-accent-text focus-visible:outline-none'
+  'h-11 rounded-lg transition-colors hover:bg-accent! hover:text-on-accent!'
 
 const titles: Record<string, string> = {
   documents: 'Quản lý văn bản',
   appendices: 'Phụ lục hợp đồng',
   versions: 'Lịch sử phiên bản',
   audit: 'Nhật ký thay đổi',
+  consents: 'Lịch sử xác nhận',
   signed: 'Hợp đồng đã ký',
 }
 type Lang = 'vi' | 'en'
@@ -106,20 +117,30 @@ export default function AdminLegalPage() {
   const nav = useAdminNav()
   const scope = useAuthStore((s) => s.sessionScope)
   const [params, setParams] = useSearchParams()
-  const view = params.get('view') ?? 'documents'
+  const requestedView = params.get('view') ?? 'documents'
+  const view = requestedView === 'audit' && params.get('log') === 'consents' ? 'consents' : requestedView
+  const { i18n } = useTranslation()
+  const versions = view === 'versions'
+  const consentLog = view === 'consents'
+  const recordsView = versions || view === 'audit' || consentLog
+  const english = versions && i18n.language.startsWith('en')
   const appendix = view === 'appendices'
   const options = appendix
     ? kinds.filter((k) => ['contract', 'expert-agreement', 'nda'].includes(k))
     : kinds
   const requested = params.get('kind') ?? ''
+  const [editing, setEditing] = useState(false)
   const library = useQuery({
+    ...legalRefreshOptions,
     queryKey: ['private', 'legal-library', scope],
     queryFn: readLibrary,
     enabled: view !== 'signed',
     gcTime: 0,
     retry: false,
   })
+  const receiptKind = consentLog ? options.find((k) => k === requested) : undefined
   const draftKey =
+    !consentLog &&
     !appendix &&
     /^draft-[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(requested)
       ? (requested as DocumentKey)
@@ -132,11 +153,38 @@ export default function AdminLegalPage() {
   const history = useQuery({
     queryKey: ['private', 'legal-history', scope, kind],
     queryFn: () => readLegal(kind, '/history'),
-    enabled: !directory && view !== 'signed',
+    enabled: !directory && view !== 'signed' && !consentLog,
     gcTime: 0,
     retry: false,
-    refetchOnWindowFocus: false,
+    ...legalRefreshOptions,
   })
+  // A scheduled revision can take effect without a new write or hub event.
+  const libraryRows = library.data
+  const historyRows = history.data?.versions
+  const refreshLibrary = library.refetch
+  const refreshHistory = history.refetch
+  useEffect(() => {
+    if (consentLog || view === 'signed') return
+    const schedule = () => {
+      const now = Date.now()
+      let next = Infinity
+      for (const row of [...(libraryRows ?? []), ...(historyRows ?? [])]) {
+        const at = row.effectiveAt && Date.parse(row.effectiveAt)
+        if (at && at > now) next = Math.min(next, at)
+      }
+      if (!Number.isFinite(next)) return
+      timer = setTimeout(() => {
+        if (!document.hidden && Date.now() >= next) {
+          void refreshLibrary()
+          if (!directory) void refreshHistory()
+        }
+        schedule()
+      }, Math.min(next - now + 500, 2_147_483_647))
+    }
+    let timer: ReturnType<typeof setTimeout> | undefined
+    schedule()
+    return () => clearTimeout(timer)
+  }, [consentLog, view, directory, libraryRows, historyRows, refreshLibrary, refreshHistory])
   const back = (
     <Button
       variant="ghost"
@@ -151,62 +199,140 @@ export default function AdminLegalPage() {
     back
   ) : (
     <CustomSelect
-      label="Loại văn bản"
-      className="w-full max-w-lg"
-      triggerLeading={<FileText size={18} />}
-      value={kind}
-      options={options.map((k) => ({ value: k, label: original(k).vi.title }))}
-      onChange={(k) => setParams({ view, kind: k })}
+      label={english ? 'Document type' : 'Loại văn bản'}
+      {...legalFilterProps}
+      value={consentLog ? receiptKind ?? "all" : kind}
+      options={[
+        ...(consentLog ? [{ value: "all", label: "Tất cả văn bản" }] : []),
+        ...options.map((k) => ({ value: k, label: original(k)[english ? 'en' : 'vi'].title })),
+      ]}
+      onChange={(k) => {
+        if (consentLog) {
+          setParams(k === "all" ? { view } : { view, kind: k }, { preventScrollReset: true })
+          return
+        }
+        if (k !== kind) setParams({ view, kind: k }, { preventScrollReset: recordsView })
+      }}
     />
   )
-  const title = titles[view] ?? titles.documents
+  const title = english ? 'Version history' : titles[view] ?? titles.documents
+  const logView = consentLog || view === 'audit'
+  const [filters, setFilters] = useState({ view, requested, search: '', version: '', action: '' })
+  const empty = { view, requested, search: '', version: '', action: '' }
+  const current = filters.view === view && filters.requested === requested ? filters : empty
+  const debounced = useDebouncedValue(current.search.trim())
+  const search = current.search.trim() ? debounced : ''
+  const versionOptions = [...new Set(consentLog
+    ? libraryRows?.filter(item => item.publishedAt && (!receiptKind || item.kind === receiptKind)).map(item => item.version)
+    : historyRows?.map(row => row.version)
+  )].sort((a, b) => b - a)
+  const paramsForLog = new URLSearchParams()
+  if (search) paramsForLog.set('search', search)
+  if (current.version) paramsForLog.set('version', current.version)
+  const queryString = paramsForLog.size ? '&' + paramsForLog.toString() : ''
   const shared = (
-    <PageHeader title={title} actions={view !== 'signed' ? select : null} />
+    <>
+    <PageHeader
+      title={title}
+      actions={view !== 'signed' ? select : null}
+      className={!standalone(kind) ? legalFilterHeader : undefined}
+    />
+    {logView && (
+      <ListToolbar className="mt-5 items-end">
+        <ListSearchInput
+          className="basis-64"
+          placeholder={consentLog ? 'Tìm theo tên người xác nhận' : 'Tìm người thực hiện hoặc lý do thay đổi'}
+          value={current.search}
+          maxLength={150}
+          onChange={(e) => setFilters({ ...current, search: e.target.value })}
+        />
+        {!consentLog && (
+          <ListFilter
+            label="Thao tác"
+            className="w-full sm:w-44 [&>span:first-child]:sr-only"
+            value={current.action}
+            options={[
+              { value: '', label: 'Tất cả thao tác' },
+              { value: 'published', label: 'Công bố' },
+              { value: 'draft', label: 'Lưu nháp' },
+              { value: 'pause', label: 'Tạm dừng' },
+              { value: 'resume', label: 'Khôi phục' },
+              { value: 'revoke', label: 'Thu hồi' },
+            ]}
+            onChange={(action) => setFilters({ ...current, action })}
+          />
+        )}
+        <ListFilter
+          label="Phiên bản"
+          className="w-full sm:w-52 [&>span:first-child]:sr-only"
+          value={current.version}
+          options={[
+            { value: '', label: 'Tất cả phiên bản' },
+            ...versionOptions.map(version => ({ value: String(version), label: 'Phiên bản ' + version })),
+          ]}
+          onChange={(version) => setFilters({ ...current, version })}
+        />
+        <button type="button" title="Xóa bộ lọc" aria-label="Xóa bộ lọc"
+          className="bg-paper border-border-control text-fg-muted hover:bg-accent hover:border-accent grid size-11 cursor-pointer place-items-center rounded-lg border transition-colors hover:text-white"
+          onClick={() => {
+            setFilters(empty)
+            if (consentLog && receiptKind) setParams({ view }, { preventScrollReset: true })
+          }}>
+          <FilterX size={18} />
+        </button>
+      </ListToolbar>
+    )}
+    </>
   )
   return (
     <AdminLayout {...nav} section="legal" activeView={view} breadcrumb={title}>
       {directory ? (
         <Library
           items={library.data}
-          failed={library.isError}
+          failed={library.isError && !library.data}
+          busy={library.isFetching}
           retry={() => void library.refetch()}
         />
       ) : view === 'signed' ? (
         <Register />
-      ) : history.isError ? (
+      ) : consentLog ? (
         <>
           {shared}
-          <div className="paper mt-5 p-6">
-            <Button variant="outline" onClick={() => history.refetch()}>
-              Không tải được văn bản. Thử lại
-            </Button>
+          <Register key={(receiptKind ?? "all") + queryString} filters={queryString} audit kind={receiptKind} />
+        </>
+      ) : history.isError && !history.data ? (
+        <>
+          {shared}
+          <div className="bg-paper border-border-subtle mt-5 rounded-xl border py-4">
+            <AdminLoadError
+              title="Không tải được văn bản"
+              busy={history.isFetching}
+              retry={() => void history.refetch()}
+            />
           </div>
         </>
       ) : !history.data ? (
         <>
           {shared}
-          <p role="status" className="mt-5">
-            Đang tải văn bản…
-          </p>
+          {recordsView ? (
+            <div
+              className="bg-paper border-border-subtle mt-5 overflow-hidden rounded-xl border motion-safe:animate-fade motion-safe:[animation-delay:120ms]"
+            >
+              <table className="w-full table-fixed">
+                <tbody>
+                  <SkeletonRows cols={versions ? 2 : 5} rows={versions ? 7 : 4} />
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p role="status" className="mt-5">
+              Đang tải văn bản…
+            </p>
+          )}
         </>
       ) : view === 'audit' || view === 'versions' ? (
         <>
           {shared}
-          {library.data
-            ?.filter((d) => d.appliedTo === kind)
-            .map((d) => (
-              <Button
-                key={d.id}
-                className="mt-3 max-w-full"
-                variant="ghost"
-                onClick={() => setParams({ view, kind: d.kind })}
-              >
-                <History size={16} />
-                <span className="truncate">
-                  Bản nháp trước khi công bố · {d.title} · {stamp(d.createdAt)}
-                </span>
-              </Button>
-            ))}
           {appliedTo && (
             <Button
               className="mt-3"
@@ -217,21 +343,33 @@ export default function AdminLegalPage() {
               Lịch sử công bố
             </Button>
           )}
-          <Records
-            key={kind + view}
-            kind={kind}
-            data={history.data}
-            audit={view === 'audit'}
-          />
+          <div key={kind + view + params.get('revision')} className="motion-safe:animate-enter">
+            <Records key={logView ? queryString + current.action : view} filters={{ search, version: current.version, action: current.action }} kind={kind} data={history.data} audit={view === 'audit'} revision={params.get('revision')} />
+          </div>
+          {!versions && library.data
+            ?.filter((d) => d.appliedTo === kind)
+            .map((d) => (
+              <Button
+                key={d.id}
+                className="mt-3 max-w-full text-sm"
+                variant="ghost"
+                onClick={() => setParams({ view, kind: d.kind })}
+              >
+                <History size={16} />
+                <span className="truncate">
+                  Xem bản nháp gốc · {stamp(d.createdAt)}
+                </span>
+              </Button>
+            ))}
         </>
-      ) : appliedTo ? (
+      ) : appliedTo && !editing ? (
         <div className="paper p-5">
           {back}
           <Button onClick={() => setParams({ kind: appliedTo })}>
             Mở văn bản đã công bố
           </Button>
         </div>
-      ) : appendix &&
+      ) : appendix && !editing &&
         !history.data.versions[0]?.publishedAt &&
         !history.data.versions[0]?.appendixTo ? (
         <>
@@ -257,6 +395,7 @@ export default function AdminLegalPage() {
           importing={params.get('action') === 'upload'}
           kind={kind}
           initial={history.data}
+          onEditing={setEditing}
           appendix={appendix}
         />
       )}
@@ -268,10 +407,12 @@ function Library({
   items,
   failed,
   retry,
+  busy,
 }: {
   items?: LibraryItem[]
   failed: boolean
   retry: () => void
+  busy: boolean
 }) {
   const [, go] = useSearchParams()
   const create = (upload: boolean) =>
@@ -279,7 +420,18 @@ function Library({
       kind: 'draft-' + crypto.randomUUID(),
       ...(upload ? { action: 'upload' } : {}),
     })
-  const active = items?.filter((d) => !d.appliedTo)
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState('')
+  const [page, setPage] = useState(1)
+  const [size, setSize] = useState(12)
+  const search = query.trim().toLocaleLowerCase('vi')
+  const matches = items?.filter((item) => {
+    if (item.appliedTo) return false
+    if (status && status !== item.status) return false
+    return item.title.toLocaleLowerCase('vi').includes(search)
+  })
+  const library = paginate(matches ?? [], page - 1, size)
+
   return (
     <>
       <PageHeader
@@ -301,56 +453,119 @@ function Library({
           </>
         }
       />
-      <section className="paper divide-border mt-5 divide-y">
+      <ListToolbar className="mt-6 mb-5">
+        <ListSearchInput
+          label="Tìm văn bản"
+          placeholder="Tìm theo tên văn bản"
+          className="min-w-0 flex-1 sm:min-w-60"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setPage(1)
+          }}
+        />
+        <ListFilter
+          label="Trạng thái"
+          className="w-full sm:w-56 [&>span:first-child]:sr-only"
+          value={status}
+          onChange={(value) => {
+            setStatus(value)
+            setPage(1)
+          }}
+          options={[
+            { value: '', label: 'Tất cả trạng thái' },
+            ...Object.entries(legalStatuses).map(([value, labels]) => ({ value, label: labels[0] })),
+          ]}
+        />
+      </ListToolbar>
+      <section aria-label="Thư viện văn bản" className="@container">
         {failed ? (
-          <Button variant="outline" className="m-4" onClick={retry}>
-            Không tải được danh sách. Thử lại
-          </Button>
-        ) : !active ? (
-          <p role="status" className="p-6">
-            Đang tải văn bản…
-          </p>
-        ) : !active.length ? (
+          <AdminLoadError title="Không tải được danh sách văn bản" busy={busy} retry={retry} />
+        ) : !matches ? (
+          <p role="status" className="p-6">Đang tải văn bản…</p>
+        ) : !library.total ? (
           <EmptyState
             appearance="accent"
-            title="Chưa có văn bản nào được lưu"
+            title={search || status ? 'Không có văn bản phù hợp' : 'Chưa có văn bản nào được lưu'}
+            actions={(search || status) && (
+              <Button onClick={() => {
+                setQuery('')
+                setStatus('')
+                setPage(1)
+              }}>Xóa bộ lọc</Button>
+            )}
           />
         ) : (
-          active.map((d) => (
-            <button
-              key={d.id}
-              className="motion-interactive hover:bg-surface-muted flex w-full items-center gap-4 p-5 text-left"
-              onClick={() => go({ kind: d.kind })}
-            >
-              <FileText size={21} className="text-accent-text shrink-0" />
-              <span className="min-w-0 flex-1 font-semibold break-words">
-                {d.title}
-              </span>
-              <span className="hidden max-w-52 shrink-0 text-sm lg:block">
-                {standalone(d.kind) ? 'Chưa gán' : original(d.kind).vi.title}
-              </span>
-              <span className="text-text-muted hidden text-sm sm:block">
-                v{d.version} · {stamp(d.createdAt)}
-              </span>
-              <span
-                className={
-                  'rounded-md px-2 py-1 text-sm ' +
-                  (d.publishedAt
-                    ? 'bg-surface-muted'
-                    : 'bg-accent-soft text-accent-text')
-                }
-              >
-                {d.publishedAt ? 'Đã công bố' : 'Bản nháp'}
-              </span>
-              <ChevronRight size={16} />
-            </button>
-          ))
+          <>
+            <ul className="grid grid-cols-1 gap-5 @min-[32rem]:grid-cols-2 @min-[49rem]:grid-cols-3 @min-[66rem]:grid-cols-4">
+              {library.rows.map((d) => (
+                <li key={d.id} className="min-w-0">
+                  <button
+                    type="button"
+                    title={d.title}
+                    className="group bg-paper border-border-subtle hover:border-accent/40 focus-visible:outline-accent flex h-full w-full cursor-pointer flex-col overflow-hidden rounded-xl border text-left shadow-sm transition-shadow hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2"
+                    onClick={() => go(
+                      d.publishedAt && items?.some((item) => item.kind === d.kind && item.version > d.version)
+                        ? { view: 'versions', kind: d.kind, revision: d.id }
+                        : { kind: d.kind }
+                    )}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`relative flex aspect-[4/3] w-full items-end justify-center overflow-hidden ${d.status === 'revoked' || d.status === 'replaced' ? 'bg-sunken' : d.status === 'active' ? 'bg-[#d8e8e4]' : 'bg-[#f2e5d9]'}`}
+                    >
+                      <span className="absolute bottom-[-7%] h-[88%] w-[65%] rotate-6 rounded-t bg-white/60 shadow-sm" />
+                      <span className="relative flex h-[86%] w-[68%] flex-col items-center gap-3 rounded-t bg-white px-[6%] pt-[7%] text-center shadow-lg transition-transform duration-300 ease-out group-hover:-translate-y-1 motion-reduce:transition-none">
+                        <FileText size={21} className="text-accent-text shrink-0" />
+                        <span className="line-clamp-3 font-serif text-xs leading-relaxed font-semibold text-stone-800">{d.title}</span>
+                        <span className="w-full border-y border-stone-200 py-1 before:block before:border-t before:border-stone-200" />
+                        <span className="w-2/3 self-start border-t border-stone-200" />
+                      </span>
+                    </span>
+                    <span className="flex w-full flex-1 flex-col gap-2 p-4">
+                      <span className="flex items-center justify-between gap-2 text-xs font-medium">
+                        <span className={`rounded-md px-2 py-1 ${d.status === 'revoked' ? 'bg-red-50 text-red-800' : d.status === 'paused' ? 'bg-amber-50 text-amber-900' : d.status === 'replaced' ? 'bg-sunken text-fg-muted' : d.status === 'active' ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent-text'}`}>
+                          {legalStatuses[d.status][0]}
+                        </span>
+                        <span className="text-fg-muted">Phiên bản {d.version}</span>
+                      </span>
+                      <span className="text-fg-strong group-hover:text-accent-text line-clamp-3 text-sm leading-relaxed font-semibold break-words">{d.title}</span>
+                      <span className="text-fg-muted line-clamp-2 text-xs">{standalone(d.kind) ? 'Chưa gán' : original(d.kind).vi.title}</span>
+                      <span className="mt-auto pt-2">
+                        <span className="border-border-subtle text-fg-muted flex items-center justify-between border-t pt-3 text-xs tabular-nums">
+                          <time dateTime={d.createdAt}>Tạo lúc {stamp(d.createdAt)}</time>
+                          <ChevronRight size={16} aria-hidden className="text-accent-text" />
+                        </span>
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {library.total > 12 && (
+              <div className="mt-5">
+                <Pagination
+                  label="Phân trang văn bản"
+                  page={library.pageIndex + 1}
+                  pageSize={size}
+                  total={library.total}
+                  pageSizeOptions={[12, 24, 48]}
+                  onPageChange={setPage}
+                  onPageSizeChange={(value) => {
+                    setSize(value)
+                    setPage(1)
+                  }}
+                />
+              </div>
+            )}
+          </>
         )}
       </section>
     </>
   )
 }
 export function Editor({
+  onEditing,
   items,
   importing,
   kind,
@@ -362,6 +577,7 @@ export function Editor({
   items?: LibraryItem[]
   importing?: boolean
   kind: DocumentKey
+  onEditing?: (editing: boolean) => void
   initial: Snapshot
   appendix: boolean
   selector: React.ReactNode
@@ -393,6 +609,7 @@ export function Editor({
     importing && !head ? 'import' : null
   )
   const [dirty, mark] = useState(false)
+  const [creatingVersion, setCreatingVersion] = useState(false)
   const [printing, setPrinting] = useState(false)
   useEffect(() => {
     const prepare = () => flushSync(() => setPrinting(true))
@@ -439,7 +656,9 @@ export function Editor({
     show(null)
     setCandidate(null)
   }
-  const days = fee ? 20 : 7
+  const standardDays = 7
+  const feeChangeDays = 20
+  const days = fee ? feeChangeDays : standardDays
   const last =
     target?.effectiveAt ??
     snapshot.versions.find((v) => v.effectiveAt)?.effectiveAt
@@ -500,6 +719,7 @@ export function Editor({
       setSnapshot(data)
       setCopy(current.copy)
       setAdding(false)
+      setCreatingVersion(false)
       mark(false)
       refresh((x) => x + 1)
       show(null)
@@ -511,7 +731,7 @@ export function Editor({
       setNotice(
         publish
           ? 'Đã công bố phiên bản thử nghiệm.'
-          : 'Đã lưu bản nháp v' + current.version + '.'
+          : 'Đã lưu bản nháp phiên bản ' + current.version + '.'
       )
       void client.invalidateQueries({ queryKey: ['legal', kind] })
       void client.invalidateQueries({ queryKey: ['private', 'legal-history'] })
@@ -559,6 +779,7 @@ export function Editor({
       (lang === 'vi' ? v.sourceViId : v.sourceEnId) === sources[lang]
   )
   const published = !!head?.publishedAt
+  const readOnly = published && !creatingVersion && !adding
   const label = standalone(kind)
     ? text.title || 'Văn bản mới'
     : original(kind)[lang].title
@@ -569,12 +790,55 @@ export function Editor({
     text.sections.some((section) => section.body.trim())
   )
   const locked = busy || mutation.isPending
+  const editing = dirty || locked || creatingVersion || !!dialog || printing
+  useEffect(() => {
+    onEditing?.(editing)
+    return () => onEditing?.(false)
+  }, [editing, onEditing])
+
+  // Only adopt fresh server snapshots when no local work is in progress.
+  const lastInitial = useRef(initial)
+  useEffect(() => {
+    if (editing || lastInitial.current === initial) return
+    lastInitial.current = initial
+    const next = initial.versions[0]
+    if (!next || (head && next.version < head.version)) return
+    setSnapshot(initial)
+    if (adding || next === head) return
+    setCopy(next.copy)
+    setSources({ vi: next.sourceViId, en: next.sourceEnId })
+    refresh((x) => x + 1)
+  }, [initial, editing, adding, head])
   return (
     <>
       <PageHeader
         title={title}
-        help="Chọn “Tải tệp lên” để thay nội dung đang soạn. Lưu nháp để giữ tệp gốc cùng phiên bản."
+        badge={readOnly && head && (
+          <span className={`ml-1 inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-sm font-medium ${
+            head.status === 'active' ? 'bg-success-soft text-success'
+              : head.status === 'scheduled' ? 'bg-blue-50 text-blue-800'
+              : head.status === 'paused' ? 'bg-amber-50 text-amber-900'
+              : head.status === 'revoked' ? 'bg-danger-soft text-danger'
+              : 'bg-sunken text-fg-muted'
+          }`}>
+            <span aria-hidden className="size-1.5 rounded-full bg-current" />
+            {legalStatuses[head.status][0]}
+          </span>
+        )}
+        help={readOnly
+          ? 'Văn bản đã công bố chỉ cho phép xem. Chọn “Tạo phiên bản mới” để soạn bản nháp từ nội dung này.'
+          : 'Chọn “Tải tệp lên” để thay nội dung đang soạn. Lưu nháp để giữ tệp gốc cùng phiên bản.'}
         actions={
+          readOnly ? (
+            <Button
+              className="h-11 gap-2.5 rounded-lg px-4 font-semibold shadow-sm hover:shadow-md motion-safe:transition-[background-color,box-shadow,transform] motion-safe:active:scale-[0.98]"
+              disabled={locked}
+              onClick={() => setCreatingVersion(true)}
+            >
+              <FilePlus2 size={18} aria-hidden />
+              Tạo phiên bản mới
+            </Button>
+          ) : (
           <>
             <Button
               variant="outline"
@@ -585,20 +849,15 @@ export function Editor({
               <FileUp size={17} />
               Tải tệp lên
             </Button>
-            {dirty || !head ? (
+            {dirty || !head || creatingVersion || adding ? (
               <Button
                 className="h-11 min-w-32 rounded-lg"
-                disabled={locked}
+                disabled={locked || (published && !dirty)}
                 onClick={() => show('save')}
               >
                 <Save size={17} />
                 Lưu nháp
               </Button>
-            ) : published ? (
-              <span className="text-success inline-flex h-11 items-center gap-2 text-sm font-medium">
-                <CheckCircle2 size={17} />
-                Đã công bố
-              </span>
             ) : (
               <Button
                 className="h-11 min-w-32 rounded-lg"
@@ -613,6 +872,7 @@ export function Editor({
               </Button>
             )}
           </>
+          )
         }
       />
       <div className="my-5 flex flex-wrap items-end gap-3">
@@ -635,16 +895,10 @@ export function Editor({
             }
             aria-expanded={side}
             aria-controls="legal-details"
-            className={
-              documentAction +
-              ' group aria-expanded:bg-accent-soft aria-expanded:text-accent-text aria-expanded:hover:bg-accent/15 w-11'
-            }
+            className={documentAction + ' w-11'}
             onClick={() => toggleSide(!side)}
           >
-            <PanelRight
-              size={19}
-              className="transition-transform duration-[var(--motion-feedback)] ease-[var(--motion-ease-enter)] group-hover:scale-110 motion-reduce:transition-none [&_path]:transition-transform [&_path]:duration-[var(--motion-feedback)] group-aria-[expanded=false]:[&_path]:translate-x-[4px] motion-reduce:[&_path]:transition-none"
-            />
+            <PanelRight size={19} aria-hidden="true" />
           </Button>
         </div>
       </div>
@@ -667,6 +921,9 @@ export function Editor({
               </div>,
               document.body
             )}
+          {readOnly ? (
+            <LegalPaper label={label} html={toMarkup(text)} />
+          ) : (
           <WordEditor
             key={lang + key}
             value={text}
@@ -676,6 +933,7 @@ export function Editor({
               mark(true)
             }}
           />
+          )}
         </div>
         <aside
           id="legal-details"
@@ -689,10 +947,10 @@ export function Editor({
             <section className="paper p-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold">
-                  Phiên bản {head ? 'v' + head.version : ''}
+                  {`Phiên bản ${(head?.version ?? 1) + (published && (creatingVersion || adding) ? 1 : 0)}`}
                 </h2>
                 <span className="bg-accent-soft text-accent-text rounded-md px-2 py-1 text-xs font-semibold">
-                  {dirty
+                  {creatingVersion && !dirty ? 'Đang soạn' : dirty
                     ? 'Chưa lưu'
                     : adding
                       ? 'Phụ lục'
@@ -700,19 +958,17 @@ export function Editor({
                         ? 'Mặc định'
                         : !published
                           ? 'Bản nháp'
-                          : snapshot.currentId === head.id
-                            ? 'Hiện hành'
-                            : 'Đã công bố'}
+                          : legalStatuses[head.status][0]}
                 </span>
               </div>
               <div className="my-4 space-y-3 text-sm">
-                {head && (
+                {head && !creatingVersion && !adding && (
                   <p className="flex justify-between gap-2">
                     <span>Cập nhật</span>
                     {stamp(head.createdAt)}
                   </p>
                 )}
-                {head?.effectiveAt && (
+                {head?.effectiveAt && !creatingVersion && !adding && (
                   <p className="flex justify-between gap-2">
                     <span>Hiệu lực</span>
                     {stamp(head.effectiveAt)}
@@ -782,7 +1038,7 @@ export function Editor({
                 )}
               </div>
             </section>
-            {snapshot.versions.length > 1 && !adding && (
+            {snapshot.versions.length > 1 && !adding && !readOnly && (
               <section className="paper p-4">
                 <h2 className="mb-3 font-semibold">Mở phiên bản cũ</h2>
                 <CustomSelect
@@ -790,7 +1046,7 @@ export function Editor({
                   value=""
                   options={snapshot.versions.slice(1).map((v) => ({
                     value: v.id,
-                    label: 'v' + v.version + ' · ' + stamp(v.createdAt),
+                    label: 'Phiên bản ' + v.version + ' · ' + stamp(v.createdAt),
                   }))}
                   placeholder="Chọn phiên bản"
                   onChange={(id) => {
@@ -940,6 +1196,11 @@ export function Editor({
       {(dialog === 'save' || dialog === 'publish') && (
         <Modal
           title={dialog === 'save' ? 'Lưu bản nháp' : 'Công bố văn bản'}
+          titleAddon={dialog === 'publish' && (
+            <HelpTip label="Công bố văn bản">
+              Văn bản được công bố ngay khi bạn xác nhận và bắt đầu áp dụng từ 00:00 ngày hiệu lực theo giờ Việt Nam.
+            </HelpTip>
+          )}
           onClose={close}
           preventClose={mutation.isPending}
           footer={
@@ -959,6 +1220,13 @@ export function Editor({
                 }
                 onClick={() => mutation.mutate(dialog === 'publish')}
               >
+                {mutation.isPending ? (
+                  <LoaderCircle size={16} aria-hidden className="animate-spin motion-reduce:animate-none" />
+                ) : dialog === 'save' ? (
+                  <Save size={16} aria-hidden />
+                ) : (
+                  <Send size={16} aria-hidden />
+                )}
                 {mutation.isPending
                   ? 'Đang xử lý…'
                   : dialog === 'save'
@@ -968,16 +1236,28 @@ export function Editor({
             </>
           }
         >
-          <div className="mt-5 space-y-5">
-            <div className="bg-surface-muted rounded-lg p-4 font-medium">
-              {text.title || label}
+          <div className="mt-4 space-y-4">
+            <div className="bg-surface-muted flex items-center gap-3 rounded-xl p-3">
+              <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-lg">
+                <FileText size={20} aria-hidden />
+              </span>
+              <span className="text-fg-strong min-w-0 text-sm leading-relaxed font-semibold break-words">
+                {text.title || label}
+              </span>
             </div>
             {dialog === 'save' && !ready && (
               <p>Cần điền tiêu đề và nội dung để lưu.</p>
             )}
             {dialog === 'publish' && independent && (
               <>
+                <div className="flex items-center gap-1.5 text-sm font-semibold">
+                  Nơi áp dụng <span className="text-accent-text" aria-hidden>*</span>
+                  <HelpTip label="Nơi áp dụng">
+                    Chọn mục trên nền tảng mà văn bản này sẽ thay thế khi có hiệu lực. Nếu mục đó đang có bản nháp, hãy xử lý bản nháp trước.
+                  </HelpTip>
+                </div>
                 <CustomSelect
+                  className="-mt-2 [&>span:first-child]:sr-only"
                   label="Nơi áp dụng"
                   placeholder="Chọn văn bản trên nền tảng"
                   value={destination}
@@ -991,42 +1271,62 @@ export function Editor({
                   }}
                 />
                 {target && (
-                  <p role="status">
+                  <p role="status" className="text-sm leading-relaxed break-words">
                     {target.publishedAt
                       ? 'Bản mới sẽ thay thế khi có hiệu lực'
                       : 'Nơi này đang có bản nháp. Hãy xử lý bản nháp trước khi công bố.'}{' '}
-                    · {target.title} (v{target.version})
+                    · {target.title} (phiên bản {target.version})
                   </p>
                 )}
               </>
             )}
             {dialog === 'publish' && (
               <>
-                <label className="flex items-center gap-2">
-                  <input
-                    className="accent-accent size-4"
-                    type="checkbox"
-                    checked={fee}
-                    onChange={(e) => setFee(e.target.checked)}
-                  />
-                  Thay đổi phí nền tảng
-                </label>
-                <label className="flex items-center gap-2">
-                  <input
-                    className="accent-accent size-4"
-                    type="checkbox"
-                    checked={required}
-                    onChange={(e) => setRequired(e.target.checked)}
-                  />
-                  Yêu cầu xác nhận lại khi có hiệu lực
-                </label>
+                <div className="border-border-subtle divide-border-subtle divide-y overflow-hidden rounded-xl border text-sm">
+                  <div className="flex items-center gap-2 px-3 transition-colors has-checked:bg-accent-soft">
+                    <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 py-2">
+                      <input
+                        className="app-custom-checkbox shrink-0"
+                        type="checkbox"
+                        checked={fee}
+                        onChange={(e) => setFee(e.target.checked)}
+                      />
+                      Thay đổi phí nền tảng
+                    </label>
+                    <HelpTip label="Thay đổi phí nền tảng">
+                      Chọn khi phiên bản này điều chỉnh phí. Thời gian chờ tối thiểu tăng từ {standardDays} lên {feeChangeDays} ngày.
+                    </HelpTip>
+                  </div>
+                  <div role="radiogroup" aria-label="Cách áp dụng văn bản" className="flex flex-wrap items-center gap-x-4 px-3">
+                    {[false, true].map((value) => (
+                      <label key={String(value)} className="flex min-h-11 cursor-pointer items-center gap-2 py-2">
+                        <input
+                          className="accent-accent size-4"
+                          type="radio"
+                          name="acceptanceMode"
+                          checked={required === value}
+                          onChange={() => setRequired(value)}
+                        />
+                        {value ? 'Yêu cầu người dùng đồng ý' : 'Chỉ thông báo'}
+                      </label>
+                    ))}
+                    <HelpTip label="Cách áp dụng văn bản">
+                      Văn bản có hiệu lực đúng lịch. Nếu cần sự đồng ý, hệ thống ghi nhận riêng từng tài khoản từ ngày có hiệu lực.
+                    </HelpTip>
+                  </div>
+                </div>
                 <div>
-                  <label
-                    className="mb-2 block font-medium"
-                    htmlFor="legal-date"
-                  >
-                    Ngày hiệu lực (UTC+7)
-                  </label>
+                  <div className="mb-2 flex flex-wrap items-center gap-1.5 text-sm">
+                    <label className="font-semibold" htmlFor="legal-date">
+                      Ngày hiệu lực <span aria-hidden className="text-accent-text">*</span>
+                    </label>
+                    <HelpTip label="Ngày hiệu lực">
+                      Theo giờ Việt Nam (UTC+7), ngày hiệu lực phải cách thời điểm công bố ít nhất {days} ngày và sau ngày hiệu lực của phiên bản trước.
+                    </HelpTip>
+                    <span aria-live="polite" className="text-accent-text ml-auto text-xs font-medium tabular-nums">
+                      Sớm nhất {min.split('-').reverse().join('/')}
+                    </span>
+                  </div>
                   <DatePicker
                     key={min}
                     initialDate={min}
@@ -1038,19 +1338,23 @@ export function Editor({
                     name="effectiveAt"
                     floating
                   />
-                  <p className="mt-2 text-sm">
-                    Công bố ngay trên local. Ngày hiệu lực phải cách thời điểm
-                    công bố ít nhất {days} ngày và sau phiên bản trước.
-                  </p>
+                  {date && date < min && (
+                    <p role="alert" className="text-danger mt-2 text-sm">Hãy chọn lại ngày hiệu lực từ mốc sớm nhất ở trên.</p>
+                  )}
                 </div>
               </>
             )}
-            <label className="block font-medium">
-              Lý do thay đổi
+            <label className="block text-sm">
+              <span className="flex items-center justify-between gap-3">
+                <span className="font-semibold">Lý do thay đổi <span className="text-accent-text" aria-hidden>*</span></span>
+                <span aria-hidden className="text-fg-muted text-xs tabular-nums">{reason.length}/500</span>
+              </span>
               <textarea
-                className={formControlClassName + ' mt-2'}
+                className={formControlClassName + ' mt-2 min-h-20 resize-y rounded-xl! font-normal outline-none! transition-shadow focus:border-accent! focus:ring-3! focus:ring-accent/15!'}
+                placeholder="Ví dụ: Cập nhật điều khoản thanh toán"
+                required
                 maxLength={500}
-                rows={3}
+                rows={dialog === 'publish' ? 2 : 3}
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
               />
