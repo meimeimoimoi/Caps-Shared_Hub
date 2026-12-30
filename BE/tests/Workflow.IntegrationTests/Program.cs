@@ -81,7 +81,19 @@ var events = new RecordingEvents();
 var services = new ServiceCollection()
     .AddLogging(x => x.AddConsole().SetMinimumLevel(LogLevel.Warning))
     .AddSingleton(TimeProvider.System)
-    .AddSingleton(new WorkflowContentProtection(new EphemeralDataProtectionProvider()))
+    // Kept between runs: a reused local test database still holds rows protected by an earlier run (CI starts empty).
+    // Same application name as the service, so a workflow host given this key ring reads the test rows too
+    .AddSingleton(
+        new WorkflowContentProtection(
+            DataProtectionProvider.Create(
+                new DirectoryInfo(
+                    Environment.GetEnvironmentVariable("WORKFLOW_TEST_KEYS")
+                        ?? Path.Combine(Path.GetTempPath(), "caps-workflow-test-keys")
+                ),
+                builder => builder.SetApplicationName("caps-workflow-content")
+            )
+        )
+    )
     .AddSingleton(WorkCalendar.WeekendsOnly)
     .AddSingleton<IReviewCaseEvents>(events)
     .AddDbContext<WorkflowDbContext>(o =>
@@ -816,6 +828,22 @@ await using (var scope = services.CreateAsyncScope())
         silentClaim is { Status: CompensationClaim.Negotiating, ExpertReply: null, Agreed: null },
         "an unanswered claim goes to the negotiation without an answer"
     );
+
+    // 2026-12-30: when the 30 days end the admin hears it once; the claim stays open for a human to close
+    await db
+        .CompensationClaims.Where(x => x.Id == running.Id)
+        .ExecuteUpdateAsync(x => x.SetProperty(c => c.NegotiateBy, now.AddMinutes(-1)));
+    await job.RunOnceAsync(CancellationToken.None);
+    await job.RunOnceAsync(CancellationToken.None);
+    db.ChangeTracker.Clear();
+    Check(
+        await db.ReviewStatusHistories.CountAsync(x =>
+            x.ReviewCaseId == running.ReviewCaseId && x.ToStatus == ReviewCase.ClaimNegotiationEnded
+        ) == 1
+            && (await db.CompensationClaims.SingleAsync(x => x.Id == running.Id)).Status
+                == CompensationClaim.Negotiating,
+        "the admin is told once that a claim's 30 days ended, and the claim stays open"
+    );
 }
 
 // The cases a locked expert leaves behind
@@ -840,17 +868,18 @@ await using (var scope = services.CreateAsyncScope())
     await db.SaveChangesAsync();
 
     var reports = new ExpertReportRepository(db);
-    var left = await reports.ListStuckAsync(expertUser, CancellationToken.None);
-    var report = stuck.ReportLockedExpert(admin, now);
-    reports.Add(report);
+    var left = await reports.ListStuckAsync(
+        expertUser,
+        ReviewCase.ClosedWhenExpertLocked,
+        CancellationToken.None
+    );
+    stuck.CloseForLockedExpert(admin, null, now);
     await db.SaveChangesAsync();
-    var filed = await reports.ListAsync(true, CancellationToken.None);
     Check(
         left.Any(x => x.Id == stuck.Id)
             && left.All(x => x.Id != ended.Id)
-            && filed.Single(x => x.Report.Id == report.Id) is var row
-            && row.Case.RefundableBy(row.Report),
-        "a locked expert's running case is reported and can be refunded from the report"
+            && stuck.DeclineReason == ReviewCase.ExpertLocked,
+        "a locked expert's open case is found and closed with a full refund"
     );
 }
 
