@@ -133,8 +133,8 @@ export function StaffVerificationDialog() {
                   )
                 : recovery
                   ? t(
-                      recovery.includes('/')
-                        ? 'confirmApproval'
+                      recovery.endsWith('/reject')
+                        ? 'rejectPrompt'
                         : 'recoveryHelp'
                     )
                   : t('actionPrompt')}

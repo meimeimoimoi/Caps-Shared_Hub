@@ -202,7 +202,7 @@ apiClient.interceptors.response.use(
           }
           if (config.data != null && typeof config.data !== 'string') throw new Error('Unsupported request body')
           const fingerprint = await staffFingerprint(method, target, config.data ?? '')
-          const proof = await staffPasskey(apiClient.post.bind(apiClient), { fingerprint })
+          const { proof } = await staffPasskey(apiClient.post.bind(apiClient), { fingerprint })
           if (!proof) throw new Error('No action proof')
           config.headers.set('X-Caps-Staff-Proof', proof)
           return apiClient(config)

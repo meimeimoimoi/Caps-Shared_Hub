@@ -1,3 +1,4 @@
+import type { BackendAuthPayload } from '@/features/auth/api/authApi'
 import { waitForDevice } from './staff-prompt'
 
 type StaffOptions = {
@@ -5,7 +6,7 @@ type StaffOptions = {
   options: PublicKeyCredentialCreationOptionsJSON | PublicKeyCredentialRequestOptionsJSON
 }
 
-type StaffPost = <T>(path: string, body: unknown) => Promise<{ data: { data: T } }>
+type StaffPost = <T>(path: string, body: unknown, config?: { withCredentials: boolean }) => Promise<{ data: { data: T } }>
 
 const root = '/api/v1/auth/staff-verification'
 
@@ -21,22 +22,26 @@ export async function staffPasskey(
       )
     : undefined
   // Prefer the current device without excluding other authenticators.
-  if (creation && !options.addDevice) Object.assign(creation, { hints: ['client-device'] })
+  const preference = { hints: ['client-device'] }
+  if (creation && !options.addDevice) Object.assign(creation, preference)
   const credential = await waitForDevice(() => creation
     ? navigator.credentials.create({
         publicKey: creation,
       })
     : navigator.credentials.get({
-        publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(
-          ceremony.options as PublicKeyCredentialRequestOptionsJSON,
-        ),
+        publicKey: {
+          ...preference,
+          ...PublicKeyCredential.parseRequestOptionsFromJSON(
+            ceremony.options as PublicKeyCredentialRequestOptionsJSON,
+          ),
+        },
       }))
   if (!(credential instanceof PublicKeyCredential)) throw new Error('Passkey verification cancelled')
-  const completion = await post<{ proof?: string }>(`${root}/finish`, {
+  const completion = await post<{ proof?: string; session?: BackendAuthPayload | null }>(`${root}/finish`, {
     challenge: ceremony.id,
     credential: credential.toJSON(),
-  })
-  return completion.data.data.proof
+  }, { withCredentials: true })
+  return completion.data.data
 }
 
 async function digest(value: string) {

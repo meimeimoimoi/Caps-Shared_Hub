@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { AuthBrandHeader } from '@/components/auth/AuthBrandHeader'
 import {
   CARD_CLASS,
@@ -9,6 +10,7 @@ import { useTranslation } from 'react-i18next'
 import { VideoBackground } from '@/components/auth/VideoBackground'
 import { LanguageToggle } from '@/components/ui/layout/language-toggle'
 import { StaffPasskeyPanel } from '@/features/auth/components/StaffPasskeyPanel'
+import { hasAnyPermission, Permission } from '@/features/auth'
 import { useAuth } from '@/features/auth/hooks/useAuth'
 import { useStaffState } from '@/features/auth/hooks/useStaffState'
 import { staffHomePath } from '@/features/auth/utils/permissions'
@@ -21,10 +23,11 @@ export default function StaffSignInPage() {
   const { state } = useLocation()
   const home = user && staffHomePath(user)
   const verification = useStaffState(!!home && isAuthenticated)
+  const [backupMode, setBackupMode] = useState(false)
   const title =
     verification.data === 'ENROLL'
       ? t('staffVerification.firstTime')
-      : verification.data === 'RECOVER'
+      : verification.data === 'RECOVER' || backupMode
         ? t('staffVerification.recovery')
         : t('staffVerification.title')
   usePageTitle(title)
@@ -66,7 +69,11 @@ export default function StaffSignInPage() {
             {t('staffVerification.verifying')}
           </p>
         ) : (
-          <StaffPasskeyPanel signIn systemAdmin={false} />
+          <StaffPasskeyPanel
+            signIn
+            onBackupMode={setBackupMode}
+            systemAdmin={hasAnyPermission(user, [Permission.UserManage])}
+          />
         )}
         {error && (
           <p className="text-center text-red-200" role="alert">
@@ -74,7 +81,11 @@ export default function StaffSignInPage() {
           </p>
         )}
         <button
-          className={cn(SECONDARY_BUTTON_CLASS, 'mt-5')}
+          className={
+            backupMode
+              ? 'mx-auto mt-4 block text-sm text-white/75 hover:text-white hover:underline'
+              : cn(SECONDARY_BUTTON_CLASS, 'mt-5')
+          }
           onClick={() => void logout()}
         >
           {t('common:actions.signOut')}

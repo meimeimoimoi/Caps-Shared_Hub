@@ -1,3 +1,6 @@
+import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { toUser } from '../api/authApi'
+import { useAuthStore } from '../store/authStore'
 import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
@@ -5,9 +8,12 @@ import {
 import { CodeBoxes } from '@/components/auth/EmailCodeField'
 import { useState, useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useMatch } from 'react-router-dom'
+import { useMatch, useLocation } from 'react-router-dom'
 import {
   ChevronDown,
+  Copy,
+  Check,
+  ArrowLeft,
   Eye,
   EyeOff,
   Mail,
@@ -15,6 +21,9 @@ import {
   KeyRound,
   ShieldCheck,
   Smartphone,
+  UsersRound,
+  Plus,
+  RefreshCw,
 } from 'lucide-react'
 import { useStaffPrompt } from '@/lib/staff-prompt'
 import { useStaffState } from '../hooks/useStaffState'
@@ -25,26 +34,35 @@ import {
   verifyStaffPasskey,
 } from '@/lib/api-client'
 import { useMutation } from '@tanstack/react-query'
-import { StaffRecovery } from './StaffRecovery'
+import { StaffRecovery, StaffRequest, useRecoveryQueue } from './StaffRecovery'
 import { Toast } from '@/components/ui/feedback/toast'
 
 export function StaffPasskeyPanel({
   systemAdmin,
   signIn = false,
+  onBackupMode,
 }: {
   systemAdmin: boolean
   signIn?: boolean
+  onBackupMode?: (active: boolean) => void
 }) {
   const { t } = useTranslation('admin')
   const [bootstrap, setBootstrap] = useState('')
   const [status, setStatus] = useState<'done' | 'error'>()
   const [busy, setBusy] = useState(false)
-  const [open, setOpen] = useState(signIn)
+  const [open, setOpen] = useState(signIn || systemAdmin)
   const [recoveryOpen, setRecoveryOpen] = useState(false)
   const [visible, setVisible] = useState(false)
   const state = useStaffState()
-  const enrolling = state.data === 'ENROLL'
-  const windows = /Windows/i.test(navigator.userAgent)
+  const [recoverAdmin, setRecoverAdmin] = useState(false)
+  const [backup, setBackup] = useState('')
+  const [issued, setIssued] = useState('')
+  const recovering =
+    state.data === 'RECOVER' || (recoverAdmin && state.data === 'VERIFY')
+  const enrolling = state.data === 'ENROLL' || recovering
+  const [copied, setCopied] = useState(false)
+  const [confirmIssue, setConfirmIssue] = useState(false)
+  const [showIssued, setShowIssued] = useState(false)
   const [resetCode, setResetCode] = useState(0)
   const [cooldown, setCooldown] = useState(0)
   useEffect(() => {
@@ -71,12 +89,35 @@ export function StaffPasskeyPanel({
     },
   })
   useEffect(() => {
-    if (state.data === 'ENROLL') requestCode(false)
-  }, [state.data, requestCode])
-  const setup = state.data === 'ENROLL' || state.data === 'RECOVER'
+    if (enrolling) requestCode(false)
+  }, [enrolling, requestCode])
+  const setup = enrolling
   const showGuide = enrolling && bootstrap.length === 6 && !requesting
   const verified = state.data === 'VERIFIED'
   const accountPage = useMatch('/:role/account')
+  const location = useLocation()
+  const queue = useRecoveryQueue(
+    !!accountPage && verified && systemAdmin && !recoveryOpen
+  )
+  useEffect(() => {
+    if (
+      accountPage &&
+      location.hash === '#staff-recovery' &&
+      verified &&
+      systemAdmin
+    ) {
+      setOpen(true)
+      setRecoveryOpen(true)
+      const timer = setTimeout(
+        () =>
+          document
+            .getElementById('staff-recovery')
+            ?.scrollIntoView({ block: 'center' }),
+        300
+      )
+      return () => clearTimeout(timer)
+    }
+  }, [location.key, verified, systemAdmin, !!accountPage])
   const register = useStaffPrompt((s) => s.register)
   const input = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -127,6 +168,8 @@ export function StaffPasskeyPanel({
               setOpen(!open)
               setRecoveryOpen(false)
               setVisible(false)
+              setIssued('')
+              setConfirmIssue(false)
               setBootstrap('')
               setStatus(undefined)
             }}
@@ -137,7 +180,9 @@ export function StaffPasskeyPanel({
             <span className="group-hover:text-accent-text">
               {t(
                 verified
-                  ? 'staffVerification.verified'
+                  ? systemAdmin
+                    ? 'staffVerification.securityTitle'
+                    : 'staffVerification.verified'
                   : state.data === 'RECOVER'
                     ? 'staffVerification.recovery'
                     : 'staffVerification.firstTime'
@@ -146,10 +191,10 @@ export function StaffPasskeyPanel({
             <ChevronDown
               size={17}
               aria-hidden
-              className={`text-fg-muted shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+              className={`text-fg-muted ml-auto shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
             />
           </button>
-        ) : signIn && state.data === 'VERIFY' ? (
+        ) : signIn && state.data === 'VERIFY' && !recovering ? (
           <p className="text-fg-muted text-center">
             {t('staffVerification.signInHint')}
           </p>
@@ -184,7 +229,7 @@ export function StaffPasskeyPanel({
             {t('identityHolds.retry')}
           </button>
         )}
-        {state.data === 'VERIFY' && (
+        {state.data === 'VERIFY' && !recovering && (
           <button
             type="button"
             disabled={busy}
@@ -224,7 +269,9 @@ export function StaffPasskeyPanel({
               className={
                 signIn
                   ? 'space-y-4'
-                  : 'border-border-subtle space-y-4 border-t p-4 sm:p-5'
+                  : verified && systemAdmin
+                    ? 'border-border-subtle border-t px-4 sm:px-5'
+                    : 'border-border-subtle space-y-4 border-t p-4 sm:p-5'
               }
             >
               <div
@@ -238,106 +285,37 @@ export function StaffPasskeyPanel({
               >
                 {setup && (
                   <>
-                    {enrolling ? (
-                      <>
-                        <div
-                          className="flex items-center justify-center gap-2 font-semibold"
-                          id="staff-otp-label"
-                        >
-                          <Mail
-                            size={18}
-                            className="text-accent-text"
-                            aria-hidden
-                          />
-                          {t('staffVerification.activationCode')}
+                    {recoverAdmin && (
+                      <div className="grid min-w-0 gap-2 text-sm font-semibold">
+                        <div className="flex items-center gap-2">
+                          <label htmlFor="staff-activation-code">
+                            {t('staffVerification.restoreCode')}
+                          </label>
+                          <HelpTip label={t('staffVerification.findBackup')}>
+                            {t('staffVerification.backupOrigin')}
+                          </HelpTip>
                         </div>
-                        <CodeBoxes
-                          dark={signIn}
-                          key={String(open) + ':' + resetCode}
-                          id="staff-otp"
-                          firstInput={input}
-                          code={bootstrap}
-                          setCode={setBootstrap}
-                          busy={busy || requesting}
-                        />
-                        {showGuide ? (
-                          <div
-                            id="staff-otp-message"
-                            role="status"
-                            className={
-                              signIn
-                                ? 'rounded-xl border border-white/10 bg-white/[0.05] p-4 text-sm leading-relaxed text-white/85'
-                                : 'bg-accent-soft rounded-xl p-4 text-sm leading-relaxed'
-                            }
-                          >
-                            <p className="text-accent-text font-semibold">
-                              {t(
-                                windows
-                                  ? 'staffVerification.windowsTitle'
-                                  : 'staffVerification.deviceTitle'
-                              )}
-                            </p>
-                            {windows ? (
-                              <ol className="marker:text-accent-text mt-2 list-decimal space-y-1.5 pl-5 marker:font-semibold">
-                                <li>
-                                  {t('staffVerification.googleChoice')}{' '}
-                                  <strong>Save another way</strong>{' '}
-                                  {t('staffVerification.or')}{' '}
-                                  <strong>Try another way</strong>.
-                                </li>
-                                <li>
-                                  {t('staffVerification.choose')}{' '}
-                                  <strong>
-                                    Windows Hello or external security key
-                                  </strong>
-                                  .
-                                </li>
-                                <li>{t('staffVerification.windowsPin')}</li>
-                              </ol>
-                            ) : (
-                              <p>{t('staffVerification.deviceGuide')}</p>
-                            )}
-                          </div>
-                        ) : (
-                          <p
-                            id="staff-otp-message"
-                            role="status"
-                            className="text-fg-muted text-center text-sm"
-                          >
-                            {t(
-                              requesting
-                                ? 'staffVerification.requesting'
-                                : resending && !deliveryError
-                                  ? 'staffVerification.resent'
-                                  : deliveryError instanceof ApiError &&
-                                      deliveryError.status === 429
-                                    ? 'staffVerification.cooldown'
-                                    : deliveryError
-                                      ? 'staffVerification.deliveryFailed'
-                                      : 'staffVerification.checkEmail'
-                            )}
-                          </p>
-                        )}
-                      </>
-                    ) : (
-                      <div className="grid min-w-0 flex-1 basis-60 gap-2 text-sm font-semibold">
-                        <label htmlFor="staff-activation-code">
-                          {t('staffVerification.restoreCode')}
-                        </label>
                         <div className="relative">
                           <input
                             id="staff-activation-code"
-                            ref={input}
                             type={visible ? 'text' : 'password'}
                             autoComplete="off"
-                            maxLength={256}
-                            value={bootstrap}
+                            placeholder={t(
+                              'staffVerification.backupPlaceholder'
+                            )}
+                            spellCheck={false}
+                            maxLength={64}
+                            value={backup}
                             onChange={(event) =>
-                              setBootstrap(event.target.value)
+                              setBackup(
+                                event.target.value
+                                  .replace(/[\s-]/g, '')
+                                  .toUpperCase()
+                              )
                             }
                             className={
                               signIn
-                                ? 'h-11 w-full min-w-0 rounded-xl border border-white/15 bg-white/5 pr-12 pl-3 text-white outline-none focus:border-[var(--accent)]'
+                                ? 'h-11 w-full min-w-0 rounded-xl border border-white/15 bg-white/5 pr-12 pl-3 font-mono text-sm text-white outline-none focus:border-[var(--accent)]'
                                 : 'border-border-control focus:border-accent focus:ring-accent/15 h-11 w-full min-w-0 rounded-lg border pr-12 pl-3 font-normal outline-none focus:ring-2'
                             }
                           />
@@ -359,7 +337,60 @@ export function StaffPasskeyPanel({
                           </button>
                         </div>
                       </div>
-                    )}{' '}
+                    )}
+                    <div
+                      className="flex items-center gap-2 text-sm font-semibold"
+                      id="staff-otp-label"
+                    >
+                      <Mail
+                        size={18}
+                        className="text-accent-text"
+                        aria-hidden
+                      />
+                      {t(
+                        recovering
+                          ? 'staffVerification.emailOtp'
+                          : 'staffVerification.activationCode'
+                      )}
+                    </div>
+                    <CodeBoxes
+                      dark={signIn}
+                      key={String(open) + ':' + resetCode}
+                      id="staff-otp"
+                      firstInput={input}
+                      code={bootstrap}
+                      setCode={setBootstrap}
+                      busy={busy || requesting}
+                    />
+                    {showGuide ? (
+                      <p
+                        id="staff-otp-message"
+                        role="status"
+                        className="text-fg-muted text-center text-sm leading-relaxed"
+                      >
+                        {t('staffVerification.deviceGuide')}
+                      </p>
+                    ) : (
+                      <p
+                        id="staff-otp-message"
+                        role="status"
+                        className="text-fg-muted text-center text-sm"
+                      >
+                        {t(
+                          requesting
+                            ? 'staffVerification.requesting'
+                            : resending && !deliveryError
+                              ? 'staffVerification.resent'
+                              : deliveryError instanceof ApiError &&
+                                  deliveryError.status === 429
+                                ? 'staffVerification.cooldown'
+                                : deliveryError
+                                  ? 'staffVerification.deliveryFailed'
+                                  : 'staffVerification.checkEmail'
+                        )}
+                      </p>
+                    )}
+
                     <button
                       type="button"
                       className={
@@ -370,11 +401,33 @@ export function StaffPasskeyPanel({
                       disabled={
                         busy ||
                         !bootstrap ||
+                        (recoverAdmin && !/^[0-9A-F]{48}$/.test(backup)) ||
                         (enrolling && (requesting || bootstrap.length !== 6))
                       }
                       onClick={() =>
                         void run(async () => {
-                          await enrollStaffPasskey(bootstrap)
+                          const previousScope =
+                            useAuthStore.getState().sessionScope
+                          const { session } = await enrollStaffPasskey(
+                            recoverAdmin ? backup + ':' + bootstrap : bootstrap
+                          )
+                          if (recovering) {
+                            const auth = useAuthStore.getState()
+                            if (auth.sessionScope !== previousScope) return
+                            if (
+                              !session?.accessToken ||
+                              session.user.userId !== auth.user?.id
+                            )
+                              throw new Error('Missing replacement session')
+                            setBootstrap('')
+                            setBackup('')
+                            setVisible(false)
+                            auth.setSession(
+                              toUser(session.user),
+                              session.accessToken
+                            )
+                            return
+                          }
                           setVisible(false)
                           setBootstrap('')
                           if (!signIn) setOpen(false)
@@ -386,9 +439,11 @@ export function StaffPasskeyPanel({
                     >
                       <KeyRound size={16} aria-hidden />
                       {t(
-                        showGuide
-                          ? 'staffVerification.continueDevice'
-                          : 'staffVerification.enroll'
+                        recovering
+                          ? 'staffVerification.replaceKey'
+                          : showGuide
+                            ? 'staffVerification.continueDevice'
+                            : 'staffVerification.enroll'
                       )}
                     </button>
                     {enrolling && (
@@ -420,55 +475,242 @@ export function StaffPasskeyPanel({
                   </>
                 )}
                 {verified && (
-                  <button
-                    type="button"
-                    className="btn btn-press bg-accent-soft text-accent-text hover:bg-accent/15 min-h-10"
-                    disabled={busy}
-                    onClick={() =>
-                      void run(() => enrollStaffPasskey(undefined, true))
+                  <div
+                    className={
+                      systemAdmin
+                        ? 'grid w-full grid-cols-1 items-center gap-3 py-3.5 sm:grid-cols-[1fr_auto]'
+                        : ''
                     }
                   >
-                    <Smartphone size={16} aria-hidden />
-                    {t('staffVerification.addDevice')}
-                  </button>
-                )}
-                {verified && systemAdmin && (
-                  <button
-                    type="button"
-                    disabled={busy}
-                    className="btn btn-secondary btn-press focus-visible:ring-accent min-h-10"
-                    aria-expanded={recoveryOpen}
-                    aria-controls="staff-recovery"
-                    onClick={() => {
-                      setStatus(undefined)
-                      setRecoveryOpen(!recoveryOpen)
-                    }}
-                  >
-                    <KeyRound size={17} aria-hidden />
-                    {t('staffVerification.helpOthers')}
-                    <ChevronDown
-                      size={16}
-                      aria-hidden
-                      className={`transition-transform duration-300 motion-reduce:transition-none ${recoveryOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
+                    {systemAdmin && (
+                      <div className="flex items-center gap-3 font-medium">
+                        <span className="bg-sunken text-fg-muted grid size-9 shrink-0 place-items-center rounded-lg">
+                          <Smartphone size={18} aria-hidden />
+                        </span>
+                        {t('staffVerification.myDevices')}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-press min-h-10 sm:min-w-44"
+                      disabled={busy}
+                      onClick={() =>
+                        void run(() => enrollStaffPasskey(undefined, true))
+                      }
+                    >
+                      <Plus size={17} aria-hidden />
+                      {t('staffVerification.addDevice')}
+                    </button>
+                  </div>
                 )}
               </div>
               {verified && systemAdmin && (
-                <div
-                  id="staff-recovery"
-                  inert={!recoveryOpen}
-                  className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${recoveryOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
-                >
-                  <div className="min-h-0 overflow-hidden">
-                    {recoveryOpen && <StaffRecovery />}
+                <section className="border-border-subtle border-t">
+                  <div className="grid w-full grid-cols-1 items-center gap-3 py-3.5 sm:grid-cols-[1fr_auto]">
+                    <div className="flex items-center gap-3 font-medium">
+                      <span className="bg-sunken text-fg-muted grid size-9 shrink-0 place-items-center rounded-lg">
+                        <KeyRound size={18} aria-hidden />
+                      </span>
+                      {t('staffVerification.backupTitle')}
+                      <HelpTip label={t('staffVerification.backupTitle')}>
+                        {t('staffVerification.backupPurpose')}
+                      </HelpTip>
+                    </div>
+                    {!issued && !confirmIssue && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        className="btn btn-secondary btn-press min-h-10 sm:min-w-44"
+                        onClick={() => {
+                          setConfirmIssue(true)
+                          setStatus(undefined)
+                        }}
+                      >
+                        <RefreshCw size={16} aria-hidden />
+                        {t('staffVerification.issueBackup')}
+                      </button>
+                    )}
+                  </div>
+                  {confirmIssue && (
+                    <div className="bg-sunken grid gap-3 rounded-xl p-4">
+                      <p className="text-sm">
+                        {t('staffVerification.confirmBackup')}
+                      </p>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          disabled={busy}
+                          onClick={() => setConfirmIssue(false)}
+                        >
+                          {t('staffVerification.cancel')}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          disabled={busy}
+                          onClick={() =>
+                            void run(async () => {
+                              const response = await api.post<{ data: string }>(
+                                '/api/v1/auth/staff-verification/backup',
+                                {}
+                              )
+                              setCopied(false)
+                              setShowIssued(false)
+                              setIssued(response.data)
+                              setConfirmIssue(false)
+                            })
+                          }
+                        >
+                          {t('staffVerification.verifyIssue')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {issued && (
+                    <div className="bg-accent-soft grid min-w-0 gap-3 rounded-xl p-4">
+                      <p role="status" className="text-sm">
+                        {t('staffVerification.saveBackup')}
+                      </p>
+                      <div className="bg-surface flex min-w-0 items-center gap-2 rounded-lg p-3">
+                        <code className="min-w-0 flex-1 break-all select-all">
+                          {showIssued ? issued : '•••• •••• •••• ••••'}
+                        </code>
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          aria-label={t(
+                            showIssued
+                              ? 'staffVerification.hideCode'
+                              : 'staffVerification.showCode'
+                          )}
+                          onClick={() => setShowIssued(!showIssued)}
+                        >
+                          {showIssued ? (
+                            <EyeOff size={16} />
+                          ) : (
+                            <Eye size={16} />
+                          )}
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <button
+                          type="button"
+                          className="btn btn-secondary"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(issued)
+                              setCopied(true)
+                            } catch {
+                              setShowIssued(true)
+                            }
+                          }}
+                        >
+                          {copied ? <Check size={16} /> : <Copy size={16} />}
+                          {t(
+                            copied
+                              ? 'staffVerification.copiedBackup'
+                              : 'staffVerification.copyBackup'
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-primary"
+                          onClick={() => {
+                            setIssued('')
+                            setStatus(undefined)
+                          }}
+                        >
+                          {t('staffVerification.savedBackup')}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </section>
+              )}
+              {verified && systemAdmin && (
+                <div className="border-border-subtle border-t">
+                  <div className="grid w-full grid-cols-1 items-center gap-3 py-3.5 sm:grid-cols-[1fr_auto]">
+                    <div className="flex items-center gap-3 font-medium">
+                      <span className="bg-accent-soft text-accent-text grid size-9 shrink-0 place-items-center rounded-lg">
+                        <UsersRound size={19} aria-hidden />
+                      </span>
+                      <span>{t('staffVerification.helpOthers')}</span>
+                      {queue.data?.length ? (
+                        <span className="bg-accent-soft text-accent-text inline-flex min-h-6 min-w-6 shrink-0 items-center justify-center rounded-full px-2 text-xs font-semibold tabular-nums">
+                          {queue.data.length}
+                        </span>
+                      ) : null}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      className="btn btn-primary btn-press focus-visible:ring-accent min-h-10 outline-none! focus-visible:ring-2 focus-visible:ring-offset-2 sm:min-w-44"
+                      aria-expanded={recoveryOpen}
+                      aria-controls="staff-recovery"
+                      onClick={() => {
+                        setStatus(undefined)
+                        setRecoveryOpen(!recoveryOpen)
+                      }}
+                    >
+                      {t(
+                        recoveryOpen
+                          ? 'staffVerification.hideQueue'
+                          : 'staffVerification.showQueue'
+                      )}
+                      <ChevronDown
+                        size={16}
+                        aria-hidden
+                        className={`transition-transform duration-300 motion-reduce:transition-none ${recoveryOpen ? 'rotate-180' : ''}`}
+                      />
+                    </button>
+                  </div>
+                  <div
+                    id="staff-recovery"
+                    inert={!recoveryOpen}
+                    className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${recoveryOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+                  >
+                    <div className="min-h-0 overflow-hidden">
+                      {recoveryOpen && (
+                        <div className="pb-4">
+                          <StaffRecovery />
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
-              )}{' '}
+              )}
             </div>
           )}
         </div>
       </div>
+      {signIn &&
+        !systemAdmin &&
+        (state.data === 'VERIFY' || state.data === 'CONTACT_ADMIN') && (
+          <StaffRequest disabled={busy} />
+        )}
+      {signIn && systemAdmin && state.data === 'VERIFY' && (
+        <button
+          type="button"
+          disabled={busy}
+          className="mx-auto mt-4 flex items-center justify-center gap-2 text-sm font-semibold text-white/85 hover:text-white hover:underline"
+          onClick={() => {
+            setRecoverAdmin(!recoverAdmin)
+            onBackupMode?.(!recoverAdmin)
+            setBackup('')
+            setBootstrap('')
+            setStatus(undefined)
+            setVisible(false)
+          }}
+        >
+          {recoverAdmin && <ArrowLeft size={16} aria-hidden />}
+          {t(
+            recoverAdmin
+              ? 'staffVerification.backToVerify'
+              : 'staffVerification.useBackup'
+          )}
+        </button>
+      )}
       {status === 'error' && (
         <Toast
           placement="top"
@@ -476,7 +718,7 @@ export function StaffPasskeyPanel({
           onDone={() => setStatus(undefined)}
         />
       )}
-      {status === 'done' && state.data !== 'VERIFY' && (
+      {status === 'done' && !issued && state.data !== 'VERIFY' && (
         <p className="text-success px-5 pb-4 text-sm" role="status">
           {t('staffVerification.done')}
         </p>

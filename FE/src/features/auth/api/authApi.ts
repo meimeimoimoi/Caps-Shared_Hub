@@ -23,7 +23,7 @@ export interface BackendMe {
   avatarUrl?: string | null
 }
 
-interface BackendAuthPayload {
+export interface BackendAuthPayload {
   accessToken: string
   expiresIn: number
   user: BackendMe

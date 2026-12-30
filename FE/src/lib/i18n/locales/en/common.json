@@ -133,8 +133,9 @@
     "sensitiveDownloadAlertSummary": "Account {{account}} downloaded originals from {{count}} records within ten minutes, as of {{at}}.",
     "sensitiveDownloadAlertUnknownAccount": "with an unavailable name",
     "staffRecovery": {
-      "requested": "Someone requested a reset of your account verification method.",
-      "approved": "Recovery was approved. Your previous verification methods and sessions were revoked."
+      "requested": "A staff passkey recovery request needs your review.",
+      "approved": "Recovery was approved. Your previous verification methods and sessions were revoked.",
+      "rejected": "Your passkey recovery request was declined."
     },
     "eligibility": {
       "ELIGIBLE": "Your expert application passed the eligibility review.",
