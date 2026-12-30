@@ -23,7 +23,8 @@ public sealed class RemoveQualificationEvidenceHandler(
     IQualificationDescriber describer,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    IRealtimeNotifier realtime
+    IRealtimeNotifier realtime,
+    IAuditTrail? audit = null
 ) : ICommandHandler<RemoveQualificationEvidenceCommand, ExpertQualificationResponse>
 {
     public async Task<ExpertQualificationResponse> HandleAsync(
@@ -44,6 +45,14 @@ public sealed class RemoveQualificationEvidenceHandler(
             throw ExpertErrors.EvidenceLocked();
         evidences.Remove(evidence);
         qualification.Touch(clock.GetUtcNow());
+        audit?.Record(
+            "EXPERT_QUALIFICATION",
+            qualification.Id,
+            "EVIDENCE_REMOVED",
+            command.Applicant.UserId,
+            clock.GetUtcNow(),
+            new { versionId = evidence.Id, result = "SUCCESS" }
+        );
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         // Delete the file only once the row is gone, so a failure never leaves a row without its file; a link

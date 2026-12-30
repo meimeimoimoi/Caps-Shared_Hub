@@ -169,12 +169,15 @@ export function ReviewSubmit({
                   }
                   required
                 />
-                <span className="text-text-strong text-[14.5px] leading-relaxed font-medium">
-                  {d.text}
-                  {/* The partnership agreement is formed by this tick at submission; the link does not tick the box */}
+                <span className="text-text-strong flex min-w-0 flex-col gap-1 text-[14.5px] leading-relaxed font-medium">
+                  <span className="text-pretty">
+                    {d.text}
+                    <span className="text-danger" aria-hidden="true">
+                      &nbsp;*
+                    </span>
+                  </span>
                   {d.code === 'ACCURACY' && (
-                    <>
-                      {' '}
+                    <span className="text-ex-muted text-sm font-normal text-pretty">
                       <Trans
                         t={t}
                         i18nKey="review.agreement"
@@ -184,14 +187,13 @@ export function ReviewSubmit({
                               href="/expert-agreement"
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="rounded-sm underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"
+                              className="rounded-sm font-medium text-accent-text! underline! underline-offset-3 hover:underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                             />
                           ),
                         }}
                       />
-                    </>
+                    </span>
                   )}
-                  <span className="ml-1 text-danger" aria-hidden="true">*</span>
                 </span>
               </label>
             </div>

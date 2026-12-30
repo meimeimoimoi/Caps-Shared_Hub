@@ -1,4 +1,5 @@
 using System.Net.Http.Json;
+using System.Text.Json;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
@@ -17,6 +18,38 @@ public sealed class BillingServiceClient(HttpClient http, ILogger<BillingService
         IAiCredits
 {
     private const string Service = "billing";
+
+    private sealed record SettlementDate(Guid CaseId, DateTimeOffset? SettledAt);
+
+    // An unavailable or mismatched reply must never authorize evidence deletion.
+    public async Task<DateTimeOffset?> SettlementAsync(Guid caseId, CancellationToken ct)
+    {
+        var path = $"internal/escrows/{caseId:D}/settlement-date";
+        try
+        {
+            using var response = await http.GetAsync(path, ct);
+            if (response.StatusCode != System.Net.HttpStatusCode.OK)
+                return null;
+            var row = await response.Content.ReadFromJsonAsync<SettlementDate>(ct);
+            return row?.CaseId == caseId ? row.SettledAt?.ToUniversalTime() : null;
+        }
+        catch (Exception error)
+            when (!ct.IsCancellationRequested
+                && error
+                    is HttpRequestException
+                        or IOException
+                        or OperationCanceledException
+                        or JsonException
+                        or NotSupportedException
+            )
+        {
+            logger.LogWarning(
+                "Could not verify the settlement date ({FailureType}).",
+                error.GetType().Name
+            );
+            return null;
+        }
+    }
 
     public Task HoldAsync(Guid userId, Guid reviewCaseId, long amount, CancellationToken ct) =>
         SendAsync(

@@ -72,6 +72,13 @@ public sealed class LocalClosureJournal(
             """,
             ct
         );
+        new Messaging.AuditTrailWriter(db, clock ?? TimeProvider.System).Record(
+            "ACCOUNT_CLOSURE",
+            ticket,
+            "CLOSURE_REQUESTED",
+            subject,
+            new { result = "RECEIVED" }
+        );
         return await FindAsync(digest, ct) ?? throw new InvalidOperationException();
     }
 
@@ -347,6 +354,23 @@ public sealed class LocalClosureJournal(
                 );
             }
         }
+        new Messaging.AuditTrailWriter(db, clock ?? TimeProvider.System).Record(
+            "ACCOUNT_CLOSURE",
+            ticket,
+            approve switch
+            {
+                null => "CLOSURE_REVIEW_PROPOSED",
+                true => "CLOSURE_REVIEW_APPROVED",
+                false => "CLOSURE_REVIEW_REJECTED",
+            },
+            actor,
+            new
+            {
+                actorRole = approve == null ? "SYSTEM_ADMIN" : "AUTHOR_REVIEWER",
+                result = "SUCCESS",
+            }
+        );
+        await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
     }
 }

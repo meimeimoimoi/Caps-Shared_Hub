@@ -9,6 +9,7 @@ public static class AuthPipelineSetup
     /// <summary>Middleware order matters: forwarded headers, authentication, CSRF and session guards, rate limit, then the shared API pipeline.</summary>
     public static WebApplication UseAuthPipeline(this WebApplication app)
     {
+        app.UseMiddleware<ClientPortTrustMiddleware>();
         app.UseForwardedHeaders();
         app.UseRouting();
         app.UseAuthentication();

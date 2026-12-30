@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom'
 import {
   ListSearchInput,
   ListFilter,
@@ -35,7 +36,8 @@ import { EmptyState } from '@/components/ui/feedback/empty-state'
 export default function AdminEscrowPage() {
   const nav = useAdminNav()
   const { t } = useTranslation(['admin', 'common'])
-  const [view, setView] = useState<'payouts' | 'escrows'>('payouts')
+  const [params, setParams] = useSearchParams()
+  const view = params.get('view') === 'escrows' ? 'escrows' : 'payouts'
   const [payoutDetail, setPayoutDetail] = useState(false)
   const escrows = useEscrows(view === 'escrows')
   const { paged, selected } = escrows
@@ -110,7 +112,7 @@ export default function AdminEscrowPage() {
 
   if (view === 'escrows' && selected)
     return (
-      <AdminLayout {...nav} section="escrow" breadcrumb={t('escrow.title')}>
+      <AdminLayout {...nav} section="escrow" activeView={view} breadcrumb={t('escrow.title')}>
         <EscrowDrawer
           key={selected.caseId}
           escrow={selected}
@@ -129,7 +131,7 @@ export default function AdminEscrowPage() {
           onClose={() => escrows.select(null)}
           onViewPayouts={() => {
             escrows.select(null)
-            setView('payouts')
+            setParams({})
           }}
         />
         {toast && <Toast message={toast} onDone={clearToast} />}
@@ -141,68 +143,45 @@ export default function AdminEscrowPage() {
     escrows.setStatus(ALL)
   }
   return (
-    <AdminLayout {...nav} section="escrow" breadcrumb={t('escrow.title')}>
-      {!payoutDetail && (
-        <>
-          <PageHeader
-            title={t('escrow.title')}
-            help={t('escrow.intro')}
-            actions={
-              <>
-                {view === 'escrows' && (
-                  <button
-                    type="button"
-                    disabled={!escrows.rows.length}
-                    onClick={exportCsv}
-                    className="btn btn-secondary"
-                  >
-                    <Download size={16} aria-hidden="true" />
-                    {t('escrow.export')}
-                  </button>
-                )}
+    <AdminLayout {...nav} section="escrow" activeView={view} breadcrumb={t('escrow.title')}>
+      {(view === 'escrows' || !payoutDetail) && (
+        <PageHeader
+          title={t('escrow.title')}
+          help={t('escrow.intro')}
+          actions={
+            <>
+              {view === 'escrows' && (
                 <button
                   type="button"
-                  onClick={() =>
-                    void client.invalidateQueries({
-                      queryKey: disputesKeys.all,
-                    })
-                  }
-                  disabled={fetching}
-                  aria-busy={fetching}
-                  className="btn btn-secondary min-w-32"
+                  disabled={!escrows.rows.length}
+                  onClick={exportCsv}
+                  className="btn btn-secondary"
                 >
-                  <RefreshCw
-                    size={16}
-                    className={fetching ? 'animate-spin' : ''}
-                    aria-hidden="true"
-                  />
-                  {t('disputes.ui.refresh')}
+                  <Download size={16} aria-hidden="true" />
+                  {t('escrow.export')}
                 </button>
-              </>
-            }
-          />
-          <div
-            role="group"
-            aria-label={t('escrow.title')}
-            className="border-border-subtle mt-6 flex flex-wrap gap-2 border-b pb-3"
-          >
-            {(['payouts', 'escrows'] as const).map((tab) => (
+              )}
               <button
                 type="button"
-                key={tab}
-                aria-pressed={view === tab}
-                onClick={() => setView(tab)}
-                className={`rounded-control focus-visible:outline-accent px-4 py-2.5 text-sm font-semibold transition-colors ${view === tab ? 'bg-accent text-on-accent' : 'text-fg hover:bg-sunken'}`}
+                onClick={() =>
+                  void client.invalidateQueries({
+                    queryKey: disputesKeys.all,
+                  })
+                }
+                disabled={fetching}
+                aria-busy={fetching}
+                className="btn btn-secondary min-w-32"
               >
-                {t(
-                  tab === 'payouts'
-                    ? 'payouts.ui.queueTitle'
-                    : 'payouts.ui.escrowTab'
-                )}
+                <RefreshCw
+                  size={16}
+                  className={fetching ? 'animate-spin' : ''}
+                  aria-hidden="true"
+                />
+                {t('disputes.ui.refresh')}
               </button>
-            ))}
-          </div>
-        </>
+            </>
+          }
+        />
       )}
       {view === 'payouts' ? (
         <PayoutsTable onDetailChange={setPayoutDetail} />
@@ -291,8 +270,8 @@ export default function AdminEscrowPage() {
                 <LoadError error={escrows.error} />
               </div>
             ) : !escrows.isLoading && !paged.rows.length ? (
-              <EmptyState
-                title={t('escrow.noMatch')}
+              <EmptyState appearance="accent"
+                title={t(filtered ? 'escrow.noMatch' : 'escrow.empty')}
                 actions={
                   filtered ? (
                     <button

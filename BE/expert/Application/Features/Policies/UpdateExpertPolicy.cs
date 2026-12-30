@@ -130,7 +130,6 @@ public sealed class UpdateExpertPolicyHandler(
                 key = change.Key,
                 oldValue = change.OldValue,
                 newValue = change.NewValue,
-                reason = change.Reason,
             }
         );
 }

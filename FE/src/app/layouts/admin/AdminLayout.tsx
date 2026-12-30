@@ -33,11 +33,13 @@ import { useTranslation } from 'react-i18next'
 import {
   AppSidebar,
   type SidebarGroup,
+  type SidebarChild,
 } from '@/components/ui/layout/app-sidebar'
 import { AppHeader } from '@/components/ui/layout/app-header'
 import { useFormatters } from '@/hooks/useFormatters'
 import {
   Permission,
+  SYSTEM_LOG_READ,
   hasAnyPermission,
   useAccount,
   useAuthStore,
@@ -47,7 +49,20 @@ import { StaffPasskeyPanel } from '@/features/auth/components/StaffPasskeyPanel'
 import { useNotifications } from '@/features/notifications/hooks/useNotifications'
 import { type ShellNotification } from '../NotificationBell'
 
+export const systemLogViews = [
+  ['authentication', Permission.AuthenticationLogRead],
+  ['activity', Permission.AuditLogRead],
+  ['access', Permission.SensitiveAuditRead],
+] as const
+
+export const policyViews = [
+  { id: 'policy', label: 'Chính sách', to: '/admin/data-policy' },
+  { id: 'requests', label: 'Yêu cầu xóa', to: '/admin/data-policy?view=requests' },
+  { id: 'monitoring', label: 'Giám sát', to: '/admin/data-policy?view=monitoring' },
+]
+
 export interface NavItem {
+  children?: SidebarChild[]
   label: string
   icon: LucideIcon
   to?: string // không có = chưa có route
@@ -77,6 +92,8 @@ interface ShellPageProps {
 }
 
 interface AdminLayoutProps extends ShellPageProps {
+  activeView?: string
+  canMonitor?: boolean
   /** Mục sidebar đang mở */
   section:
     | 'overview'
@@ -86,6 +103,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'platformFees'
     | 'expertPolicy'
     | 'dataPolicy'
+    | 'legal'
     | 'assignments'
     | 'experts'
     | 'excuseRequests'
@@ -130,6 +148,8 @@ interface AdminLayoutProps extends ShellPageProps {
 }
 
 export function AdminLayout({
+  activeView,
+  canMonitor,
   section,
   pendingCount,
   disputeCount,
@@ -254,6 +274,20 @@ export function AdminLayout({
           icon: CreditCard,
           to: '/admin/escrow',
           active: section === 'escrow',
+          children: [
+            {
+              id: 'payouts',
+              label: t('payouts.ui.queueTitle'),
+              to: '/admin/escrow',
+              active: section === 'escrow' && activeView === 'payouts',
+            },
+            {
+              id: 'escrows',
+              label: t('payouts.ui.escrowTab'),
+              to: '/admin/escrow?view=escrows',
+              active: section === 'escrow' && activeView === 'escrows',
+            },
+          ],
           badge: payoutFailedCount,
         },
         {
@@ -298,6 +332,21 @@ export function AdminLayout({
           icon: ListChecks,
           to: '/admin/review-checklists',
           active: section === 'reviewChecklists',
+          children: [
+            {
+              id: 'pending',
+              label: t('templateApproval.tabs.pending'),
+              to: '/admin/review-checklists',
+              active: section === 'reviewChecklists' && activeView === 'pending',
+              badge: templateApprovalCount,
+            },
+            {
+              id: 'approved',
+              label: t('templateApproval.tabs.approved'),
+              to: '/admin/review-checklists?tab=approved',
+              active: section === 'reviewChecklists' && activeView === 'approved',
+            },
+          ],
           badge: templateApprovalCount,
         },
         {
@@ -306,6 +355,15 @@ export function AdminLayout({
           to: '/admin/experts/policy',
           active: section === 'expertPolicy',
         },
+        ...(import.meta.env.DEV ? [{
+          label: 'Văn bản pháp lý',
+          icon: FileText,
+          to: '/admin/legal',
+          active: section === 'legal',
+          children: [
+            ['documents','Quản lý văn bản'],['appendices','Phụ lục hợp đồng'],['signed','Hợp đồng đã ký'],['versions','Lịch sử phiên bản'],['audit','Nhật ký thay đổi']
+          ].map(([id,label])=>({id,label,to:'/admin/legal?view='+id,active:section==='legal' && activeView===id})),
+        }] : []),
         ...(import.meta.env.DEV
           ? [
               {
@@ -313,6 +371,9 @@ export function AdminLayout({
                 icon: SlidersHorizontal,
                 to: '/admin/data-policy',
                 active: section === 'dataPolicy',
+                children: policyViews
+                  .filter(view => view.id !== 'monitoring' || canMonitor)
+                  .map(view => ({ ...view, active: section === 'dataPolicy' && activeView === view.id })),
               },
             ]
           : []),
@@ -322,10 +383,18 @@ export function AdminLayout({
       group: t('navigation.system'),
       items: [
         {
-          label: t('sensitiveAudit.title'),
+          label: t('systemLog.title'),
           icon: ShieldAlert,
           to: '/admin/sensitive-audit',
           active: section === 'sensitiveAudit',
+          children: systemLogViews
+            .filter(([, permission]) => hasAnyPermission(user, [permission]))
+            .map(([id]) => ({
+              id,
+              label: t(`systemLog.tabs.${id}`),
+              to: `/admin/sensitive-audit?view=${id}`,
+              active: section === 'sensitiveAudit' && activeView === id,
+            })),
         },
         {
           label: t('navigation.users'),
@@ -378,6 +447,7 @@ export function AdminLayout({
     '/admin/refund-accounts',
     '/admin/pricing',
     '/admin/users',
+    '/admin/legal',
     '/admin/users/locked',
   ]
   const allowed = allGroups
@@ -392,7 +462,7 @@ export function AdminLayout({
         if (pricingRoutes.includes(i.to)) return canManagePricing
         if (i.to === '/admin/account') return isSystemAdmin || canReview
         if (i.to === '/admin/sensitive-audit')
-          return hasAnyPermission(user, [Permission.SensitiveAuditRead])
+          return hasAnyPermission(user, SYSTEM_LOG_READ)
         if (adminRoutes.includes(i.to)) return isSystemAdmin
         return false
       }),
@@ -453,10 +523,11 @@ export function RoleShell({
     id: `admin-group-${groupIndex}`,
     label: group,
     items: items.map(
-      ({ label, icon: Icon, to, active, badge, lockedHint }, itemIndex) => ({
+      ({ label, icon: Icon, to, active, badge, lockedHint, children }, itemIndex) => ({
         id: to ?? `admin-item-${groupIndex}-${itemIndex}`,
         label,
         icon: <Icon size={18} />,
+        children,
         // A locked item still links to its page, which explains it is not connected yet;
         // the sidebar adds a lock and the hint, and a locked area never shows a count
         to,

@@ -22,12 +22,20 @@ public static class DependencyInjection
         string connectionString
     )
     {
+        services.AddScoped<ISignedRegister, SignedRegister>();
         services.AddServiceDatabase<ExpertDbContext>(
             connectionString,
             "Expert",
             ExpertDbContext.Schema
         );
         services.AddScoped<IApplicantLock, ApplicantLock>();
+        services.AddSingleton(sp => new DemoSigningSettings(
+            sp.GetService<Microsoft.Extensions.Hosting.IHostEnvironment>()?.EnvironmentName
+                == "Development"
+                && sp.GetService<IConfiguration>()?.GetValue<bool>("ExpertDemoSigning") == true
+        ));
+        services.AddScoped<IExpertAgreements, ExpertAgreements>();
+        services.AddScoped<Caps.Expert.Application.Features.Availability.ExpertSigning>();
         services.AddScoped<IExpertProfileRepository, ExpertProfileRepository>();
         services.AddScoped<IExpertCaseSlots, ExpertCaseSlots>();
         services.AddScoped<IExpertCaseRatings, ExpertCaseRatings>();
@@ -38,6 +46,8 @@ public static class DependencyInjection
         services.AddScoped<IExpertStatsReader, ExpertStatsReader>();
         services.AddScoped<IManagedExpertReader, ManagedExpertReader>();
         services.AddScoped<IExpertEvidenceRepository, ExpertEvidenceRepository>();
+        services.AddScoped<IIdentityHoldRepository, IdentityHoldRepository>();
+        services.AddScoped<IIdentityDocumentRepository, IdentityDocumentRepository>();
         services.AddScoped<IEligibilityCheckRepository, EligibilityCheckRepository>();
         services.AddScoped<IServiceCatalogRepository, ServiceCatalogRepository>();
         services.AddScoped<IQualificationRepository, QualificationRepository>();
@@ -58,6 +68,7 @@ public static class DependencyInjection
             sp.GetRequiredService<EvidenceScreeningWakeup>()
         );
         services.AddHostedService<ViolationSuspensionJob>();
+        services.AddHostedService<IdentityDocumentSweepJob>();
         services.AddSingleton(sp => new ManagedFileScan(
             sp.GetRequiredService<IConfiguration>(),
             "expert",
@@ -70,6 +81,7 @@ public static class DependencyInjection
         ));
         services.AddSingleton<S3ObjectStorage>();
         services.AddSingleton<IObjectStorage>(sp => sp.GetRequiredService<S3ObjectStorage>());
+        services.AddSingleton<IIdentityDocumentStorage, IdentityDocumentStorage>();
         ManagedFileScan.AddBackfill<S3ObjectStorage>(
             services,
             (storage, key, ct) => storage.OpenForBackfillAsync(key, ct)

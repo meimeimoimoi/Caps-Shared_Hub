@@ -257,11 +257,17 @@ public sealed partial class ReviewCase
         string? expectedOutcome,
         string? contractVersion,
         DateTimeOffset now,
-        ReviewDossier? dossier = null
+        ReviewDossier? dossier = null,
+        int? publicationVersion = null
     )
     {
         // No booking without agreeing to the contract in force; one agreed on an outdated page is refused too
-        if (contractVersion != ContractVersion)
+        if (
+            contractVersion
+            != (
+                publicationVersion is int version ? $"{ContractVersion}.{version}" : ContractVersion
+            )
+        )
         {
             throw WorkflowErrors.ContractNotAgreed();
         }

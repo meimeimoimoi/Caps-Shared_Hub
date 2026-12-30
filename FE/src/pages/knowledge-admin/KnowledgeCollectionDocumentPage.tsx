@@ -1,5 +1,5 @@
 import { ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
-import { ArrowLeft, ArrowUpRight, Info, Trash2 } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, CalendarDays, ChevronDown, Info, Trash2 } from 'lucide-react'
 import { KNOWLEDGE_WORKSPACE_CLASS } from '../../features/knowledgeAdmin-review-approval/constants'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -32,6 +32,48 @@ import {
 const chunkLabel = (c: CollectionChunk) =>
   [c.article, c.clause, c.point].filter(Boolean).join(', ') ||
   'Không gắn điều khoản'
+
+function ChunkCard({ chunk, index }: { chunk: CollectionChunk; index: number }) {
+  const text = chunk.textContent || 'Đoạn này chưa có nội dung văn bản.'
+  const marker = /^Nội dung:[ \t]*/m.exec(text)
+  const context = marker && text.slice(0, marker.index).trim()
+  const body = marker ? text.slice(marker.index + marker[0].length).trim() || text : text
+  const dates = [
+    chunk.effectiveFrom && `Hiệu lực từ ${formatDate(chunk.effectiveFrom)}`,
+    chunk.effectiveTo && `Đến ${formatDate(chunk.effectiveTo)}`,
+  ].filter(Boolean).join(' · ')
+
+  return (
+    <details className="group border-border-subtle bg-paper overflow-hidden rounded-xl border">
+      <summary className="hover:bg-sunken/50 focus-visible:outline-accent cursor-pointer list-none px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:px-5 [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center gap-3">
+          <span className="text-accent-text bg-accent/10 num shrink-0 rounded px-2 py-1 text-xs font-medium">
+            #{chunk.chunkIndex ?? index}
+          </span>
+          <span className="text-fg-strong flex-1 text-sm font-semibold">{chunkLabel(chunk)}</span>
+          <ChevronDown size={17} aria-hidden="true" className="text-fg-muted shrink-0 group-open:rotate-180" />
+        </span>
+        <span className="text-fg-muted mt-2 line-clamp-2 text-sm leading-relaxed break-words group-open:hidden">
+          {body}
+        </span>
+      </summary>
+      <div className="border-border-subtle border-t px-4 py-4 sm:px-5">
+        <p className="text-fg max-w-[80ch] text-sm leading-7 break-words whitespace-pre-wrap">{body}</p>
+        {dates && (
+          <p className="text-fg-muted num mt-4 flex items-center gap-2 text-xs">
+            <CalendarDays size={14} aria-hidden="true" /> {dates}
+          </p>
+        )}
+        {context && (
+          <details className="text-fg-muted mt-3 text-xs">
+            <summary className="hover:text-accent-text cursor-pointer py-2 font-medium">Ngữ cảnh trích dẫn</summary>
+            <p className="mt-1 leading-relaxed break-words whitespace-pre-wrap">{context}</p>
+          </details>
+        )}
+      </div>
+    </details>
+  )
+}
 
 export default function KnowledgeCollectionDocumentPage() {
   const { id = '' } = useParams()
@@ -168,7 +210,7 @@ export default function KnowledgeCollectionDocumentPage() {
                   aria-live="polite"
                   className="bg-sunken text-fg-muted num rounded px-2 py-1 text-xs"
                 >
-                  {filtered.length}/{chunks.data.length} đoạn
+                  {hasFilters ? `${filtered.length}/${chunks.data.length}` : chunks.data.length} đoạn
                   {preview ? ' minh họa' : ''}
                 </span>
               )}
@@ -258,32 +300,10 @@ export default function KnowledgeCollectionDocumentPage() {
                 tabIndex={0}
                 className="focus-visible:outline-fg-muted min-h-0 [scrollbar-gutter:stable] focus-visible:outline-2 focus-visible:-outline-offset-2 xl:flex-1 xl:overflow-y-auto xl:overscroll-y-auto"
               >
-                <ol className="divide-border-subtle divide-y">
+                <ol className="bg-sunken/50 space-y-3 p-3 sm:p-4">
                   {paged.rows.map((chunk, index) => (
-                    <li
-                      key={`${chunk.chunkIndex ?? 'chunk'}-${index}`}
-                      className="px-5 py-5 sm:px-6 sm:py-6"
-                    >
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="bg-sunken text-fg-muted num rounded px-2 py-1 text-xs">
-                          #{chunk.chunkIndex ?? chunks.data?.indexOf(chunk)}
-                        </span>
-                        <h3 className="text-fg-strong text-sm font-semibold">
-                          {chunkLabel(chunk)}
-                        </h3>
-                      </div>
-                      <p className="text-fg mt-3 max-w-prose text-sm leading-[1.85] break-words whitespace-pre-wrap">
-                        {chunk.textContent ||
-                          'Đoạn này chưa có nội dung văn bản.'}
-                      </p>
-                      {(chunk.effectiveFrom || chunk.effectiveTo) && (
-                        <p className="text-fg-muted num mt-3 text-xs">
-                          {chunk.effectiveFrom &&
-                            `Hiệu lực từ ${formatDate(chunk.effectiveFrom)}`}
-                          {chunk.effectiveTo &&
-                            ` · Đến ${formatDate(chunk.effectiveTo)}`}
-                        </p>
-                      )}
+                    <li key={`${chunk.chunkIndex ?? 'chunk'}-${index}`}>
+                      <ChunkCard chunk={chunk} index={chunks.data?.indexOf(chunk) ?? index} />
                     </li>
                   ))}
                 </ol>

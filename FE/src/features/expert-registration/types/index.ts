@@ -19,6 +19,9 @@ export interface EvidenceFile {
   canRemove: boolean
   sourceUrl?: string | null
   uploading?: boolean
+  transfer?: { token: symbol; index: number; total: number; percent?: number }
+  /** Identity image (EV-01) from the separate store: opened by kind, shown without a file name */
+  identityKind?: 'IDENTITY_FRONT' | 'IDENTITY_BACK' | 'PASSPORT' | 'RESIDENCE'
 }
 
 export interface Profile {

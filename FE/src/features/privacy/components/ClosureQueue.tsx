@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { useAuthStore } from '@/features/auth'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
@@ -39,12 +40,10 @@ export function ClosureQueue({ actor }: { actor: string }) {
       </p>
     )
   if (!result.data)
-    return (
-      <p>
-        {result.isPending
-          ? 'Đang tải yêu cầu…'
-          : 'Chưa có yêu cầu đóng tài khoản.'}
-      </p>
+    return result.isPending ? (
+      <p role="status">Đang tải yêu cầu…</p>
+    ) : (
+      <EmptyState appearance="accent" title="Chưa có yêu cầu đóng tài khoản" />
     )
   const { progress, reviews, canReview, canPropose, actor: staff } = result.data
   const { ticket, pending, completeBy, extendedDays } = progress

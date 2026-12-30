@@ -77,7 +77,8 @@ export function RegistrationSummary({
       .map((c): [string, EvidenceFile[]] => [c, files[c] ?? []])
       .filter(
         ([c, list]) =>
-          list.length > 0 || (!DECLARED_CRITERIA.includes(evidenceCode(c)) && !isOptional(c))
+          list.length > 0 ||
+          (!DECLARED_CRITERIA.includes(evidenceCode(c)) && !isOptional(c))
       ),
     ...Object.entries(files).filter(
       ([c, list]) => !order.includes(c) && list.length > 0
@@ -85,7 +86,11 @@ export function RegistrationSummary({
   ]
 
   // Personal and experience details are edited right here (auto-saved); documents still open their step
-  const editButton = (target: number, section: string, inlineSection?: InlineSection) => {
+  const editButton = (
+    target: number,
+    section: string,
+    inlineSection?: InlineSection
+  ) => {
     if (inline && inlineSection) {
       const open = editing === inlineSection
       return (
@@ -94,9 +99,15 @@ export function RegistrationSummary({
           className="expert-summary-edit"
           aria-expanded={open}
           onClick={() => setEditing(open ? null : inlineSection)}
-          aria-label={t(open ? 'actions.doneSection' : 'actions.editSection', { section })}
+          aria-label={t(open ? 'actions.doneSection' : 'actions.editSection', {
+            section,
+          })}
         >
-          {open ? <Check size={14} aria-hidden="true" /> : <PencilLine size={14} aria-hidden="true" />}
+          {open ? (
+            <Check size={14} aria-hidden="true" />
+          ) : (
+            <PencilLine size={14} aria-hidden="true" />
+          )}
           {t(open ? 'actions.done' : 'actions.editShort')}
         </button>
       )
@@ -118,7 +129,12 @@ export function RegistrationSummary({
   const field = (
     key: keyof Profile,
     label: string,
-    opts: { type?: string; required?: boolean; multiline?: boolean; maxLength?: number } = {}
+    opts: {
+      type?: string
+      required?: boolean
+      multiline?: boolean
+      maxLength?: number
+    } = {}
   ) =>
     opts.multiline ? (
       <textarea
@@ -148,7 +164,9 @@ export function RegistrationSummary({
       {/* ── Personal Information ── */}
       <section className="expert-pro-section expert-summary-personal">
         <div className="expert-pro-section-header">
-          <h3 className="expert-pro-section-title !font-sans">{t('personal.heading')}</h3>
+          <h3 className="expert-pro-section-title !font-sans">
+            {t('personal.heading')}
+          </h3>
           {editButton(PROFILE_STEP, t('personal.heading'), 'personal')}
         </div>
 
@@ -166,41 +184,59 @@ export function RegistrationSummary({
               ['fields.fullName', profile.name, 'name'],
               ['fields.email', profile.email],
               ['fields.phone', formatVietnamPhone(profile.phone), 'phone'],
-              ['fields.birth', profile.birth ? format.dateOnly(profile.birth) : '', 'birth'],
+              [
+                'fields.birth',
+                profile.birth ? format.dateOnly(profile.birth) : '',
+                'birth',
+              ],
               ['fields.title', profile.title, 'title'],
               ['fields.location', profile.location, 'location'],
               ['fields.introduction', profile.bio, 'bio'],
             ] as [string, string, (keyof Profile)?][]
-          ).filter(([, value, key]) => !key || key === 'name' || key === 'phone' || editing === 'personal' || !!value).map(([k, v, key]) => (
-            <div key={k} className="expert-review-detail">
-              <dt className="expert-review-label">
-                {t(
-                  k as
-                    | 'fields.fullName'
-                    | 'fields.email'
-                    | 'fields.phone'
-                    | 'fields.birth'
-                    | 'fields.title'
-                    | 'fields.location'
-                    | 'fields.introduction'
-                )}
-              </dt>
-              <dd className="text-ex-ink m-0 text-[14.5px] font-medium whitespace-pre-wrap">
-                {editing === 'personal' && key
-                  ? field(key, t(k as 'fields.fullName'), {
-                      required: key === 'name' || key === 'phone',
-                      type: key === 'phone' ? 'tel' : key === 'birth' ? 'date' : undefined,
-                      multiline: key === 'bio',
-                      maxLength: key === 'bio' ? 1000 : undefined,
-                    })
-                  : v || (
-                      <span className="text-text-muted font-normal italic">
-                        {t('experience.missing')}
-                      </span>
-                    )}
-              </dd>
-            </div>
-          ))}
+          )
+            .filter(
+              ([, value, key]) =>
+                !key ||
+                key === 'name' ||
+                key === 'phone' ||
+                editing === 'personal' ||
+                !!value
+            )
+            .map(([k, v, key]) => (
+              <div key={k} className="expert-review-detail">
+                <dt className="expert-review-label">
+                  {t(
+                    k as
+                      | 'fields.fullName'
+                      | 'fields.email'
+                      | 'fields.phone'
+                      | 'fields.birth'
+                      | 'fields.title'
+                      | 'fields.location'
+                      | 'fields.introduction'
+                  )}
+                </dt>
+                <dd className="text-ex-ink m-0 text-[14.5px] font-medium whitespace-pre-wrap">
+                  {editing === 'personal' && key
+                    ? field(key, t(k as 'fields.fullName'), {
+                        required: key === 'name' || key === 'phone',
+                        type:
+                          key === 'phone'
+                            ? 'tel'
+                            : key === 'birth'
+                              ? 'date'
+                              : undefined,
+                        multiline: key === 'bio',
+                        maxLength: key === 'bio' ? 1000 : undefined,
+                      })
+                    : v || (
+                        <span className="text-text-muted font-normal italic">
+                          {t('experience.missing')}
+                        </span>
+                      )}
+                </dd>
+              </div>
+            ))}
         </dl>
       </section>
 
@@ -222,7 +258,10 @@ export function RegistrationSummary({
               </dt>
               <dd className="text-ex-ink m-0 text-[14.5px] font-medium">
                 {editing === 'experience'
-                  ? field('years', t('experience.taxAccounting'), { type: 'number', required: true })
+                  ? field('years', t('experience.taxAccounting'), {
+                      type: 'number',
+                      required: true,
+                    })
                   : t('counts.years', {
                       years: profile.years
                         ? format.number(Number(profile.years))
@@ -250,20 +289,24 @@ export function RegistrationSummary({
                 )}
               </dd>
             </div>
-            {(profile.highlights || editing === 'experience') && <div className="expert-review-detail">
-              <dt className="expert-review-label">
-                {t('experience.highlights')}
-              </dt>
-              <dd className="text-ex-ink m-0 text-[14.5px] font-medium whitespace-pre-wrap">
-                {editing === 'experience'
-                  ? field('highlights', t('experience.highlights'), { multiline: true })
-                  : profile.highlights || (
-                      <span className="text-text-muted font-normal italic">
-                        {t('experience.missing')}
-                      </span>
-                    )}
-              </dd>
-            </div>}
+            {(profile.highlights || editing === 'experience') && (
+              <div className="expert-review-detail">
+                <dt className="expert-review-label">
+                  {t('experience.highlights')}
+                </dt>
+                <dd className="text-ex-ink m-0 text-[14.5px] font-medium whitespace-pre-wrap">
+                  {editing === 'experience'
+                    ? field('highlights', t('experience.highlights'), {
+                        multiline: true,
+                      })
+                    : profile.highlights || (
+                        <span className="text-text-muted font-normal italic">
+                          {t('experience.missing')}
+                        </span>
+                      )}
+                </dd>
+              </div>
+            )}
           </dl>
         </section>
 
@@ -297,14 +340,23 @@ export function RegistrationSummary({
                             : 'documents.none'
                         )}
                   </span>
-                  {editButton(category === 'CV' ? PROFILE_STEP : DOCUMENTS_STEP, groupLabel(category))}
+                  {editButton(
+                    category === 'CV' ? PROFILE_STEP : DOCUMENTS_STEP,
+                    groupLabel(category)
+                  )}
                 </header>
                 {list.length > 0 && (
                   <ul>
                     {list.map((file, index) => {
+                      // Identity images have no file name: show what they are, kept in the separate store
+                      const identity = file.identityKind
+                      const name = identity
+                        ? t(`identity.kinds.${identity}`)
+                        : file.name
                       const extension =
                         file.name.split('.').pop()?.toUpperCase() ?? 'FILE'
-                      const isImage = /^(PNG|JPG|JPEG)$/.test(extension)
+                      const isImage =
+                        !!identity || /^(PNG|JPG|JPEG)$/.test(extension)
                       const size =
                         file.size < 1024 * 1024
                           ? `${format.number(Math.max(1, Math.round(file.size / 1024)))} KB`
@@ -325,19 +377,30 @@ export function RegistrationSummary({
                             <button
                               type="button"
                               className="expert-doc-name expert-doc-preview"
-                              title={file.name}
-                              disabled={!file.id || file.uploading || openingId !== null}
-                              aria-label={t('files.openNamed', { name: file.name })}
+                              title={name}
+                              disabled={
+                                !file.id ||
+                                file.uploading ||
+                                openingId !== null ||
+                                (!!identity && !file.canRemove)
+                              }
+                              aria-label={t('files.openNamed', { name })}
                               aria-busy={openingId === file.id}
                               onClick={() => void openFile(file)}
                             >
-                              {file.name}
-                              {openingId === file.id && <span className="expert-doc-meta">{t('files.opening')}</span>}
+                              {name}
+                              {openingId === file.id && (
+                                <span className="expert-doc-meta">
+                                  {t('files.opening')}
+                                </span>
+                              )}
                             </button>
                             <span className="expert-doc-meta">
-                              {file.sourceUrl
-                                ? t('links.saved')
-                                : `${extension} · ${size}`}
+                              {identity
+                                ? t('identity.storedSeparately')
+                                : file.sourceUrl
+                                  ? t('links.saved')
+                                  : `${extension} · ${size}`}
                             </span>
                             {fileError?.id === file.id && (
                               <span role="alert" className="expert-doc-error">

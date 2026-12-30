@@ -550,7 +550,7 @@ function ReviewWorkspace({
                 {tab === 'crosscheck' ? 'Đối chiếu' : 'Thông tin'}
                 {tab === 'crosscheck' ? (
                   <span
-                    className={`num rounded px-1.5 py-0.5 text-xs ${checked.length === CHECK_TOTAL ? 'bg-success-soft text-success' : 'bg-sunken text-fg-muted'}`}
+                    className={`num rounded px-1.5 py-0.5 text-xs ${checked.length === CHECK_TOTAL ? 'bg-accent-soft text-accent-text' : 'bg-sunken text-fg-muted'}`}
                   >
                     {checked.length}/{CHECK_TOTAL}
                   </span>

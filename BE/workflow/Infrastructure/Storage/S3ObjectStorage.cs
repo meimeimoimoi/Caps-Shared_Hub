@@ -33,6 +33,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
     private readonly StorageOptions o;
     private readonly StoredFileScan? fileScan;
     private readonly ManagedFileScan managedScan;
+    public bool ScansUploads => managedScan.Enabled || fileScan != null;
     private readonly WorkflowContentProtection protection;
     private readonly SemaphoreSlim bucketLock = new(1, 1);
     private bool bucketReady;

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ApiError } from '@/lib/api-client'
 import { useFormatters } from '@/hooks/useFormatters'
@@ -19,8 +19,12 @@ export { eligibilityCriterionKey } from '../constants'
 export function messageFor(e: unknown): RegistrationMessage {
   if (e instanceof ApiError) {
     if (e.status === 429) return { key: 'messages.tooManyRequests' }
-    if (e.status == null || e.status >= 500)
-      return { key: 'messages.unavailable' }
+    if (e.code === 'IDENTITY_STORAGE_UNAVAILABLE')
+      return { key: 'identity.storageUnavailable' }
+    if (e.status == null) return { key: 'messages.unavailable' }
+    if (e.code === 'FILE_SCAN_UNAVAILABLE')
+      return { key: 'messages.scanUnavailable' }
+    if (e.status >= 500) return { key: 'messages.serverFailed' }
     switch (e.code) {
       case 'EMAIL_DISPOSABLE':
         return { key: 'messages.emailDisposable' }
@@ -46,12 +50,26 @@ export function messageFor(e: unknown): RegistrationMessage {
         return { key: 'validation.fileFormat' }
       case 'EVIDENCE_TOO_LARGE':
         return { key: 'validation.fileSize' }
+      case 'CV_LIMIT':
+        return { key: 'validation.singleCv' }
+      case 'CV_CHANGED':
+        return { key: 'validation.cvChanged' }
       case 'EVIDENCE_DUPLICATE':
         return { key: 'validation.duplicateCv' }
-      case 'EVIDENCE_INVALID_URL':
-        return { key: 'links.invalid' }
+      case 'EVIDENCE_LOCKED':
+        return { key: 'identity.locked' }
       case 'EVIDENCE_LIMIT':
         return { key: 'messages.fileLimit' }
+      case 'IDENTITY_MIXED':
+        return { key: 'identity.mixed' }
+      case 'IDENTITY_INVALID_TYPE':
+        return { key: 'identity.invalidType' }
+      case 'IDENTITY_TOO_LARGE':
+        return { key: 'identity.tooLarge' }
+      case 'RESIDENCE_NOT_REQUESTED':
+        return { key: 'identity.residenceNotRequested' }
+      case 'IDENTITY_STORE_ONLY':
+        return { key: 'identity.storeOnly' }
     }
   }
   return { key: 'messages.failed' }
@@ -82,20 +100,13 @@ export function useApplicationLifecycle({
   const format = useFormatters()
 
   const [supplement, setSupplement] = useState(false)
+  const [supplementProgress, setSupplementProgress] = useState<number | null>(null)
   const [supplementFile, setSupplementFile] = useState<File | null>(null)
   const [explanation, setExplanation] = useState('')
 
   const [error, setError] = useState<RegistrationMessage | null>(null)
   const [notice, setNotice] = useState<RegistrationMessage | null>(null)
   const [submitting, setSubmitting] = useState(false)
-  const errorRef = useRef<HTMLParagraphElement>(null)
-
-  useEffect(() => {
-    if (error && errorRef.current) {
-      errorRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-      errorRef.current.focus()
-    }
-  }, [error])
 
   const submitted = !!application && application.status !== 'DRAFT'
   const stage: Stage = application ? stageOf(application.status) : 'screening'
@@ -140,8 +151,11 @@ export function useApplicationLifecycle({
     setSubmitting(true)
     setError(null)
     try {
-      if (supplementFile)
-        await applicationApi.upload(SUPPLEMENT_CODE, supplementFile)
+      if (supplementFile) {
+        setSupplementProgress(0)
+        await applicationApi.upload(SUPPLEMENT_CODE, supplementFile, setSupplementProgress)
+        setSupplementProgress(null)
+      }
       setApplication(await applicationApi.supplement(explanation.trim()))
       setSupplement(false)
       setSupplementFile(null)
@@ -150,6 +164,7 @@ export function useApplicationLifecycle({
     } catch (err) {
       setError(messageFor(err))
     } finally {
+      setSupplementProgress(null)
       setSubmitting(false)
     }
   }
@@ -164,6 +179,7 @@ export function useApplicationLifecycle({
     decisionNote: application?.decisionNote ?? null,
     supplement,
     supplementFile,
+    supplementProgress,
     setSupplementFile,
     explanation,
     setExplanation,
@@ -172,7 +188,6 @@ export function useApplicationLifecycle({
     notice: notice ? t(notice.key, notice.params) : '',
     setNotice,
     submitting,
-    errorRef,
     submitSupplement,
     requestSupplement: () => setSupplement(true),
     cancelSupplement: () => setSupplement(false),

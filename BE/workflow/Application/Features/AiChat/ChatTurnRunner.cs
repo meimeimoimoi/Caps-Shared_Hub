@@ -133,24 +133,27 @@ internal static class ChatTurnRunner
         IReadOnlyList<string>? priorUserClarifications = null,
         IReadOnlyCollection<Guid>? threadQuestionIds = null,
         Func<string, CancellationToken, Task>? onStage = null,
-        bool temporary = false
+        bool temporary = false,
+        IChatActivity? activity = null
     )
     {
         var now = timeProvider.GetUtcNow();
         var note = temporary
             ? "Temporary AI chat"
             : $"AI chat question in conversation {conversation.Id}";
-        var reservation = await aiCreditChargeService.ReserveAsync(
-            userId,
-            AiChargeKind.Chat,
-            note,
-            now,
-            ct,
-            allowFreeQuota: true
-        );
-
+        AiCreditReservation? reservation = null;
+        var committed = false;
         try
         {
+            reservation = await aiCreditChargeService.ReserveAsync(
+                userId,
+                AiChargeKind.Chat,
+                note,
+                now,
+                ct,
+                allowFreeQuota: true
+            );
+
             var ragResponse = onStage is null
                 ? await ragQueryClient.QueryAsync(ragRequest, ct)
                 : await ExecuteStreamingQueryAsync(ragQueryClient, ragRequest, onStage, ct);
@@ -238,6 +241,12 @@ internal static class ChatTurnRunner
             {
                 await chatMessageRepository.AddAsync(userMessage, ct);
                 await chatMessageRepository.AddAsync(aiMessage, ct);
+                activity?.Completed(
+                    userId,
+                    userMessage,
+                    aiMessage,
+                    ragRequest.Attachments?.Count ?? 0
+                );
             }
 
             if (updateTitleWhenNew && conversation.Title == "New Conversation")
@@ -303,6 +312,7 @@ internal static class ChatTurnRunner
             }
 
             await tx.CommitAsync(ct);
+            committed = true;
 
             IReadOnlyList<SuggestedActionDto> suggestedActions;
             if (aiMessage.AnswerStatus == ChatMessageAnswerStatus.InsufficientInformation)
@@ -358,9 +368,19 @@ internal static class ChatTurnRunner
 
             return new SendChatMessageResultDto(userDto, aiDto, suggestedActions);
         }
-        catch
+        catch (Exception error) when (!committed)
         {
-            await aiCreditChargeService.ReleaseOnErrorAsync(reservation, "AI chat failed");
+            if (reservation != null)
+                await aiCreditChargeService.ReleaseOnErrorAsync(reservation, "AI chat failed");
+            if (!temporary && activity != null)
+            {
+                await activity.FailedAsync(
+                    userId,
+                    userMessage,
+                    ragRequest.Attachments?.Count ?? 0,
+                    error is OperationCanceledException
+                );
+            }
             throw;
         }
     }

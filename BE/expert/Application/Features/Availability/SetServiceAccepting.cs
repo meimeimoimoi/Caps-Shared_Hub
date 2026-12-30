@@ -20,6 +20,7 @@ public sealed class SetServiceAcceptingHandler(
     IQualificationRepository qualifications,
     IServiceCatalogRepository catalog,
     IUnitOfWork unitOfWork,
+    IExpertAgreements agreements,
     TimeProvider clock
 ) : ICommandHandler<SetServiceAcceptingCommand, MyAvailabilityResponse>
 {
@@ -41,6 +42,14 @@ public sealed class SetServiceAcceptingHandler(
                 command.ServiceCode.Trim().ToUpperInvariant(),
                 ct
             ) ?? throw ExpertErrors.QualificationNotFound();
+        if (
+            command.Accepting
+            && agreements.Enabled
+            && (await agreements.FindAsync(profile.Id, ct))?.SignedAt == null
+        )
+        {
+            throw ExpertErrors.AgreementRequired();
+        }
         qualification.SetAcceptingRequests(command.Accepting, clock.GetUtcNow());
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

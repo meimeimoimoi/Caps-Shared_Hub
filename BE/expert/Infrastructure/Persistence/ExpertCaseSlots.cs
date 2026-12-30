@@ -8,7 +8,8 @@ namespace Caps.Expert.Infrastructure.Persistence;
 /// Slots in SQL so the capacity check and the counter move in one statement: two accepts for the last slot
 /// cannot both win, and the slot row keyed by case makes every call safe to repeat.
 /// </summary>
-public sealed class ExpertCaseSlots(ExpertDbContext db) : IExpertCaseSlots
+public sealed class ExpertCaseSlots(ExpertDbContext db, IExpertAgreements agreements)
+    : IExpertCaseSlots
 {
     public async Task<int?> TakeAsync(
         Guid profileId,
@@ -36,6 +37,9 @@ public sealed class ExpertCaseSlots(ExpertDbContext db) : IExpertCaseSlots
                 ? await FreeSlotsAsync(profileId, ct)
                 : throw ExpertErrors.CaseSlotConflict();
         }
+        // The caller rolls back the new slot on failure. Preserve retries of existing slots.
+        if (agreements.Enabled && (await agreements.FindAsync(profileId, ct))?.SignedAt == null)
+            throw ExpertErrors.AgreementRequired();
         var counted = await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
             UPDATE expert.expert_profile SET active_cases = active_cases + 1

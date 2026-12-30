@@ -144,7 +144,7 @@ public sealed class D03SourcePreview(
         var conversation = await db
             .Conversations.AsNoTracking()
             .Where(row => row.Id == conversationId)
-            .Select(row => new { row.UserId })
+            .Select(row => new { row.UserId, row.CreatedAt })
             .SingleOrDefaultAsync(ct);
         if (conversation is not null && conversation.UserId != ownerId)
             throw CommonErrors.NotFound();
@@ -168,7 +168,12 @@ public sealed class D03SourcePreview(
         var retention = await erasure.PreviewRetentionAsync(
             actorId,
             documentId,
-            [new(D03Retention.Kind.ChatHistory, lastUser, null)],
+            [
+                new(D03Retention.Kind.ChatHistory, lastUser ?? conversation?.CreatedAt, null)
+                {
+                    CreatedAt = conversation?.CreatedAt,
+                },
+            ],
             cleared && reports == 0,
             ct
         );
@@ -238,13 +243,20 @@ public sealed class D03SourcePreview(
         var selected = work.FirstOrDefault(row =>
             row.Event.EventId == selection.AuditEventId
         )?.Event.At;
+        var disputeEnd = ArchiveWindow.LastClosure(
+            await db
+                .ReviewDisputes.AsNoTracking()
+                .Where(d => d.ReviewCaseId == caseId)
+                .Select(d => d.ClosedAt)
+                .ToListAsync(ct)
+        );
         var bases = kinds
             .Distinct()
-            .Select(kind => new D03Retention.Basis(
-                kind,
-                kind == D03Retention.Kind.DisputeAudit ? settledAt : selected,
-                null
-            ))
+            .Select(kind =>
+                kind == D03Retention.Kind.DisputeAudit
+                    ? new D03Retention.Basis(kind, settledAt, disputeEnd)
+                    : new D03Retention.Basis(kind, selected, null)
+            )
             .ToArray();
         var configuredHold = HasConfiguredHold(caseId);
         var restrictionsCleared =

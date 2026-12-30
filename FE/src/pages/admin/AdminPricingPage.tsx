@@ -153,7 +153,7 @@ export default function AdminPricingPage() {
           </div>
           {data.services.length === 0 ? (
             <section className="paper mt-3 px-6 py-10">
-              <EmptyState
+              <EmptyState appearance="accent"
                 title={t('pricing.overview.empty')}
                 actions={
                   <Link

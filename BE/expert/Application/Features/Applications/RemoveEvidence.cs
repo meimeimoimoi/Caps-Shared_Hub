@@ -18,7 +18,8 @@ public sealed class RemoveEvidenceHandler(
     IApplicationDescriber describer,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    IRealtimeNotifier realtime
+    IRealtimeNotifier realtime,
+    IAuditTrail? audit = null
 ) : ICommandHandler<RemoveEvidenceCommand, ExpertApplicationResponse>
 {
     public async Task<ExpertApplicationResponse> HandleAsync(
@@ -37,6 +38,14 @@ public sealed class RemoveEvidenceHandler(
             throw ExpertErrors.EvidenceLocked();
         evidences.Remove(evidence);
         application.Touch(clock.GetUtcNow());
+        audit?.Record(
+            "EXPERT_APPLICATION",
+            application.Id,
+            "EVIDENCE_REMOVED",
+            command.Applicant.UserId,
+            clock.GetUtcNow(),
+            new { versionId = evidence.Id, result = "SUCCESS" }
+        );
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         // Delete the file only once the row is gone, so a failure never leaves a row without its file

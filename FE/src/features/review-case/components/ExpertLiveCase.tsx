@@ -2710,7 +2710,7 @@ export function ExpertLiveCase({
                 version: contractVersion,
               })}{' '}
               <Link
-                to="/contract"
+                to={import.meta.env.DEV ? '/contract?signed='+encodeURIComponent(contractVersion) : '/contract'}
                 target="_blank"
                 rel="noreferrer"
                 className="text-accent-text underline underline-offset-2"

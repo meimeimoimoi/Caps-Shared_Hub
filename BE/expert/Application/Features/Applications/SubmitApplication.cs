@@ -22,6 +22,7 @@ public sealed class SubmitApplicationHandler(
     IApplicationLoader loader,
     IExpertApplicationRepository applications,
     IExpertEvidenceRepository evidences,
+    IIdentityDocumentRepository identityDocuments,
     IReapplicationChecker reapplication,
     IApplicationDescriber describer,
     IScreeningCoordinator screening,
@@ -46,7 +47,10 @@ public sealed class SubmitApplicationHandler(
         applicant.EnsureVerified();
         var submission = policy.Submission;
         var files = await evidences.ListTrackedAsync(application.Id, ct);
-        var evidenceCodes = files.Select(x => x.EvidenceType).Distinct().ToArray();
+        var identity = await identityDocuments.ListTrackedAsync(application.Id, ct);
+        if (files.Count(x => x.EvidenceType == ApplicationRules.CvCode) > 1)
+            throw ExpertErrors.CvLimit();
+        var evidenceCodes = IdentityDocument.EvidenceCodes(files, identity, clock.GetUtcNow());
         var missing = profile.MissingRequirements(evidenceCodes, submission);
         if (missing.Length > 0)
             throw ExpertErrors.ApplicationIncomplete(missing);
@@ -72,6 +76,8 @@ public sealed class SubmitApplicationHandler(
         var snapshot = ProfileSnapshot.Of(profile, applicant.Email, declarations);
         var submitted = application.Submit(applicant.UserId, now, snapshot);
         applications.AddEvent(submitted);
+        foreach (var document in identity)
+            document.MarkSubmitted(now);
         var run = await screening.StartForSubmissionAsync(
             application,
             submitted,

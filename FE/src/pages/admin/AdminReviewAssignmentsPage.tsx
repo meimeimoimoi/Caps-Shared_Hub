@@ -10,7 +10,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { FilterX, RefreshCw, ArrowRight } from 'lucide-react'
+import { FilterX, RefreshCw, UserRoundCog, FolderSearch, IdCard } from 'lucide-react'
 import { ApiError } from '@/lib/api-client'
 import { APPLICATION_STATUS, QUALIFICATION_STATUS } from '@/lib/constants'
 import { AdminLayout } from '@/app/layouts/admin/AdminLayout'
@@ -31,6 +31,7 @@ import type {
   ClaimFilter,
   ReviewQueueRow,
 } from '../../features/expert-vetting/api/reviewQueueApi'
+import { IdentityHoldsDialog } from '../../features/expert-vetting/components/IdentityHoldsDialog'
 import { ReassignDialog } from '../../features/expert-vetting/components/ReassignDialog'
 import {
   formatDate,
@@ -60,6 +61,8 @@ const GATES = {
 } as const
 type GateFilter = keyof typeof GATES
 const CLAIMS = ['ALL', 'UNCLAIMED'] as const
+const rowActionClass =
+  'inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 @5xl:h-9 @5xl:px-3'
 
 const REASSIGN_ERRORS = [
   'CLAIM_REASSIGN_REASON_REQUIRED',
@@ -91,6 +94,7 @@ export default function AdminReviewAssignmentsPage() {
     sorting.sort,
   ])
   const page = paging.key === filterKey ? paging.page : 1
+  const [holdTarget, setHoldTarget] = useState<ReviewQueueRow | 'search' | null>(null)
   const [target, setTarget] = useState<ReviewQueueRow | null>(null)
   const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
@@ -160,21 +164,39 @@ export default function AdminReviewAssignmentsPage() {
         help={t('admin:assignments.help')}
         helpLabel={t('admin:assignments.helpLabel')}
         actions={
-          <button
-            type="button"
-            onClick={() => void list.refetch()}
-            disabled={list.isFetching}
-            className="btn btn-press btn-secondary"
-          >
-            <RefreshCw
-              size={16}
-              className={list.isFetching ? 'animate-spin' : ''}
-              aria-hidden="true"
-            />
-            {t('admin:listUi.refresh')}
-          </button>
+          <>
+            <button
+              type="button"
+              onClick={() => void list.refetch()}
+              disabled={list.isFetching}
+              aria-busy={list.isFetching}
+              className="btn btn-secondary h-11"
+            >
+              <RefreshCw
+                size={16}
+                className={list.isFetching ? 'animate-spin motion-reduce:animate-none' : undefined}
+                aria-hidden="true"
+              />
+              {t('admin:listUi.refresh')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-primary h-11"
+              onClick={() => setHoldTarget('search')}
+            >
+              <FolderSearch size={16} aria-hidden="true" />
+              {t('admin:identityHolds.searchTitle')}
+            </button>
+          </>
         }
       />
+
+      {holdTarget !== null && (
+        <IdentityHoldsDialog
+          initialRow={holdTarget === 'search' ? null : holdTarget}
+          onClose={() => setHoldTarget(null)}
+        />
+      )}
 
       <ListToolbar className="mt-6 mb-5">
         <ListSearchInput label={t('admin:assignments.searchLabel')} className="min-w-56 flex-1"
@@ -231,7 +253,7 @@ export default function AdminReviewAssignmentsPage() {
           {t('admin:listUi.stale')}
         </p>
       )}
-      <div className="paper overflow-x-auto">
+      <div className="paper @container overflow-x-auto">
         <table className="w-full min-w-200 text-sm">
           <caption className="sr-only">{t('admin:assignments.title')}</caption>
           <thead className="bg-sunken text-fg-muted text-left">
@@ -263,7 +285,7 @@ export default function AdminReviewAssignmentsPage() {
               </th>
               <th
                 scope="col"
-                className="bg-sunken sticky right-0 px-4 py-3 text-right font-semibold"
+                className="bg-sunken sticky right-0 w-px px-4 py-3 text-center font-semibold"
               >
                 {t('admin:assignments.columns.actions')}
               </th>
@@ -354,16 +376,36 @@ export default function AdminReviewAssignmentsPage() {
                   )}
                 </td>
                 <td className="bg-paper sticky right-0 px-4 py-3 text-right transition-colors group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
-                  <button
-                    type="button"
-                    onClick={() => setTarget(row)}
-                    aria-label={`${t('admin:assignments.reassign')}: ${name(row)}`}
-                    disabled={list.isPlaceholderData}
-                    className="text-accent-text hover:bg-accent-soft inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold whitespace-nowrap disabled:opacity-50"
-                  >
-                    {t('admin:assignments.reassign')}
-                    <ArrowRight size={16} aria-hidden="true" />
-                  </button>
+                  <div className="flex items-center justify-center gap-2">
+                    {row.gate === 'GATE_1' && (
+                      <button
+                        type="button"
+                        className={`${rowActionClass} bg-sunken text-fg hover:bg-desk-2`}
+                        disabled={list.isPlaceholderData}
+                        onClick={() => setHoldTarget(row)}
+                        aria-label={`${t('admin:identityHolds.manage')} · ${name(row)}`}
+                        title={t('admin:identityHolds.manage')}
+                      >
+                        <IdCard size={17} aria-hidden="true" />
+                        <span className="hidden @5xl:inline">
+                          {t('admin:identityHolds.manage')}
+                        </span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setTarget(row)}
+                      aria-label={`${t('admin:assignments.reassign')}: ${name(row)}`}
+                      title={t('admin:assignments.reassign')}
+                      disabled={list.isPlaceholderData}
+                      className={`${rowActionClass} bg-accent-soft text-accent-text hover:bg-accent/15`}
+                    >
+                      <UserRoundCog size={17} aria-hidden="true" />
+                      <span className="hidden @5xl:inline">
+                        {t('admin:assignments.reassign')}
+                      </span>
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
@@ -380,8 +422,8 @@ export default function AdminReviewAssignmentsPage() {
                       className="[&_.btn-secondary]:bg-accent [&_.btn-secondary]:text-on-accent [&_.btn-secondary]:border-transparent"
                     />
                   ) : (
-                    <EmptyState
-                      title={t('admin:assignments.empty')}
+                    <EmptyState appearance="accent"
+                      title={t(filtered ? 'admin:assignments.noResults' : 'admin:assignments.empty')}
                       actions={
                         filtered ? (
                           <button

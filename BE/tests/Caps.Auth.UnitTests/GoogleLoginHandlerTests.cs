@@ -30,6 +30,7 @@ public sealed class GoogleLoginHandlerTests
         Assert.Equal(UserStatus.Active, result.Response.User.Status);
         Assert.Equal((user.Id, 1), fixture.Revocations.Published!.Value);
         Assert.Equal(1, fixture.Events.StatusChanges);
+        Assert.Equal([("LOGIN_SUCCEEDED", user.Id, null)], fixture.Log.Entries);
         await Assert.ThrowsAsync<AppException>(() =>
             new SessionGuard(fixture.Users).EnsureValidAsync(
                 new(user.Id, "0", UserStatus.PendingVerification),
@@ -76,6 +77,7 @@ public sealed class GoogleLoginHandlerTests
         public FakeUnitOfWork UnitOfWork { get; } = new();
         public FakeEvents Events { get; } = new();
         public FakeRevocations Revocations { get; }
+        public RecordingAuthenticationLog Log { get; } = new();
         public GoogleLoginHandler Handler { get; }
 
         public Fixture(User user)
@@ -91,7 +93,8 @@ public sealed class GoogleLoginHandlerTests
                 UnitOfWork,
                 new FixedClock(),
                 new UnusedEmailQueue(),
-                Revocations
+                Revocations,
+                Log
             );
         }
     }
@@ -165,11 +168,16 @@ public sealed class GoogleLoginHandlerTests
                 []
             );
             return Task.FromResult(
-                new SessionResult(new("new-access", 900, me), "new-refresh", Now.AddDays(7))
+                new SessionResult(
+                    new("new-access", 900, me),
+                    "new-refresh",
+                    Now.AddDays(7),
+                    Guid.Empty
+                )
             );
         }
 
-        public Task RevokeAllAsync(User user, CancellationToken ct)
+        public Task RevokeAllAsync(User user, string reason, CancellationToken ct)
         {
             user.RevokeAllSessions();
             OldRefresh.Revoke(Now);
@@ -185,8 +193,14 @@ public sealed class GoogleLoginHandlerTests
 
         public void Appealed(User user) => throw new NotSupportedException();
 
-        public void StaffRecoveryNotice(User user, bool approved) =>
-            throw new NotSupportedException();
+        public void StaffRecoveryNotice(
+            User user,
+            bool approved,
+            bool rejected = false,
+            User? requester = null,
+            string? role = null,
+            string? reason = null
+        ) => throw new NotSupportedException();
     }
 
     private sealed class FakeUnitOfWork : IUnitOfWork, ITransaction

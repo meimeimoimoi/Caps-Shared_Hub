@@ -23,6 +23,16 @@ public static class ExpertStorageSetup
                 x => env.IsDevelopment() || !x.CreateBucket,
                 "Storage:CreateBucket may only be enabled in Development."
             )
+            .Validate(
+                x => env.IsDevelopment() || !x.AllowUnscannedIdentity,
+                "Storage:AllowUnscannedIdentity may only be enabled in Development."
+            )
+            .Validate(
+                x =>
+                    !string.IsNullOrWhiteSpace(x.IdentityBucket)
+                    && !string.Equals(x.IdentityBucket, x.Bucket, StringComparison.Ordinal),
+                "Storage:IdentityBucket must be set and differ from Storage:Bucket."
+            )
             .ValidateOnStart();
         return services;
     }

@@ -11,6 +11,8 @@ namespace Caps.Expert.Api.Configuration;
 /// </summary>
 public static class ExpertPolicySetup
 {
+    private static readonly string[] Languages = ["vi", "en"];
+
     /// <summary>Binds the policy and registers the plain object, so handlers do not depend on IOptions.</summary>
     public static IServiceCollection AddExpertPolicy(
         this IServiceCollection services,
@@ -20,6 +22,24 @@ public static class ExpertPolicySetup
         services
             .AddOptions<ExpertPolicyOptions>()
             .Bind(config.GetSection("ExpertPolicy"))
+            .Validate(
+                x =>
+                    new[]
+                    {
+                        Caps.Expert.Domain.Applications.DeclarationCodes.Accuracy,
+                        Caps.Expert.Domain.Applications.DeclarationCodes.ProfessionalConduct,
+                    }.All(code =>
+                        Languages.All(language =>
+                            x.Declarations.Count(d => d.Code == code && d.Language == language) == 1
+                            && x.Declarations.Any(d =>
+                                d.Code == code
+                                && d.Language == language
+                                && !string.IsNullOrWhiteSpace(d.Text)
+                            )
+                        )
+                    ),
+                "ExpertPolicy requires one statement per code and language."
+            )
             .Validate(
                 x =>
                     x.MinYearsExperience >= 0

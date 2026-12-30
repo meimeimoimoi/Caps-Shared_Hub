@@ -3,6 +3,8 @@ import { ThemeProvider } from './ThemeProvider'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/lib/query-client'
 import { useAuthStore } from '@/features/auth'
+import { useStaffState } from '@/features/auth/hooks/useStaffState'
+import { staffHomePath } from '@/features/auth/utils/permissions'
 import { NotificationStream } from '@/features/notifications'
 import { SESSION_EXPIRED_EVENT, SESSION_REFRESHED_EVENT } from '@/lib/session-events'
 import { toUser, type BackendMe } from '@/features/auth/api/authApi'
@@ -12,6 +14,13 @@ import { i18n, subscribeLanguageStorage } from '@/lib/i18n'
 
 interface AppProviderProps {
   children: React.ReactNode
+}
+
+function SessionNotifications() {
+  const user = useAuthStore((s) => s.user)
+  const staff = !!user && !!staffHomePath(user) && import.meta.env.VITE_STAFF_VERIFICATION === 'true'
+  const state = useStaffState(staff)
+  return !staff || state.data === 'VERIFIED' ? <NotificationStream /> : null
 }
 
 export function AppProvider({ children }: AppProviderProps) {
@@ -62,7 +71,7 @@ export function AppProvider({ children }: AppProviderProps) {
     <I18nextProvider i18n={i18n}>
       <ThemeProvider>
         <QueryClientProvider client={queryClient}>
-          {!restoringSession && <NotificationStream />}
+          {!restoringSession && <SessionNotifications />}
           <div className="bg-desk-2 text-fg min-h-screen antialiased">
             {!restoringSession && children}
           </div>

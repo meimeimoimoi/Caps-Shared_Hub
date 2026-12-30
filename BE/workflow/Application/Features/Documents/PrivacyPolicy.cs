@@ -23,10 +23,19 @@ public static class PrivacyPolicy
         new(1, "renew", 1, 0, 1, "bật", "Cho gia hạn", "Khi nháp chưa hết hạn"),
         new(2, "working", 180, 30, 365, "ngày", "Hồ sơ làm việc", "Đóng hồ sơ"),
         new(2, "workingNotice", 14, 1, 29, "ngày", "Nhắc hồ sơ làm việc", "Trước hạn lưu"),
-        new(2, "official", 5, 5, 10, "năm", "Hồ sơ chính thức", "Quyết toán"),
+        new(2, "official", 10, 10, 10, "năm", "Hồ sơ chính thức", "Quyết toán"),
         new(2, "officialNotice", 30, 7, 90, "ngày", "Nhắc tải hồ sơ", "Trước hạn tải"),
         new(2, "expertView", 7, 0, 7, "ngày", "Quyền xem của chuyên gia", "Kết thúc hồ sơ"),
-        new(3, "evidence", 5, 5, 10, "năm", "Bằng chứng chính thức", "Quyết toán"),
+        new(
+            3,
+            "evidence",
+            10,
+            10,
+            10,
+            "năm",
+            "Bằng chứng chính thức",
+            "Quyết toán hoặc kết thúc tranh chấp, mốc muộn hơn"
+        ),
         new(
             3,
             "secondary",
@@ -113,6 +122,48 @@ public static class PrivacyPolicy
         DateTimeOffset EffectiveAt
     );
 
+    /// <summary>FIX-06.17 option C: the only keys a System Admin may propose; the rest is BE configuration.</summary>
+    public static readonly string[] Editable = ["draft", "history", "working"];
+
+    /// <summary>Keys shown on the admin screen: the editable three plus the two locked 10-year minimums.</summary>
+    public static readonly string[] Shown = [.. Editable, "official", "evidence"];
+
+    /// <summary>Days between the approval and the effective date of a change.</summary>
+    public const int NoticeDays = 7;
+
+    /// <summary>Days before the last approval day at which a pending change is flagged.</summary>
+    public const int WarningDays = 2;
+
+    /// <summary>A pending change that has no independent approver or is close to its last approval day.</summary>
+    public sealed record ReviewWarning(
+        int Version,
+        string Key,
+        DateTimeOffset ReviewBy,
+        bool NoApprover,
+        bool Late
+    );
+
+    /// <summary>
+    /// Flags pending changes nobody can approve in time. A change is never approved automatically: past ReviewBy
+    /// it can only be rejected and proposed again.
+    /// </summary>
+    public static ReviewWarning[] Warnings(
+        IEnumerable<Change> history,
+        IEnumerable<Guid> approvers,
+        DateTimeOffset now
+    ) =>
+        history
+            .Where(c => !c.Reviewer.HasValue)
+            .Select(c => new ReviewWarning(
+                c.Input.Version,
+                c.Input.Key,
+                c.Input.EffectiveAt.AddDays(-NoticeDays),
+                !approvers.Any(a => a != c.Author),
+                now > c.Input.EffectiveAt.AddDays(-NoticeDays)
+            ))
+            .Where(w => w.NoApprover || now >= w.ReviewBy.AddDays(-WarningDays))
+            .ToArray();
+
     public static bool SupportsInventory(string key) =>
         key is "draft" or "working" or "official" or "evidence" or "history";
 
@@ -124,7 +175,8 @@ public static class PrivacyPolicy
         int Files,
         bool Held,
         DateTimeOffset? Created = null,
-        DateTimeOffset? Anchor = null
+        DateTimeOffset? Anchor = null,
+        DateTimeOffset? StartsAt = null
     );
 
     public static int Value(
@@ -157,11 +209,12 @@ public static class PrivacyPolicy
         var rule = Rules.SingleOrDefault(r => r.Key == input.Key);
         if (
             rule is null
+            || !Editable.Contains(input.Key)
             || (input.Retroactive && !SupportsInventory(input.Key))
             || actor == Guid.Empty
             || input.Value < rule.Minimum
             || input.Value > rule.Maximum
-            || input.EffectiveAt < now.AddDays(7)
+            || input.EffectiveAt < now.AddDays(NoticeDays)
             || string.IsNullOrWhiteSpace(input.Reason)
             || input.Reason.Length > 300
             || input.Version != Revision(history)
@@ -203,7 +256,7 @@ public static class PrivacyPolicy
     {
         if (actor == Guid.Empty || actor == change.Author || change.Reviewer.HasValue)
             throw new InvalidOperationException("Independent approval required.");
-        if (approve && change.Input.EffectiveAt < now.AddDays(7))
+        if (approve && change.Input.EffectiveAt < now.AddDays(NoticeDays))
             throw new InvalidOperationException("Insufficient notice.");
         return change with { Reviewer = actor, ReviewedAt = now, Rejected = !approve };
     }
@@ -227,21 +280,38 @@ public static class PrivacyPolicy
             )
             .Where(x => x.Previous != input.Value)
             .ToArray();
-        DateTimeOffset End(DateTimeOffset anchor, int value) =>
-            input.Key is "official" or "evidence" ? anchor.AddYears(value) : anchor.AddDays(value);
+        DateTimeOffset End(Sample sample, DateTimeOffset anchor, int value) =>
+            input.Key switch
+            {
+                "official" or "evidence" => anchor.AddYears(value),
+                "draft" or "history" => RetentionTransition.Due(
+                    sample.Created ?? anchor,
+                    anchor,
+                    sample.StartsAt,
+                    value
+                ),
+                _ => anchor.AddDays(value),
+            };
         return new(
             rows.Select(x => x.Sample.Owner).Distinct().Count(),
             rows.Length,
             rows.Sum(x => x.Sample.Files),
             rows.Count(x =>
-                !x.Sample.Held && x.Sample.Age >= input.Value && x.Sample.Age < x.Previous
+                !x.Sample.Held
+                && x.Sample.Age >= input.Value
+                && x.Sample.Age < x.Previous
+                && (
+                    x.Sample.StartsAt is null
+                    || x.Sample.Anchor is not { } at
+                    || End(x.Sample, at, input.Value) <= change.CreatedAt
+                )
             ),
             rows.Count(x => x.Sample.Held),
             rows.Count(x =>
                 !x.Sample.Held
                 && x.Sample.Anchor is { } at
-                && End(at, input.Value) <= input.EffectiveAt
-                && End(at, x.Previous) > input.EffectiveAt
+                && End(x.Sample, at, input.Value) <= input.EffectiveAt
+                && End(x.Sample, at, x.Previous) > input.EffectiveAt
             )
         );
     }

@@ -22,6 +22,7 @@ import type { EvidenceFile, Profile } from '../types'
 import {
   applicationApi,
   evidenceCode,
+  identityIssue,
   toFiles,
   toProfile,
   type ExpertApplication,
@@ -92,7 +93,6 @@ export function useRegistrationForm({
   >({})
   const heading = useRef<HTMLHeadingElement>(null)
   const formRef = useRef<HTMLFormElement>(null)
-  const errorRef = useRef<HTMLParagraphElement>(null)
   // Nạp dữ liệu từ máy chủ một lần cho mỗi hồ sơ (điều chỉnh state ngay khi render, không qua effect);
   // sau đó form là nguồn dữ liệu đang sửa
   const [hydratedKey, setHydratedKey] = useState<string | null>(null)
@@ -118,13 +118,6 @@ export function useRegistrationForm({
       }))
     }
   }
-
-  useEffect(() => {
-    if (error && errorRef.current) {
-      errorRef.current.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-      errorRef.current.focus()
-    }
-  }, [error])
 
   const files = useMemo(() => {
     const saved = application ? toFiles(application) : {}
@@ -234,18 +227,22 @@ export function useRegistrationForm({
       }
       if (!files.CV?.some((f) => !f.uploading))
         errors.CV = { key: 'validation.cv' }
+      else if (application?.canEdit && files.CV.filter((f) => !f.uploading).length > 1)
+        errors.CV = { key: 'validation.reduceCvs' }
     }
     if (step >= DOCUMENTS_STEP) {
-      const missingGroup = criteria.find(
+      const issue = application?.identity && identityIssue(application.identity)
+      const missingGroup = issue ? 'Legal eligibility' : criteria.find(
         (criterion) =>
           application?.requiredEvidence.includes(evidenceCode(criterion)) &&
           !files[criterion]?.some((file) => !file.uploading)
       )
       if (missingGroup) {
-        errors[missingGroup] = { key: 'validation.evidenceRequired' }
+        errors[missingGroup] = { key: issue || 'validation.evidenceRequired' }
         setActiveCriterion(missingGroup)
         if (step === REVIEW_STEP) setStep(DOCUMENTS_STEP)
       }
+      if (issue) setError({ key: issue })
       if (!agreed.includes('PROFESSIONAL_CONDUCT')) {
         errors.conduct = { key: 'validation.conductRequired' }
         if (!missingGroup)
@@ -321,15 +318,19 @@ export function useRegistrationForm({
     void autoSaveNowRef.current()
   }
 
-  async function chooseFiles(key: string, incoming: FileList | null) {
-    if (!incoming || actionInFlight.current) return
+  async function chooseFiles(key: string, incoming: FileList | null, replaceCvId?: string) {
+    if (!incoming?.length || actionInFlight.current) return
+    if (key === 'CV' && incoming.length > 1) {
+      setError({ key: 'validation.singleCv' })
+      return
+    }
     const selected = Array.from(incoming)
     if (selected.some((file) => !/\.(pdf|png|jpe?g)$/i.test(file.name))) {
-      setFormErrors((p) => ({ ...p, [key]: { key: 'validation.fileFormat' } }))
+      setError({ key: 'validation.fileFormat' })
       return
     }
     if (selected.some((file) => file.size > 10 * 1024 * 1024)) {
-      setFormErrors((p) => ({ ...p, [key]: { key: 'validation.fileSize' } }))
+      setError({ key: 'validation.fileSize' })
       return
     }
     clearFormError(key)
@@ -337,31 +338,41 @@ export function useRegistrationForm({
     pendingUploads.current += selected.length
     setUploadCount(pendingUploads.current)
     // Upload sequentially to preserve the user's file order.
-    for (const file of selected) {
+    for (const [index, file] of selected.entries()) {
+      const transfer = { token: Symbol(), index: index + 1, total: selected.length }
       const placeholder: EvidenceFile = {
         id: '',
         name: file.name,
         size: file.size,
         canRemove: false,
         uploading: true,
+        transfer,
       }
       setUploading((p) => ({ ...p, [key]: [...(p[key] ?? []), placeholder] }))
       try {
         // An upload can create the draft: keep the form as typed when its id arrives
         edited.current = true
-        setApplication(await applicationApi.upload(evidenceCode(key), file))
+        const saved = await applicationApi.upload(evidenceCode(key), file, (percent) => {
+          setUploading((p) => ({
+            ...p,
+            [key]: (p[key] ?? []).map((item) =>
+              item.transfer?.token === transfer.token ? { ...item, transfer: { ...transfer, percent } } : item
+            ),
+          }))
+        }, replaceCvId)
+        setApplication(saved)
       } catch (e) {
         const message: RegistrationMessage =
           e instanceof ApiError && e.status === 413
             ? { key: 'validation.fileSize' }
             : messageFor(e)
-        setFormErrors((p) => ({ ...p, [key]: message }))
+        setError(message)
       } finally {
         pendingUploads.current -= 1
         setUploadCount(pendingUploads.current)
         setUploading((p) => ({
           ...p,
-          [key]: (p[key] ?? []).filter((x) => x !== placeholder),
+          [key]: (p[key] ?? []).filter((x) => x.transfer?.token !== transfer.token),
         }))
       }
     }
@@ -447,33 +458,6 @@ export function useRegistrationForm({
     }
   }
 
-  async function addEvidenceLink(
-    criterion: string,
-    sourceUrl: string
-  ): Promise<boolean> {
-    if (submitting || actionInFlight.current) return false
-    actionInFlight.current = true
-    setSubmitting(true)
-    clearFormError(criterion)
-    try {
-      edited.current = true
-      setApplication(
-        await applicationApi.addLink(evidenceCode(criterion), sourceUrl)
-      )
-      return true
-    } catch (e) {
-      const message: RegistrationMessage =
-        e instanceof ApiError && e.code === 'EVIDENCE_DUPLICATE'
-          ? { key: 'links.duplicate' }
-          : messageFor(e)
-      setFormErrors((p) => ({ ...p, [criterion]: message }))
-      return false
-    } finally {
-      actionInFlight.current = false
-      setSubmitting(false)
-    }
-  }
-
   async function submitNow() {
     // Drain any earlier auto-save before the submission locks this application.
     await pendingSave.current
@@ -534,8 +518,10 @@ export function useRegistrationForm({
     if (!item?.id || !item.canRemove) return
     actionInFlight.current = true
     setSubmitting(true)
+    setError(null)
     try {
       setApplication(await applicationApi.remove(item.id))
+      clearFormError(criterion)
     } catch (e) {
       setError(messageFor(e))
     } finally {
@@ -621,6 +607,7 @@ export function useRegistrationForm({
     error: error ? t(error.key, error.params) : '',
     setError,
     notice: notice ? t(notice.key, notice.params) : '',
+    setNotice,
     avatar,
     avatarPreview: localPreview || user?.avatarUrl || '',
     independent,
@@ -633,14 +620,12 @@ export function useRegistrationForm({
     ),
     heading,
     formRef,
-    errorRef,
     validateForm,
     update,
     move,
     furthest,
     returnToReview,
     chooseFiles,
-    addEvidenceLink,
     advance,
     clearFormError,
     updateAvatar,

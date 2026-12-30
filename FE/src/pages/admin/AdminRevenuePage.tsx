@@ -245,13 +245,13 @@ export default function AdminRevenuePage() {
               id="revenue-by-service"
               title={t('revenue.platform.byService')}
               rows={bars(s?.byService, text.service)}
-              empty={t('revenue.empty')}
+              empty={s ? <EmptyState appearance="accent" title={t('revenue.empty')} /> : <span role="status">{t('common:loading')}</span>}
             />
             <BarList
               id="revenue-by-outcome"
               title={t('revenue.platform.byOutcome')}
               rows={bars(s?.byOutcome, text.outcome)}
-              empty={t('revenue.empty')}
+              empty={s ? <EmptyState appearance="accent" title={t('revenue.empty')} /> : <span role="status">{t('common:loading')}</span>}
             />
           </div>
 
@@ -286,7 +286,7 @@ export default function AdminRevenuePage() {
           <section className="paper mt-6 overflow-hidden">
             <h2 className="text-h2 p-5 pb-0">{t('revenue.table')}</h2>
             {!pages.isLoading && !rows.length ? (
-              <EmptyState title={t('revenue.empty')} />
+              <EmptyState appearance="accent" title={t('revenue.empty')} />
             ) : (
               <div className="mt-4 overflow-x-auto">
                 {/* Every row shows its whole split, so paid = refund + expert + fee can be checked line by line */}

@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, CircleAlert, FileText, Link2, LockKeyhole, Trash2, Save, Loader2 } from 'lucide-react'
+import { Check, CircleAlert, FileText, LockKeyhole, Save, Loader2 } from 'lucide-react'
 import { Modal } from '@/components/ui/feedback/modal'
 import { Button } from '@/components/ui/actions/button'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
+import type { EvidenceFile } from '@/features/expert-registration/types'
+import { UploadedFileRow, uploadedListClass } from '@/features/expert-registration/components/UploadedFileRow'
 import { FileUploader } from '@/features/expert-registration/components/FileUploader'
 import { COMPETENCY_CODES } from '../constants'
 import type { Qualification, QualificationFile } from '../types'
@@ -35,7 +37,7 @@ export function CompetencyEvidenceStep({
 }: {
   data: Qualification
   onCompetencySelected?: () => void
-  upload: Mutation<{ file: File; competencies: string[] }>
+  upload: Mutation<{ file: File; competencies: string[]; onProgress?: (percent: number) => void }>
   tie: Mutation<{ evidenceId: string; competencies: string[] }>
   describe: Mutation<{ code: string; text: string }>
   remove: Mutation<string>
@@ -62,7 +64,7 @@ export function CompetencyEvidenceStep({
   const [confirming, setConfirming] = useState(false)
   const operationLock = useRef(false)
   const [operating, setOperating] = useState(false)
-  const [pendingFiles, setPendingFiles] = useState<{ name: string; size: number; id: string; canRemove: boolean; uploading: boolean }[]>([])
+  const [pendingFiles, setPendingFiles] = useState<EvidenceFile[]>([])
   const [localError, setLocalError] = useState('')
   const [savedCodes, setSavedCodes] = useState<Partial<Record<CompetencyCode, boolean>>>({})
   const [drafts, setDrafts] = useState<Partial<Record<CompetencyCode, string>>>({})
@@ -126,37 +128,62 @@ export function CompetencyEvidenceStep({
     void run(tie, { evidenceId: file.id, competencies: next })
   }
 
-  const fileRow = (file: QualificationFile, inOthers = false) => {
-    const isLink = !!file.sourceUrl
-    return (
-      <li key={file.id} className="rounded-lg border border-border-subtle bg-paper p-3 sm:p-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" onClick={() => onOpen(file)} className="inline-flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left text-sm font-medium text-fg-strong hover:text-accent-text">
-            {isLink ? <Link2 size={15} aria-hidden="true" /> : <FileText size={15} aria-hidden="true" />}
-            <span className="truncate" title={file.sourceUrl || file.fileName}>{file.sourceUrl || file.fileName}</span>
-            {isLink && <span className="shrink-0 rounded bg-[var(--ep-bg)] px-1.5 py-0.5 text-xs text-[var(--ep-muted)]">{t('qualifications.evidence.linkLabel')}</span>}
-          </button>
-          {inOthers && !isLocked(code) && (
-            <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => toggle(file, code, true)}>
-              {t('qualifications.evidence.tieHere')}
-            </Button>
-          )}
-          {file.canRemove && (
-            <button
-              type="button"
-              className="grid size-10 shrink-0 place-items-center rounded-lg text-fg-muted transition-colors hover:bg-danger-soft hover:text-danger disabled:opacity-50"
-              disabled={busy}
-              aria-label={t('qualifications.removeFile', { name: file.sourceUrl || file.fileName })}
-              onClick={() => void run(remove, file.id)}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-            </button>
-          )}
-        </div>
+  const fileRow = (file: QualificationFile, inOthers = false) => (
+    <UploadedFileRow
+      key={file.id}
+      name={file.sourceUrl || file.fileName}
+      size={file.sizeBytes}
+      link={!!file.sourceUrl}
+      disabled={busy}
+      onOpen={() => onOpen(file)}
+      onRemove={file.canRemove ? () => void run(remove, file.id) : undefined}
+    >
+      {inOthers && !isLocked(code) && (
+        <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => toggle(file, code, true)}>
+          {t('qualifications.evidence.tieHere')}
+        </Button>
+      )}
+    </UploadedFileRow>
+  )
 
-      </li>
-    )
-  }
+  const uploader = data.canUpload && !isLocked(code) && (
+    <FileUploader
+      id={`competency-${code}`}
+      centered
+      categoryLabel={name(code)}
+      compact={files.length > 0}
+      files={pendingFiles}
+      quota={{ used: own.length, max: data.maxFiles }}
+      disabled={busy}
+      keepVisibleWhenDisabled
+      onFilesSelected={(list) => {
+        if (busy || operationLock.current) return
+        const selectedCode = code
+        const selected = Array.from(list ?? [])
+        if (selected.some((file) => !/\.(pdf|jpe?g|png)$/i.test(file.name) || file.size > 10 * 1024 * 1024)) {
+          setLocalError(t('gate2Ux.invalidFile'))
+          return
+        }
+        void (async () => {
+          try {
+            for (const [index, file] of selected.entries()) {
+              const transfer = { token: Symbol(), index: index + 1, total: selected.length }
+              setPendingFiles([{ name: file.name, size: file.size, id: '', canRemove: false, uploading: true, transfer }])
+              const onProgress = (percent: number) => {
+                setPendingFiles((current) => current.map((item) =>
+                  item.transfer?.token === transfer.token ? { ...item, transfer: { ...transfer, percent } } : item
+                ))
+              }
+              if (!await run(upload, { file, competencies: [selectedCode], onProgress })) break
+            }
+          } finally {
+            setPendingFiles([])
+          }
+        })()
+      }}
+      onRemoveFile={() => undefined}
+    />
+  )
 
   return (
     <section className="mt-6 overflow-hidden rounded-xl border border-border-subtle bg-paper">
@@ -245,38 +272,7 @@ export function CompetencyEvidenceStep({
           {isLocked(code) && (
             <p className="text-sm text-[var(--ep-muted)]">{t('qualifications.evidence.lockedCompetency')}</p>
           )}
-          {data.canUpload && !isLocked(code) && (
-            <FileUploader
-              id={`competency-${code}`}
-              centered
-              categoryLabel={name(code)}
-              files={pendingFiles}
-              quota={{ used: own.length, max: data.maxFiles }}
-              disabled={busy}
-              keepVisibleWhenDisabled
-              onFilesSelected={(list) => {
-                if (busy || operationLock.current) return
-                const selectedCode = code
-                const selected = Array.from(list ?? [])
-                if (selected.some((file) => !/\.(pdf|jpe?g|png)$/i.test(file.name) || file.size > 10 * 1024 * 1024)) {
-                  setLocalError(t('gate2Ux.invalidFile'))
-                  return
-                }
-                setPendingFiles(selected.map((file) => ({ name: file.name, size: file.size, id: '', canRemove: false, uploading: true })))
-                void (async () => {
-                  try {
-                    for (const file of selected) {
-                      if (!await run(upload, { file, competencies: [selectedCode] })) break
-                      setPendingFiles((current) => current.slice(1))
-                    }
-                  } finally {
-                    setPendingFiles([])
-                  }
-                })()
-              }}
-              onRemoveFile={() => undefined}
-            />
-          )}
+          {!files.length && uploader}
 
           <div className="mt-6!">
             <div className="flex items-center gap-2"><h4 className="text-sm font-semibold text-fg-strong">{t('qualifications.evidence.tiedTitle')}</h4>{files.length > 0 && <span className="rounded-md bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent-text tabular-nums">{files.length}</span>}</div>
@@ -287,15 +283,16 @@ export function CompetencyEvidenceStep({
                 <p className="text-sm text-fg-muted">{t('qualifications.evidence.none')}</p>
               </div>
             ) : (
-              <ul className="mt-3 space-y-3 text-sm">{files.map((f) => fileRow(f))}</ul>
+              <ul className={`${uploadedListClass} !mt-3 text-sm`}>{files.map((f) => fileRow(f))}</ul>
             )}
             </div>
+            {files.length > 0 && uploader}
             {others.length > 0 && (
               <details className="motion-details mt-3 text-sm">
                 <summary className="cursor-pointer text-[var(--ep-accent-text)]">
                   {t('qualifications.evidence.others', { count: others.length })}
                 </summary>
-                <ul className="mt-3 space-y-3">{others.map((f) => fileRow(f, true))}</ul>
+                <ul className={`${uploadedListClass} !mt-3`}>{others.map((f) => fileRow(f, true))}</ul>
               </details>
             )}
             {reusable.length > 0 && (
@@ -303,7 +300,7 @@ export function CompetencyEvidenceStep({
                 <summary className="cursor-pointer text-[var(--ep-accent-text)]">
                   {t('qualifications.evidence.fromApplication', { count: reusable.length })}
                 </summary>
-                <ul className="mt-3 space-y-3">{reusable.map((f) => fileRow(f, true))}</ul>
+                <ul className={`${uploadedListClass} !mt-3`}>{reusable.map((f) => fileRow(f, true))}</ul>
               </details>
             )}
           </div>

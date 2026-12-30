@@ -94,6 +94,33 @@ def receive(reader, output):
         size += count
 
 
+class DefenderServer(TCPServer):
+    manifest = None
+    next_check = 0
+
+    def synchronize(self, state):
+        if self.manifest is None:
+            return
+        current = json.loads(self.manifest.read_text(encoding="ascii"))
+        port = self.server_address[1]
+        if current["Port"] != port:
+            raise ValueError("Manifest belongs to another scanner")
+        # An operator publishing a generation also probes this socket while holding the lock.
+        if self.manifest.with_suffix(self.manifest.suffix + ".lock").exists():
+            return
+        if (current["EngineVersion"], current["PublishedAt"]) != state:
+            publish(self.manifest, port, False, local=True)
+
+    def service_actions(self):
+        if self.manifest is None or time.monotonic() < self.next_check:
+            return
+        self.next_check = time.monotonic() + 300
+        try:
+            self.synchronize(defender_state())
+        except (OSError, KeyError, TypeError, ValueError, subprocess.SubprocessError) as error:
+            print(f"Defender sync unavailable: {type(error).__name__}", file=sys.stderr, flush=True)
+
+
 class ScannerHandler(StreamRequestHandler):
     timeout = 5
 
@@ -109,6 +136,7 @@ class ScannerHandler(StreamRequestHandler):
                 command.extend(byte)
             if command == b"zENGINE":
                 version, published = defender_state()
+                self.server.synchronize((version, published))
                 result = json.dumps({"version": version, "published": published}).encode("ascii")
             elif command == b"zSCAN":
                 before = defender_state()
@@ -117,7 +145,9 @@ class ScannerHandler(StreamRequestHandler):
                     with path.open("wb") as output:
                         receive(self.rfile, output)
                     result = scan(path)
-                if defender_state() != before:
+                after = defender_state()
+                if after != before:
+                    self.server.synchronize(after)
                     result = ERROR
             else:
                 result = ERROR
@@ -157,19 +187,37 @@ def get_state(port):
     return version, published, checked
 
 
-def publish(manifest, port, require_rescan):
+def verify_local():
+    # The single-threaded server cannot issue a request to its own socket.
+    version, published = defender_state()
+    with tempfile.TemporaryDirectory(prefix="caps-health-") as temp:
+        path = Path(temp) / "upload.bin"
+        path.write_bytes(b"ordinary synthetic document")
+        if scan(path) != OK:
+            raise ValueError("Defender self-test failed")
+    if defender_state() != (version, published) or published > int(time.time()):
+        raise ValueError("Defender changed during verification")
+    return version, published, int(time.time())
+
+
+def publish(manifest, port, require_rescan, *, local=False):
     lock = manifest.with_suffix(manifest.suffix + ".lock")
     with lock.open("x", encoding="ascii"):
         pass
     temp_path = None
     try:
         previous = json.loads(manifest.read_text(encoding="ascii")) if manifest.exists() else None
-        version, published, _ = get_state(port)
-        if request(port, b"zSCAN\0", b"ordinary synthetic document") != OK:
-            raise ValueError("Scanner did not accept the benign fixture")
-        verified, verified_at, checked = get_state(port)
-        if (version, published) != (verified, verified_at):
-            raise ValueError("Defender signatures changed during publication")
+        if local:
+            if not previous or previous["Port"] != port or not VERSION.fullmatch(previous["EngineVersion"]):
+                raise ValueError("Initialize the scanner manifest manually first")
+            version, published, checked = verify_local()
+        else:
+            version, published, _ = get_state(port)
+            if request(port, b"zSCAN\0", b"ordinary synthetic document") != OK:
+                raise ValueError("Scanner did not accept the benign fixture")
+            verified, verified_at, checked = get_state(port)
+            if (version, published) != (verified, verified_at):
+                raise ValueError("Defender signatures changed during publication")
         previous_defender = previous and VERSION.fullmatch(previous["EngineVersion"])
         if previous_defender and (published < previous["PublishedAt"]
                 or tuple(map(int, version.rsplit("/", 1)[1].split(".")))
@@ -187,7 +235,7 @@ def publish(manifest, port, require_rescan):
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temp_path, manifest)
-        print(f"Defender generation {generation} active; minimum generation {minimum}.")
+        print(f"Defender generation {generation} active; minimum generation {minimum}.", flush=True)
     finally:
         if temp_path is not None:
             temp_path.unlink(missing_ok=True)
@@ -199,6 +247,7 @@ def main():
     commands = parser.add_subparsers(dest="mode", required=True)
     serve = commands.add_parser("serve")
     serve.add_argument("--port", type=int, required=True)
+    serve.add_argument("--manifest", type=Path)
     commands.add_parser("update")
     promote = commands.add_parser("publish")
     promote.add_argument("manifest", type=Path)
@@ -210,8 +259,13 @@ def main():
         if args.mode == "serve":
             if sys.platform != "win32":
                 raise ValueError("The scanner launcher requires Windows Defender Antivirus")
-            defender_state()
-            with TCPServer((HOST, args.port), ScannerHandler) as server:
+            with DefenderServer((HOST, args.port), ScannerHandler) as server:
+                server.manifest = args.manifest
+                if args.manifest:
+                    publish(args.manifest, args.port, False, local=True)
+                    server.next_check = time.monotonic() + 300
+                else:
+                    defender_state()
                 server.serve_forever()
         elif args.mode == "update":
             powershell("Update-MpSignature")

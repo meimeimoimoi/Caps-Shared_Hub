@@ -79,7 +79,7 @@ docker compose -f docker-compose.prod.yml -f docker-compose.tailscale-be.yml up 
 
 - **No automatic migrations in Production:** Services migrate schemas only in Development (`MigrateInDevelopment`). Always run `migrator` before starting updated application containers.
 - **Durable Data Protection keys:** Both `auth` (`auth_keys`) and `billing` (`billing_keys`) persist encryption keys in Docker volumes. Back up these volumes together with `secrets/jwt-signing-key.pem`, `postgres_data`, `qdrant_data`, and `seaweedfs_data`.
-- **Pre-created S3 buckets:** `expert`, `ingestion`, and `workflow` forbid `Storage:CreateBucket=true` outside Development. `seaweedfs-init` creates `caps-expert-evidence`, `caps-knowledge`, and `caps-review-attachments` automatically before APIs start.
+- **Pre-created S3 buckets:** `expert`, `ingestion`, and `workflow` forbid `Storage:CreateBucket=true` outside Development. `seaweedfs-init` creates `caps-expert-evidence`, `caps-expert-identity`, `caps-knowledge`, and `caps-review-attachments` automatically before APIs start.
 - **Real client IPs & cookies:** Caddy (`172.28.0.5`) terminates TLS on a single domain (`https://$APP_DOMAIN`), proxies `/api/*` to Gateway (`172.28.0.10`), and preserves `X-Forwarded-For` so rate limits and `SameSite=Strict; Secure` refresh cookies work properly.
 - **Exec form entrypoint:** `Dockerfile.service` symlinks `<APP_NAME>.dll` to `service.dll` and uses `ENTRYPOINT ["dotnet", "service.dll"]`. Do not switch to a shell entrypoint because `/bin/sh` strips environment variables containing `-` (such as YARP's `ReverseProxy__Clusters__auth-cluster__...`).
 
@@ -98,10 +98,10 @@ The generated configuration grants runtime credentials object access only:
 
 | Identity | Allowed object paths | Rights |
 |---|---|---|
-| expert | `caps-expert-evidence/experts/*`, `caps-expert-evidence/violations/*` | Read, Write (includes object deletion) |
+| expert | `caps-expert-evidence/experts/*`, `caps-expert-evidence/violations/*`, `caps-expert-identity/identity/*` | Read, Write (includes object deletion) |
 | workflow | `caps-review-attachments/documents/*`, `caps-review-attachments/review-cases/*`, `caps-review-attachments/templates/*` | Read, Write |
 | ingestion | `caps-knowledge/knowledge/*` | Read, Write |
-| bootstrap | The three exact bucket names | Bucket-scoped Admin for provisioning; do not give this pair to application services |
+| bootstrap | The four exact bucket names | Bucket-scoped Admin can also read objects. Keep this pair offline after provisioning and out of application services. |
 
 Runtime identities have no List, Admin or bucket-root Write. Do not replace object scopes with `Write:bucket` or `Write:bucket/*`: bucket configuration endpoints also use Write, and the root object can be `/`. Keep existing bucket names/object keys. New object prefixes require an explicit policy review.
 

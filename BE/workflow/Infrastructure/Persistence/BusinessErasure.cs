@@ -22,7 +22,8 @@ public sealed class BusinessErasure(
     WorkCalendar calendar,
     TimeProvider clock,
     BusinessErasure.BusinessErasureReviewers reviewers,
-    ILocalPrivacyJournal? privacy = null
+    ILocalPrivacyJournal? privacy = null,
+    RetentionStart? retentionStart = null
 ) : IBusinessErasure
 {
     /// <summary>Explicit reviewer delegation for the isolated local environment.</summary>
@@ -729,6 +730,24 @@ public sealed class BusinessErasure(
                         ? calendar.AddWorkingDays(now, privacy?.ReadSetting("emergency", now) ?? 2)
                         : now.AddDays(privacy?.ReadSetting("review", now) ?? 30)
                 );
+                await ActivityAudit.QueueBulkAsync(
+                    db,
+                    ActivityAudit.Event(
+                        Guid.NewGuid(),
+                        "REVIEW_CASE",
+                        caseId,
+                        emergency ? "CASE_HOLD_EMERGENCY" : "CASE_HOLD_PROPOSED",
+                        actorId,
+                        now,
+                        new
+                        {
+                            correlationId = holdId,
+                            versionId = review.SourceVersionId,
+                            result = "SUCCESS",
+                        }
+                    ),
+                    token
+                );
                 return await ReassessAsync(journal with { Request = result }, token);
             },
             ct
@@ -746,6 +765,7 @@ public sealed class BusinessErasure(
             caseId,
             holdId,
             actorId,
+            release ? "CASE_HOLD_RELEASED" : "CASE_HOLD_APPROVED",
             (request, staff, now) =>
                 release
                     ? ReleaseHold(request, holdId, staff, now)
@@ -764,6 +784,7 @@ public sealed class BusinessErasure(
             caseId,
             holdId,
             actorId,
+            "CASE_HOLD_RENEWED",
             (request, staff, now) =>
                 RenewHold(request, holdId, staff, reason.Trim(), now, ReviewDays(request, holdId)),
             ct
@@ -776,6 +797,7 @@ public sealed class BusinessErasure(
         Guid caseId,
         Guid holdId,
         Guid actorId,
+        string action,
         Func<Request, Staff, DateTimeOffset, Request> decide,
         CancellationToken ct
     )
@@ -791,7 +813,26 @@ public sealed class BusinessErasure(
                 if (!journal.Request.Holds.Any(hold => hold.Id == holdId && hold.CaseId == caseId))
                     throw CommonErrors.NotFound();
                 var staff = new Staff(actorId, false, true);
-                var request = decide(journal.Request, staff, clock.GetUtcNow());
+                var now = clock.GetUtcNow();
+                var request = decide(journal.Request, staff, now);
+                await ActivityAudit.QueueBulkAsync(
+                    db,
+                    ActivityAudit.Event(
+                        Guid.NewGuid(),
+                        "REVIEW_CASE",
+                        caseId,
+                        action,
+                        actorId,
+                        now,
+                        new
+                        {
+                            correlationId = holdId,
+                            versionId = review.SourceVersionId,
+                            result = "SUCCESS",
+                        }
+                    ),
+                    token
+                );
                 return await ReassessAsync(journal with { Request = request }, token);
             },
             ct
@@ -892,12 +933,19 @@ public sealed class BusinessErasure(
                     .AnyAsync(review => review.DocumentId == id, ct);
         }
 
+        var now = clock.GetUtcNow();
+        var start =
+            retentionStart is not null
+            && bases.Any(b => b.Kind is D03Retention.Kind.Draft or D03Retention.Kind.ChatHistory)
+                ? await retentionStart.PeekAsync(db, ct)
+                : null;
         return D03Retention.Evaluate(
             bases,
-            clock.GetUtcNow(),
+            now,
             restrictionsCleared,
             held,
-            privacy is null ? null : privacy.ReadSetting
+            privacy is null ? null : privacy.ReadSetting,
+            start
         );
     }
 
@@ -1102,9 +1150,13 @@ public sealed class BusinessErasure(
         now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         int Get(string key, int fallback) =>
             privacy?.ReadSetting(key, document.CreatedAt) ?? fallback;
+        var startsAt = retentionStart is null
+            ? null
+            : await retentionStart.ResolveAsync(db, now, ct);
         DraftRetention Calculate(DateTimeOffset? at) =>
             DraftRetention.Evaluate(
                 now,
+                document.CreatedAt,
                 new[]
                 {
                     document.CreatedAt,
@@ -1115,7 +1167,8 @@ public sealed class BusinessErasure(
                 Get("draft", 90),
                 Get("first", 14),
                 Get("last", 3),
-                Get("renew", 1) == 1
+                Get("renew", 1) == 1,
+                startsAt
             );
         var state = Calculate(last is DateTime date ? new DateTimeOffset(date) : null);
         if (renew)

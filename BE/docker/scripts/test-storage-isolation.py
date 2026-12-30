@@ -17,7 +17,7 @@ from urllib.parse import quote
 
 
 ROOT = Path(__file__).resolve().parents[1]
-IMAGE = "chrislusf/seaweedfs:3.97"
+IMAGE = "chrislusf/seaweedfs:4.58"
 BUCKETS = {
     "EXPERT": "caps-expert-evidence",
     "WORKFLOW": "caps-review-attachments",
@@ -106,7 +106,8 @@ esac
             for _ in range(2):
                 result = command(shell(), script, env=env)
                 self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(len((directory / "calls").read_text().splitlines()), 9)
+            self.assertEqual(len((directory / "calls").read_text().splitlines()), 12)
+            self.assertTrue((directory / "caps-expert-identity").is_file())
             # Deny against a separate, empty dummy state; no real AWS CLI is invoked.
             denied = directory / "denied"
             denied.mkdir()
@@ -188,12 +189,23 @@ esac
                     time.sleep(0.5)
                 else:
                     self.fail("Isolated storage did not become ready: " + command("docker", "logs", "--tail", "8", name).stderr)
-                for bucket in BUCKETS.values():
+                for bucket in (*BUCKETS.values(), "caps-expert-identity"):
                     # Head-then-create matches the provisioning script and is idempotent.
                     if self.request("BOOTSTRAP", "HEAD", "/" + bucket)[0] != 200:
                         self.assertStatus("BOOTSTRAP", "PUT", "/" + bucket, 200)
                     self.assertStatus("BOOTSTRAP", "HEAD", "/" + bucket, 200)
                 payload = b"FICTIONAL TAX DOCUMENT - NO PERSONAL DATA"
+                identity = "/caps-expert-identity/identity/dummy-file.txt"
+                self.assertStatus("EXPERT", "PUT", identity, 200, payload)
+                self.assertEqual(self.request("EXPERT", "GET", identity), (200, payload))
+                # Bootstrap is a bucket administrator, not an application identity.
+                self.assertStatus(None, "GET", identity, 403)
+                for other in ("WORKFLOW", "INGESTION"):
+                    for method in ("GET", "PUT", "DELETE"):
+                        self.assertStatus(other, method, identity, 403, payload if method == "PUT" else b"")
+                self.assertStatus("EXPERT", "PUT", "/caps-expert-identity/experts/mock", 403, payload)
+                self.assertStatus("EXPERT", "GET", "/caps-expert-identity?list-type=2", 403)
+                self.assertStatus("EXPERT", "DELETE", identity, 204)
                 for service, bucket in BUCKETS.items():
                     prefix = {"EXPERT": "experts", "WORKFLOW": "documents", "INGESTION": "knowledge"}[service]
                     own = f"/{bucket}/{prefix}/dummy-file.txt"

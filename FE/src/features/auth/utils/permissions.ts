@@ -15,14 +15,27 @@ export const Permission = {
   PayoutManage: 'PayoutManage',
   DisputeResolve: 'DisputeResolve',
   SensitiveAuditRead: 'SensitiveAuditRead',
+  PrivacyPolicyApprove: 'PrivacyPolicyApprove',
+  AccountClosureApprove: 'AccountClosureApprove',
+  AuthenticationLogRead: 'AuthenticationLogRead',
+  AuthenticationLogInvestigate: 'AuthenticationLogInvestigate',
+  AuditLogRead: 'AuditLogRead',
 } as const
+
+/** Any one of these opens the System log page; each tab needs its own. */
+export const SYSTEM_LOG_READ = [
+  Permission.AuthenticationLogRead,
+  Permission.AuditLogRead,
+  Permission.SensitiveAuditRead,
+] as const
 
 export type PermissionName = (typeof Permission)[keyof typeof Permission]
 
 /** Staff landing pages use the same permissions as their route guards. */
 export function staffHomePath(user: User): string | undefined {
   if (hasAnyPermission(user, [Permission.UserManage])) return PATHS.admin
-  if (hasAnyPermission(user, [Permission.KnowledgeManage])) return PATHS.knowledge
+  if (hasAnyPermission(user, [Permission.KnowledgeManage]))
+    return PATHS.knowledge
   if (hasAnyPermission(user, [Permission.ExpertReview])) return PATHS.reviewer
   return undefined
 }
@@ -32,7 +45,10 @@ export function staffHomePath(user: User): string | undefined {
  * Each role works only in its own area, so these accounts stay out of customer pages.
  * `approvedExpert` comes from the expert service (useApprovedExpert), not from token permissions.
  */
-export function roleHomePath(user: User, approvedExpert: boolean): string | undefined {
+export function roleHomePath(
+  user: User,
+  approvedExpert: boolean
+): string | undefined {
   return staffHomePath(user) ?? (approvedExpert ? PATHS.expert : undefined)
 }
 

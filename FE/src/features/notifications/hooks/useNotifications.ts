@@ -365,15 +365,21 @@ export function useNotifications({
         }
       }
       case 'STAFF_PASSKEY_RECOVERY_REQUESTED':
+      case 'STAFF_PASSKEY_RECOVERY_REJECTED':
       case 'STAFF_PASSKEY_RECOVERY_APPROVED':
         return {
           id: n.id,
           text: t(
             n.type === 'STAFF_PASSKEY_RECOVERY_REQUESTED'
               ? 'notifications.staffRecovery.requested'
-              : 'notifications.staffRecovery.approved'
+              : n.type === 'STAFF_PASSKEY_RECOVERY_REJECTED'
+                ? 'notifications.staffRecovery.rejected'
+                : 'notifications.staffRecovery.approved'
           ),
-          to: staffAccountPath,
+          to:
+            n.type === 'STAFF_PASSKEY_RECOVERY_REQUESTED'
+              ? staffAccountPath + '#staff-recovery'
+              : staffAccountPath,
           tone: 'warning',
           read: n.readAt != null,
         }

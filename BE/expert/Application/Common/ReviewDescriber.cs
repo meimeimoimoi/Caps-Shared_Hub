@@ -10,6 +10,7 @@ namespace Caps.Expert.Application.Common;
 public sealed class ReviewDescriber(
     IExpertApplicationRepository applications,
     IExpertEvidenceRepository evidences,
+    IIdentityDocumentRepository identityDocuments,
     IEligibilityCheckRepository eligibility,
     IScreeningRepository screeningRepo,
     IScreeningCoordinator screeningCoordinator,
@@ -46,6 +47,11 @@ public sealed class ReviewDescriber(
             ct
         );
         var screening = await DescribeScreeningAsync(application.Id, files, now, ct);
+        // Reviewers see only what was sent; the image itself needs the claim and a passkey on each open
+        var identity = (await identityDocuments.ListAsync(application.Id, ct))
+            .Where(x => x.SubmittedAt != null)
+            .Select(IdentityResponses.Of)
+            .ToArray();
         return new(
             application.Id.ToString(),
             profile.UserId.ToString(),
@@ -101,7 +107,8 @@ public sealed class ReviewDescriber(
                 work.MaxInformationRequests,
                 ExpertApplicationStatus.NeedMoreInformation
             ),
-            screening
+            screening,
+            identity
         );
     }
 

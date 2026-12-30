@@ -423,6 +423,11 @@ export default function KnowledgeTemplatePage() {
                 {totalWorkspaces} bản nháp
               </span>
             </div>
+            {current.status === 'REJECTED' && selected === current && (
+              <p role="status" className="text-warning mt-3 text-sm">
+                Chọn “Chỉnh sửa và lưu nháp” ở phía trên, rồi lưu nháp để thay file mẫu.
+              </p>
+            )}
             {missingFile && (
               <p role="status" className="text-warning mt-3 text-sm">
                 Phiên bản {current.version} chưa có file mẫu nên chưa phát hành

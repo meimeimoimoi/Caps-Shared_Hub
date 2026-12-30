@@ -3,6 +3,7 @@ using Caps.Common.Application;
 using Caps.Common.Security;
 using Caps.Expert.Api.DTOs.Requests;
 using Caps.Expert.Application.DTOs.Responses;
+using Caps.Expert.Application.Features.Identity;
 using Caps.Expert.Application.Features.Reviews;
 using Microsoft.AspNetCore.Mvc;
 
@@ -106,6 +107,35 @@ public sealed class ApplicationReviewsController(ICurrentUser currentUser) : Con
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.CacheControl = "private, no-store";
         return new ReviewEvidenceResult(file) { FileDownloadName = file.FileName };
+    }
+
+    /// <summary>Shows one submitted EV-01 identity image of the application the caller holds.</summary>
+    /// <remarks>
+    /// Checked on every open: the review claim, the session and a fresh passkey proof for this exact request
+    /// (503 when staff verification is off). Display only, never as a download. Each open is recorded with the
+    /// reviewer, time, image version and outcome, without the image or any document number.
+    /// </remarks>
+    /// <response code="200">The image, inline and not cached.</response>
+    /// <response code="403">STAFF_ACTION_VERIFICATION_REQUIRED, missing ExpertReview, or the caller does not hold the claim.</response>
+    /// <response code="404">EVIDENCE_NOT_FOUND: unknown, erased, unsent or of another application.</response>
+    /// <response code="503">Staff verification or the identity store is unavailable.</response>
+    [RequireSessionCheck]
+    [RequireStaffAction(RequireEnabledPolicy = true)]
+    [HttpGet("{id:guid}/identity/{evidenceId:guid}")]
+    [ReviewAccessAudit("GATE_1", "IDENTITY")]
+    public async Task<IActionResult> OpenIdentity(
+        Guid id,
+        Guid evidenceId,
+        [FromServices]
+            IQueryHandler<OpenIdentityDocumentForReviewQuery, ExpertEvidenceFile> handler,
+        CancellationToken ct
+    )
+    {
+        var file = await handler.HandleAsync(new(id, evidenceId, UserId), ct);
+        Response.Headers.XContentTypeOptions = "nosniff";
+        Response.Headers.CacheControl = "private, no-store";
+        Response.Headers.ContentDisposition = "inline";
+        return new ReviewEvidenceResult(file);
     }
 
     /// <summary>Takes the application from the shared queue so only the caller can decide it.</summary>

@@ -56,7 +56,7 @@ public sealed class RevokeFieldHandler(
             AuditActions.FieldRevoked,
             command.AdminUserId,
             now,
-            new { field = command.Field, reason }
+            new { field = command.Field }
         );
         // Always sent, even without an email: workflow refunds from it
         outbox.Enqueue(

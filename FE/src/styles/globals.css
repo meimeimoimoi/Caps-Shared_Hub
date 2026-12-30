@@ -2556,11 +2556,8 @@ html,body,#root{height:100%}
 .expert-review-notice > svg { width: 18px; height: 18px; flex-shrink: 0; margin-top: 2px; }
 .expert-review-notice > p { margin: 0; font-size: 13px; line-height: 1.6; color: inherit; }
 .expert-review-confirmation-row { padding: 20px; border: 1px solid var(--ui-border-control); border-radius: 8px; background: var(--ui-surface); transition: background-color 160ms ease, border-color 160ms ease; }
-.expert-review-confirmation-row:hover { border-color: var(--ui-accent); }
-.expert-review-confirmation-row:focus-within { outline: 2px solid var(--ui-accent); outline-offset: 3px; }
 .expert-review-confirmation-row label { display: flex; align-items: flex-start; gap: 12px; cursor: pointer; }
 .expert-review-confirmation-row .expert-custom-checkbox { flex-shrink: 0; margin-top: 4px !important; }
-.expert-review-confirmation-row:has(input:checked) { border-color: var(--ui-success); background: var(--ui-success-soft); }
 .expert-review-confirmation-row:has(input[aria-invalid='true']) { border-color: var(--ui-danger); }
 @media (max-width: 900px) {
   .expert-pro-review .expert-registration-summary { grid-template-columns: 1fr; gap: 24px; }
@@ -3121,7 +3118,7 @@ html:has(dialog:modal) { overflow: hidden; }
   .expert-application .expert-pro-documents .expert-evidence-panel { padding: 18px !important; }
 }
 
-/* Review confirmation: one calm row; a single ring only for keyboard focus; green once confirmed, red when missing */
+/* Keep the focus indicator on the checkbox, not the entire confirmation row. */
 .expert-review-confirmation { display: flex; flex-direction: column; gap: 8px; }
 .expert-review-confirmation-row {
   padding: 16px 18px !important; border: 1px solid color-mix(in srgb, var(--ui-border-control) 45%, var(--ui-border)) !important;
@@ -3130,11 +3127,9 @@ html:has(dialog:modal) { overflow: hidden; }
 }
 .expert-review-confirmation-row:hover { border-color: var(--ui-border-control) !important; }
 .expert-review-confirmation-row:focus-within { outline: none !important; }
-.expert-review-confirmation-row:has(input:focus-visible) { outline: 2px solid var(--ui-accent-text) !important; outline-offset: 2px !important; }
 .expert-review-confirmation-row label { align-items: center !important; gap: 12px !important; }
 .expert-review-confirmation-row .expert-custom-checkbox { margin-top: 0 !important; }
-.expert-review-confirmation-row .expert-custom-checkbox:focus-visible { outline: none !important; box-shadow: none !important; }
-.expert-review-confirmation-row:has(input:checked) { border-color: var(--ui-success) !important; background: var(--ui-success-soft) !important; }
+.expert-review-confirmation-row:has(input:checked) { border-color: transparent !important; background: var(--ui-accent-soft) !important; }
 .expert-review-confirmation-row:has(input[aria-invalid='true']:not(:checked)) { border-color: var(--ui-danger) !important; background: var(--ui-danger-soft) !important; }
 .expert-review-confirmation-error { display: flex; align-items: center; gap: 6px; margin: 0; padding-left: 18px; color: var(--ui-danger); font-size: 13px; font-weight: 500; }
 

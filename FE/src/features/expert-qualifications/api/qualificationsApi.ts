@@ -35,24 +35,21 @@ export async function registerForService(serviceCode: string) {
 }
 
 /** Uploads one file tied to the given competencies (C1…C5) */
-export async function addQualificationFile(id: string, file: File, competencies: string[]) {
+export async function addQualificationFile(id: string, file: File, competencies: string[], onProgress?: (percent: number) => void) {
   const form = new FormData()
   form.append('file', file)
   for (const code of competencies) form.append('competencies', code)
   const res = await api.post<Envelope<Qualification>>(
     `${BASE}/${id}/evidence`,
     form,
-    { headers: { 'Content-Type': 'multipart/form-data' }, timeout: 60_000 }
+    {
+      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 60_000,
+      onUploadProgress: ({ loaded, total }) => {
+        if (total) onProgress?.(Math.min(100, Math.floor((loaded / total) * 100)))
+      },
+    }
   )
-  return res.data
-}
-
-/** Adds a public link as competency evidence; reviewers open it directly */
-export async function addQualificationLink(id: string, sourceUrl: string, competencies: string[]) {
-  const res = await api.post<Envelope<Qualification>>(`${BASE}/${id}/evidence/link`, {
-    sourceUrl,
-    competencies,
-  })
   return res.data
 }
 

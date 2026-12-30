@@ -178,8 +178,9 @@ $settings = @('DOTNET_ENVIRONMENT','ASPNETCORE_ENVIRONMENT','D03__Postgres','D03
     'Auth__EmailPublisherEnabled','EmailPolicy__CheckMx','Cors__AllowedOrigins__0','Cors__AllowedOrigins__1','RateLimits__AuthPerMinute',
     'D03_UI_EMAIL','D03_UI_PASSWORD','D03_UI_HOLD_ARGS',
     'D03_BROWSER_URL','D03_BROWSER_HOLD','D03_BROWSER_OTHER_HOLD','D03_BROWSER_REQUEST','D03_BOOTSTRAP_Assignee','D03_BOOTSTRAP_Reviewer','D03_BOOTSTRAP_Unassigned','D03__RevokedToken',
-    'Fix06__ChatFixtureClock','Fix06__Enabled','Fix06__Operators__0','Fix06__Editors__0','Fix06__Approvers__0','Fix06__Approvers__1','Fix06__FixtureId',
-    'D03__EditorToken','D03__ApproverToken',
+    'Fix06__UseDemoSchedule','Fix06__PublishedAt','Fix06__IncludesFeeChange','Fix06__RunMaintenance',
+    'Fix06__ChatFixtureClock','Fix06__Enabled','Fix06__RetentionStartsAt','Fix06__Operators__0','Fix06__Editors__0','Fix06__Approvers__0','Fix06__Approvers__1','Fix06__FixtureId',
+    'D03__EditorToken','D03__ApproverToken','D03__SelfToken',
     'D03Restore__Enabled','D03Restore__RecoveryId','D03Restore__ReceiptPath',
     'D03Restore__DecisionManifestPath','D03Restore__DecisionManifestSha256',
     'D03__Sources__BillingUrl','D03__Sources__BillingKey','D03__Sources__NotificationUrl','D03__Sources__NotificationKey',
@@ -190,6 +191,11 @@ $previous = @{}
 foreach ($name in $settings) { $previous[$name] = [Environment]::GetEnvironmentVariable($name) }
 
 try {
+    # Automated scenarios own their clock and invoke maintenance explicitly.
+    $env:Fix06__UseDemoSchedule = 'false'
+    $env:Fix06__PublishedAt = $null
+    $env:Fix06__IncludesFeeChange = 'false'
+    $env:Fix06__RunMaintenance = 'false'
     $env:D03Restore__Enabled = 'false'
     $env:D03_ORIGINAL_GRANT = if ($RestoreBackup) { 'true' } else { 'false' }
     $env:D03_UI_HOLD_ARGS = $null
@@ -268,8 +274,8 @@ try {
                 $env:Fix06__Editors__0 = "$assigneeId"
                 $env:Fix06__Approvers__0 = "$reviewerId"
                 $env:Fix06__Approvers__1 = "$assigneeId"
-                $env:D03__EditorToken = New-FixtureJwt $assigneeId @('ExpertApprove')
-                $env:D03__ApproverToken = New-FixtureJwt $reviewerId @('ExpertApprove')
+                # Nothing expires before the announced start; a start before every seeded record keeps their own dates.
+                $env:Fix06__RetentionStartsAt = [DateTimeOffset]::UtcNow.AddYears(-2).ToString('O')
             }
             $env:D03_FIXTURE_OWNER = "$ownerId"
             $env:D03_FIXTURE_ASSIGNEE = "$assigneeId"
@@ -285,6 +291,12 @@ try {
             $env:D03__UnassignedToken = New-FixtureJwt ([Guid]::NewGuid()) @('DisputeResolve')
             $reviewerPermissions = if ($sourcePreview -or ($PrivacyPolicy -and !$authMode)) { @('ExpertReview', 'DisputeResolve') } else { @('ExpertReview') }
             $env:D03__ReviewerToken = New-FixtureJwt $reviewerId $reviewerPermissions $reviewerSession
+            if ($PrivacyPolicy) {
+                # FIX-06.17: a System Admin proposes; an assigned Author/Reviewer approves with a passkey.
+                $env:D03__EditorToken = New-FixtureJwt $assigneeId @('ExpertApprove') $assigneeSession
+                $env:D03__ApproverToken = New-FixtureJwt $reviewerId @('PrivacyPolicyApprove') $reviewerSession
+                $env:D03__SelfToken = New-FixtureJwt $assigneeId @('PrivacyPolicyApprove') $assigneeSession
+            }
             $env:Jwt__PublicKeys__0 = $rsa.ExportSubjectPublicKeyInfoPem()
         }
         $env:D03__BusinessEnabled = 'true'
@@ -414,8 +426,9 @@ try {
         if ($PrivacyPolicy) {
             $policyPath = '/api/v1/admin/review-cases/local-privacy'
             $snapshot = (Call-Api 'GET' $policyPath 'Editor').data
-            Check ($snapshot.rules.Count -eq 41 -and $snapshot.version -eq 0) 'all fixture parameters are available'
-            $null = Call-Api 'GET' $policyPath 'Owner' $null 403
+            Check ($snapshot.rules.Count -eq 5 -and $snapshot.version -eq 0) 'only the three editable and two locked settings are shown'
+            $null = Call-Api 'GET' $policyPath 'Owner' $null 404
+            $null = Call-Api 'POST' "$policyPath/propose" 'Editor' @{key='backup';value=20;version=0;reason='Configuration';retroactive=$false;effectiveAt=[DateTimeOffset]::UtcNow.AddDays(10).ToString('O')} 409
             $proposal = @{key='draft';value=60;version=0;reason='Synthetic cutoff';retroactive=$true;effectiveAt=[DateTimeOffset]::UtcNow.AddDays(10).ToString('O')}
             $null = Call-Api 'POST' "$policyPath/propose" 'Editor' $proposal 409
             $preview = (Call-Api 'POST' "$policyPath/preview" 'Editor' $proposal).data
@@ -425,8 +438,21 @@ try {
             $announcements = (Call-Api 'GET' '/api/v1/chat/policy-notices' 'Owner').data
             Check (@($announcements).Count -eq 0) 'pending policy is not announced'
             $decision = @{id=0;version=1;approve=$true}
-            $null = Call-Api 'POST' "$policyPath/review" 'Editor' $decision 409
-            $null = Call-Api 'POST' "$policyPath/review" 'Approver' $decision
+            $null = Call-Api 'POST' "$policyPath/review" 'Editor' $decision 403
+            # Approval fails closed while passkey verification is off.
+            $null = Call-Api 'POST' "$policyPath/review" 'Approver' $decision 503
+            $env:StaffVerification__Enabled = 'true'
+            foreach ($scope in $assigneeScope, $reviewerScope) {
+                $null = Docker-Checked exec $redis redis-cli SET "$($env:Sessions__Prefix):staff:session:$scope" 1 EX 1200
+            }
+            Stop-Process -InputObject $process
+            $process.WaitForExit()
+            $process = Start-Api 'policy-review'
+            Wait-Api $process
+            Check ((Call-Api 'GET' $policyPath 'Approver').data.version -eq 1) 'the pending proposal survives a restart'
+            $null = Call-Api 'POST' "$policyPath/review" 'Approver' $decision 403
+            $null = Call-Api 'POST' "$policyPath/review" 'Self' $decision 409 -StaffProof (New-FixtureHoldProof "$policyPath/review" $assigneeScope 'POST' $decision)
+            $null = Call-Api 'POST' "$policyPath/review" 'Approver' $decision -StaffProof (New-FixtureHoldProof "$policyPath/review" $reviewerScope 'POST' $decision)
             $snapshot = (Call-Api 'GET' $policyPath 'Editor').data
             Check ($snapshot.version -eq 2 -and ($snapshot.rules | Where-Object { $_.rule.key -eq 'draft' }).current -eq 90) 'independent approval preserves the notice period'
             $announcements = (Call-Api 'GET' '/api/v1/chat/policy-notices' 'Owner').data
@@ -452,10 +478,10 @@ try {
             }
             $draftPath = "/api/v1/documents/$($seed.DraftId)/erasure/draft"
             $null = Call-Api 'POST' "$policyPath/sweep" 'Approver' $null 403
-            $null = Call-Api 'POST' "$policyPath/sweep" 'Editor' $null 204
+            $null = Call-Api 'POST' "$policyPath/sweep" 'Editor' $null 204 -StaffProof (New-FixtureHoldProof "$policyPath/sweep" $assigneeScope)
             $notices = (Call-Api 'GET' '/api/v1/chat/retention-notices' 'Owner').data
             Check (@($notices).Count -eq 2) 'draft and chat expiry reminders use actual activity'
-            $null = Call-Api 'POST' "$policyPath/sweep" 'Editor' $null 204
+            $null = Call-Api 'POST' "$policyPath/sweep" 'Editor' $null 204 -StaffProof (New-FixtureHoldProof "$policyPath/sweep" $assigneeScope)
             $dashboard = (Call-Api 'GET' "$policyPath/operations" 'Editor').data
             Check (@($dashboard.events | Where-Object kind -eq 'draft-erased').Count -eq 1) 'expired draft removed after durable inventory'
             Check (@($dashboard.events | Where-Object kind -eq 'chat-erased').Count -eq 1) 'chat expires despite a later metadata update'

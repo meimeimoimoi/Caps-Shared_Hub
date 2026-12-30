@@ -303,6 +303,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <param name="versionId">Document version identifier.</param>
     /// <param name="format">Requested export format for generated versions (pdf or docx).</param>
     /// <param name="handler">Query handler for opening or exporting the version file.</param>
+    /// <param name="activity">Records unsuccessful file requests.</param>
     /// <param name="ct">Cancellation token.</param>
     /// <response code="200">The exported or stored file bytes.</response>
     /// <response code="403">Caller does not own the document.</response>
@@ -315,16 +316,33 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
         [FromRoute] Guid versionId,
         [FromQuery] string? format,
         [FromServices] IQueryHandler<OpenDocumentVersionFileQuery, AttachmentFile> handler,
+        [FromServices] Caps.Workflow.Application.Abstractions.IFileActivity activity,
         CancellationToken ct
     )
     {
-        var file = await handler.HandleAsync(
-            new OpenDocumentVersionFileQuery(id, versionId, UserId, format),
-            ct
-        );
+        AttachmentFile file;
+        try
+        {
+            file = await handler.HandleAsync(
+                new OpenDocumentVersionFileQuery(id, versionId, UserId, format),
+                ct
+            );
+        }
+        catch (Caps.Common.Domain.AppException error)
+        {
+            await activity.DeliveryAsync(
+                new(UserId, id, versionId, null, null),
+                error.Type
+                    is Caps.Common.Domain.ErrorType.Forbidden
+                        or Caps.Common.Domain.ErrorType.NotFound
+                    ? "DENIED"
+                    : "SEND_FAILED"
+            );
+            throw;
+        }
         Response.Headers.XContentTypeOptions = "nosniff";
         Response.Headers.CacheControl = "private, no-store";
-        return File(file.Content, file.ContentType, file.FileName);
+        return new DocumentDownloadResult(file) { FileDownloadName = file.FileName };
     }
 
     /// <summary>Creates a document from a file the client already has, so it can be sent for expert review.</summary>

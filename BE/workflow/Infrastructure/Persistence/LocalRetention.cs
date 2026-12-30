@@ -1,3 +1,4 @@
+using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.Features.Documents;
@@ -16,7 +17,8 @@ public sealed class LocalRetention(
     S3ObjectStorage storage,
     ID03SourcePreview sources,
     LocalOfficialArchive archive,
-    IEnumerable<ITemporaryChatStore>? chatStores = null
+    IEnumerable<ITemporaryChatStore>? chatStores = null,
+    RetentionStart? retentionStart = null
 ) : ILocalRetention
 {
     private sealed record Entry(Guid Id, string Kind, DateTimeOffset At, DateTimeOffset? Deadline);
@@ -103,7 +105,15 @@ public sealed class LocalRetention(
                 };
             })
             .ToArray();
-        return new { Events = events, Requests = queue };
+        var schedule = retentionStart is null
+            ? null
+            : await retentionStart.ScheduleAsync(db, clock.GetUtcNow(), ct);
+        return new
+        {
+            Events = events,
+            Requests = queue,
+            Schedule = schedule,
+        };
     }
 
     public async Task SweepAsync(CancellationToken ct)
@@ -112,8 +122,15 @@ public sealed class LocalRetention(
         var receipt = Guid.NewGuid();
         try
         {
-            await SweepChatsAsync(now, ct);
-            await SweepDraftsAsync(now, ct);
+            var start = retentionStart is null
+                ? null
+                : await retentionStart.ResolveAsync(db, now, ct);
+            // FIX-06 01/05: no draft or chat expires before the announced start date
+            if (start <= now)
+            {
+                await SweepChatsAsync(now, start.Value, ct);
+                await SweepDraftsAsync(now, ct, startsAt: start);
+            }
             await ReviewArchiveAsync(now, ct);
             var cutoff = now.AddDays(-90);
             await db
@@ -258,6 +275,7 @@ public sealed class LocalRetention(
             var dates = ArchiveWindow.Evaluate(
                 item.CompletedAt ?? item.Last,
                 settled,
+                await DisputeEndAsync(item.Id, ct),
                 Setting("working"),
                 Setting("official"),
                 Setting("evidence")
@@ -349,7 +367,11 @@ public sealed class LocalRetention(
         }
     }
 
-    private async Task SweepChatsAsync(DateTimeOffset now, CancellationToken ct)
+    private async Task SweepChatsAsync(
+        DateTimeOffset now,
+        DateTimeOffset start,
+        CancellationToken ct
+    )
     {
         var chats = await db
             .Conversations.AsNoTracking()
@@ -364,8 +386,12 @@ public sealed class LocalRetention(
             .ToListAsync(ct);
         foreach (var chat in chats)
         {
-            var first = chat.Last ?? chat.CreatedAt;
-            var due = first.AddDays(policy.ReadSetting("history", chat.CreatedAt));
+            var due = RetentionTransition.Due(
+                chat.CreatedAt,
+                chat.Last ?? chat.CreatedAt,
+                start,
+                policy.ReadSetting("history", chat.CreatedAt)
+            );
             if (due > now.AddDays(policy.ReadSetting("chatNotice", chat.CreatedAt)))
             {
                 await ClearWarningAsync(chat.Id, "chat-warning", ct);
@@ -386,7 +412,12 @@ public sealed class LocalRetention(
                     m.ConversationId == chat.Id && m.Sender == ChatMessageSender.User
                 )
                 .MaxAsync(m => (DateTimeOffset?)m.CreatedAt, ct);
-            due = (last ?? row.CreatedAt).AddDays(policy.ReadSetting("history", row.CreatedAt));
+            due = RetentionTransition.Due(
+                row.CreatedAt,
+                last ?? row.CreatedAt,
+                start,
+                policy.ReadSetting("history", row.CreatedAt)
+            );
             if (due <= now)
             {
                 await db
@@ -397,13 +428,31 @@ public sealed class LocalRetention(
                                 .SetProperty(u => u.QuestionId, (Guid?)null),
                         ct
                     );
-                await db.Conversations.Where(c => c.Id == chat.Id).ExecuteDeleteAsync(ct);
+                if (await db.Conversations.Where(c => c.Id == chat.Id).ExecuteDeleteAsync(ct) != 1)
+                    continue;
+                await ActivityAudit.QueueBulkAsync(
+                    db,
+                    ActivityAudit.Event(
+                        UuidV7.NewGuid(),
+                        "AI_CONVERSATION",
+                        chat.Id,
+                        "AI_CONVERSATION_EXPIRED",
+                        null,
+                        now,
+                        new { actorRole = "SYSTEM", result = "SUCCESS" }
+                    ),
+                    ct
+                );
                 await ClearWarningAsync(chat.Id, "chat-warning", ct);
                 await RecordAsync(chat.Id, "chat-erased", null, null, ct);
             }
             else if (due <= now.AddDays(policy.ReadSetting("chatNotice", row.CreatedAt)))
             {
                 await RecordAsync(chat.Id, "chat-warning", row.UserId, due, ct);
+            }
+            else
+            {
+                await ClearWarningAsync(chat.Id, "chat-warning", ct);
             }
             await tx.CommitAsync(ct);
             if (due <= now)
@@ -420,12 +469,25 @@ public sealed class LocalRetention(
             ct
         );
 
+    private async Task<DateTimeOffset?> DisputeEndAsync(Guid caseId, CancellationToken ct) =>
+        ArchiveWindow.LastClosure(
+            await db
+                .ReviewDisputes.AsNoTracking()
+                .Where(d => d.ReviewCaseId == caseId)
+                .Select(d => d.ClosedAt)
+                .ToListAsync(ct)
+        );
+
     public async Task<IReadOnlyList<PrivacyPolicy.Sample>> InventoryAsync(
         string key,
         CancellationToken ct
     )
     {
         var now = clock.GetUtcNow();
+        var start =
+            retentionStart is not null && key is "history" or "draft"
+                ? await retentionStart.PeekAsync(db, ct)
+                : null;
         var owners = new Dictionary<Guid, int>();
         var rows = new List<PrivacyPolicy.Sample>();
         void Add(Guid owner, DateTimeOffset last, int files, bool held, DateTimeOffset created)
@@ -433,7 +495,16 @@ public sealed class LocalRetention(
             if (!owners.ContainsKey(owner))
                 owners.Add(owner, owners.Count);
             rows.Add(
-                new(key, (int)(now - last).TotalDays, owners[owner], files, held, created, last)
+                new(
+                    key,
+                    (int)(now - last).TotalDays,
+                    owners[owner],
+                    files,
+                    held,
+                    created,
+                    last,
+                    start
+                )
             );
         }
         if (key == "history")
@@ -485,6 +556,14 @@ public sealed class LocalRetention(
             {
                 var closed = item.CompletedAt ?? item.Last;
                 var anchor = key == "working" ? closed : await sources.SettlementAsync(item.Id, ct);
+                if (key == "evidence" && anchor is { } settledAt)
+                {
+                    var ended = await DisputeEndAsync(item.Id, ct);
+                    anchor =
+                        ended > settledAt ? ended
+                        : ended is null ? null
+                        : settledAt;
+                }
                 var held =
                     blocked.Contains(item.DocumentId)
                     || anchor is null
@@ -597,7 +676,8 @@ public sealed class LocalRetention(
     private async Task SweepDraftsAsync(
         DateTimeOffset now,
         CancellationToken ct,
-        Guid? closingOwner = null
+        Guid? closingOwner = null,
+        DateTimeOffset? startsAt = null
     )
     {
         var drafts = await db
@@ -664,12 +744,14 @@ public sealed class LocalRetention(
             int Rule(string key) => policy.ReadSetting(key, row.CreatedAt);
             var window = DraftRetention.Evaluate(
                 now,
+                row.CreatedAt,
                 last,
                 renewed,
                 Rule("draft"),
                 Rule("first"),
                 Rule("last"),
-                Rule("renew") == 1
+                Rule("renew") == 1,
+                startsAt
             );
             if (closingOwner is null && window.FirstNotice)
             {
@@ -747,6 +829,31 @@ public sealed class LocalRetention(
                         .InputSnapshots.Where(s => s.DocumentId == row.Id)
                         .ExecuteDeleteAsync(ct);
                     await db.Documents.Where(d => d.Id == row.Id).ExecuteDeleteAsync(ct);
+                    foreach (var version in versions.Where(v => v.FileUrl != null))
+                    {
+                        await ActivityAudit.QueueBulkAsync(
+                            db,
+                            ActivityAudit.Event(
+                                UuidV7.NewGuid(),
+                                "DOCUMENT",
+                                row.Id,
+                                "DRAFT_FILE_ERASED",
+                                null,
+                                now,
+                                new
+                                {
+                                    versionId = version.Id,
+                                    version = version.VersionNo,
+                                    actorRole = "SYSTEM",
+                                    reasonCode = closingOwner == null
+                                        ? "EXPIRED"
+                                        : "ACCOUNT_CLOSURE",
+                                    result = "SUCCESS",
+                                }
+                            ),
+                            ct
+                        );
+                    }
                     await ClearWarningAsync(row.Id, "draft-pending", ct);
                     await RecordAsync(row.Id, "draft-erased", null, null, ct);
                 }

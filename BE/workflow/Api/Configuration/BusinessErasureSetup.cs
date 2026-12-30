@@ -79,6 +79,7 @@ internal static partial class BusinessErasureSetup
         builder.Services.AddSingleton(
             new BusinessErasure.BusinessErasureReviewers(reviewers.ToHashSet(), holdCasesByReviewer)
         );
+        builder.Services.AddSingleton(RetentionStart.ForFixture(builder.Configuration));
         builder.Services.AddScoped<IBusinessErasure, BusinessErasure>();
         if (builder.Configuration.GetValue<bool>("Fix06:Enabled"))
         {
@@ -141,5 +142,5 @@ internal static partial class BusinessErasureSetup
     }
 
     [GeneratedRegex("^d03-[a-f0-9]{12}$", RegexOptions.CultureInvariant)]
-    private static partial Regex FixtureName();
+    internal static partial Regex FixtureName();
 }

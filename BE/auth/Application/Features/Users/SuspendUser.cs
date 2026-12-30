@@ -4,6 +4,7 @@ using Caps.Auth.Application.Abstractions.Persistence;
 using Caps.Auth.Application.Common;
 using Caps.Auth.Application.DTOs.Responses;
 using Caps.Auth.Domain;
+using Caps.Auth.Domain.Sessions;
 using Caps.Auth.Domain.Users;
 using Caps.Auth.Domain.Verification;
 using Caps.Common.Application;
@@ -77,7 +78,7 @@ public sealed class SuspendUserHandler(
         }
         user.Suspend(command.AdminUserId, command.Reason, now);
         await emailQueue.QueueAppealAsync(user, onlyIfMissing: false, ct);
-        await sessions.RevokeAllAsync(user, ct);
+        await sessions.RevokeAllAsync(user, AuthenticationLog.Reasons.AdminSuspended, ct);
         accountEvents.StatusChanged(user);
         audit.Record(
             AuditActions.User,

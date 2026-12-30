@@ -29,7 +29,8 @@ public static class ClarifyChatMessage
         AiCreditChargeService aiCreditChargeService,
         IUnitOfWork unitOfWork,
         TimeProvider timeProvider,
-        IUserTaxProfileRepository? userTaxProfileRepository = null
+        IUserTaxProfileRepository? userTaxProfileRepository = null,
+        IChatActivity? activity = null
     ) : ICommandHandler<ClarifyChatMessageCommand, SendChatMessageResultDto>
     {
         public async Task<SendChatMessageResultDto> HandleAsync(
@@ -211,7 +212,8 @@ public static class ClarifyChatMessage
                 priorClarificationPrompts: priorPrompts,
                 priorUserClarifications: allClarifications,
                 threadQuestionIds: threadQuestionIds,
-                temporary: temporary
+                temporary: temporary,
+                activity: activity
             );
         }
 

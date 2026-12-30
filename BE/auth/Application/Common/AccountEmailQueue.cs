@@ -17,6 +17,9 @@ public sealed class AccountEmailQueue(
 {
     public async Task QueueAsync(User user, string purpose, CancellationToken ct)
     {
+        var emailPurpose = purpose;
+        if (purpose == VerificationPurpose.StaffInvitation)
+            purpose = VerificationPurpose.ResetPassword;
         var now = clock.GetUtcNow();
         if (
             await tokens.AnyCreatedSinceAsync(
@@ -66,7 +69,7 @@ public sealed class AccountEmailQueue(
             new AuthEmailRequestedEvent(
                 Guid.NewGuid(),
                 user.Email,
-                purpose,
+                emailPurpose,
                 options.FrontendUrl.TrimEnd('/') + path + "#token=" + raw,
                 expires,
                 code,

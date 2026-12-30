@@ -1,4 +1,4 @@
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, LockKeyhole, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
@@ -22,13 +22,14 @@ export function KpiCard(props: {
   unavailableNote?: string
   /** Drill-down page; without it the card is not a link (e.g. that page is not connected yet) */
   to?: string
-  /** A row inside a shared ledger panel instead of a card of its own */
-  bare?: boolean
+  icon: LucideIcon
+  locked?: boolean
 }) {
   const f = useFormatters()
   const { t } = useTranslation('admin')
   const missing = props.unavailable || props.value === undefined
-  const note = props.unavailable
+  const locked = props.locked && missing
+  const note = locked ? t('staffVerification.locked') : props.unavailable
     ? (props.unavailableNote ?? '')
     : !missing
       ? props.note
@@ -37,8 +38,11 @@ export function KpiCard(props: {
         : t('dashboard.loading')
   const body = (
     <>
-      <div className="flex items-center gap-2">
-        <p className="text-fg-muted min-w-0 flex-1 text-sm font-medium">
+      <div className="flex items-center gap-3">
+        <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-xl">
+          <props.icon size={20} aria-hidden />
+        </span>
+        <p className="text-fg-strong min-w-0 flex-1 text-sm font-semibold">
           {props.label}
         </p>
         {props.to && (
@@ -49,7 +53,9 @@ export function KpiCard(props: {
           />
         )}
       </div>
-      {props.unavailable ? (
+      {locked ? (
+        <LockKeyhole className="text-fg-muted mt-3 h-8" size={22} aria-hidden />
+      ) : props.unavailable ? (
         // Not connected is a status, not a figure: no hero numeral or dash
         <p className="text-fg mt-2 text-base font-semibold">
           {t('navigation.notConnected')}
@@ -85,22 +91,19 @@ export function KpiCard(props: {
             ? 'text-warning font-semibold'
             : 'text-fg-muted'
         )}
-        aria-hidden={(missing && !props.unavailable) || undefined}
+        aria-hidden={(missing && !props.unavailable && !locked) || undefined}
       >
         {note}
       </p>
     </>
   )
-  const frame = props.bare
-    ? 'block min-w-0 px-5 py-5'
-    : 'paper block min-w-0 p-5'
+  const frame = 'paper block min-w-0 p-5'
   return props.to ? (
     <Link
       to={props.to}
       className={cn(
         frame,
-        'hover:bg-desk-2 no-underline',
-        props.bare ? 'motion-interactive' : 'motion-lift'
+        'motion-lift hover:border-accent/40 no-underline'
       )}
     >
       {body}

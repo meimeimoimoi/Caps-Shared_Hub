@@ -22,6 +22,9 @@ public interface ISessionIssuer
         CancellationToken ct
     ) => IssueAsync(user, ct, rotatedFrom: predecessor);
 
-    /// <summary>Signs out every device: bumps the token version and revokes all refresh tokens.</summary>
-    Task RevokeAllAsync(User user, CancellationToken ct);
+    /// <summary>
+    /// Signs out every device: bumps the token version, revokes all refresh tokens and logs SESSION_REVOKED.
+    /// </summary>
+    /// <param name="reason">An AuthenticationLog.Reasons code saying why.</param>
+    Task RevokeAllAsync(User user, string reason, CancellationToken ct);
 }

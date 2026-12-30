@@ -256,9 +256,10 @@ internal static partial class BusinessErasureSeed
             true,
             now.AddMinutes(-5)
         );
+        // A delivered case must be fixed once first, except for a serious breach.
         var (dispute, _) = review.OpenDispute(
             owner,
-            "DELIVERABLE_INCOMPLETE",
+            ReviewDispute.SeriousBreach,
             "Synthetic dispute for erasure",
             now
         );

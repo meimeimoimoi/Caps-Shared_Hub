@@ -80,6 +80,17 @@ test('user and locked-account lists support filtering, details and truthful empt
     return route.fulfill({ json: { data: { items, total: items.length } } })
   })
   await page.goto('/admin/users')
+  if (process.env.VITE_STAFF_VERIFICATION === 'true') {
+    await page.route('**/api/v1/admin/users/invite', route => route.fulfill({status:204}))
+    await page.getByRole('button', {name: 'Mời nhân viên'}).click()
+    const modal = page.getByRole('dialog')
+    await modal.getByLabel('Họ và tên').fill('Nhân viên mẫu')
+    await modal.getByLabel('Email công việc').fill('staff@example.test')
+    const sent = page.waitForRequest('**/api/v1/admin/users/invite')
+    await modal.getByRole('button', {name: 'Gửi lời mời'}).click()
+    expect((await sent).postDataJSON()).toEqual({email:'staff@example.test',fullName:'Nhân viên mẫu',role:'AUTHOR_REVIEWER'})
+    await expect(modal).toBeHidden()
+  }
   await expect(
     page.getByRole('columnheader', { name: 'Thao tác', exact: true })
   ).toBeVisible()

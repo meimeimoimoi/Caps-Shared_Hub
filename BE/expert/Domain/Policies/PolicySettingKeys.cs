@@ -70,7 +70,7 @@ public static class PolicySettingKeys
         // The outer limits of the price range are the technical bounds of ServiceOffering
         [PricingMinFee] = new(ServiceOffering.TechnicalMinFee, ServiceOffering.TechnicalMaxFee),
         [PricingMaxFee] = new(ServiceOffering.TechnicalMinFee, ServiceOffering.TechnicalMaxFee),
-        [PlatformFeeNoticeDays] = new(1, 30),
+        [PlatformFeeNoticeDays] = new(20, 30),
         [PriceChangeWarningPercent] = new(10, 200),
         [NearThresholdExtraYears] = new(0, 10),
         [ScreeningAiTimeoutMinutes] = new(1, 60),

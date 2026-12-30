@@ -193,7 +193,7 @@ export function ExpertReports() {
           ) : open.error || closed.error ? (
             <LoadError error={open.error ?? closed.error} />
           ) : (
-            <EmptyState title={t('reports.ui.notFound')} />
+            <EmptyState appearance="accent" title={t('reports.ui.notFound')} />
           )}
           <button
             type="button"
@@ -260,7 +260,7 @@ export function ExpertReports() {
             <LoadError error={error} />
           </div>
         ) : !matching.length ? (
-          <EmptyState
+          <EmptyState appearance="accent"
             title={
               query.trim()
                 ? t('reports.ui.noMatches')

@@ -140,6 +140,111 @@ namespace auth.Migrations
                     b.ToTable("auth_refresh_token", "identity");
                 });
 
+            modelBuilder.Entity("Caps.Auth.Domain.Sessions.AuthenticationLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("AuthMethod")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("auth_method");
+
+                    b.Property<string>("CorrelationId")
+                        .HasMaxLength(128)
+                        .HasColumnType("character varying(128)")
+                        .HasColumnName("correlation_id");
+
+                    b.Property<string>("EventType")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)")
+                        .HasColumnName("event_type");
+
+                    b.Property<IPAddress>("IpAddress")
+                        .HasColumnType("inet")
+                        .HasColumnName("ip_address");
+
+                    b.Property<DateTimeOffset>("OccurredAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("occurred_at");
+
+                    b.Property<string>("ReasonCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)")
+                        .HasColumnName("reason_code");
+
+                    b.Property<string>("Result")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)")
+                        .HasColumnName("result");
+
+                    b.Property<Guid?>("SessionReference")
+                        .HasColumnType("uuid")
+                        .HasColumnName("session_reference");
+
+                    b.Property<int?>("SourcePort")
+                        .HasColumnType("integer")
+                        .HasColumnName("source_port");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("EventType", "OccurredAt");
+
+                    b.HasIndex("UserId", "OccurredAt");
+
+                    b.ToTable("authentication_log", "identity");
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Sessions.AuthenticationLogHold", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("PlacedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("placed_at");
+
+                    b.Property<Guid>("PlacedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("placed_by");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("reason");
+
+                    b.Property<DateTimeOffset?>("ReleasedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("released_at");
+
+                    b.Property<Guid?>("ReleasedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("released_by");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "ReleasedAt");
+
+                    b.ToTable("authentication_log_hold", "identity");
+                });
+
             modelBuilder.Entity("Caps.Auth.Domain.Sessions.StaffCredential", b =>
                 {
                     b.Property<string>("Id")
@@ -184,6 +289,10 @@ namespace auth.Migrations
                     b.Property<Guid>("FirstAdmin")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Method")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<Guid?>("SecondAdmin")
                         .HasColumnType("uuid");
 
@@ -198,6 +307,150 @@ namespace auth.Migrations
                     b.HasIndex("UserId", "ExpiresAt");
 
                     b.ToTable("staff_recovery", "identity");
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Sessions.StaffRecoveryRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("Approved")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("\"ReviewedAt\" IS NULL");
+
+                    b.ToTable("staff_recovery_request", "identity");
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Users.LegalAcceptance", b =>
+                {
+                    b.Property<Guid>("RevisionId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset>("AcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("RevisionId", "UserId");
+
+                    b.ToTable("legal_acceptance", "identity");
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Users.LegalRevision", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("AppendixTo")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("EffectiveAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("FeeChange")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<Guid?>("PreviousId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("text");
+
+                    b.Property<bool>("RequireAcceptance")
+                        .HasColumnType("boolean");
+
+                    b.Property<Guid?>("SourceEnId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("SourceViId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AppendixTo");
+
+                    b.HasIndex("PreviousId");
+
+                    b.HasIndex("SourceEnId");
+
+                    b.HasIndex("SourceViId");
+
+                    b.HasIndex("Kind", "Version")
+                        .IsUnique();
+
+                    b.ToTable("legal_revision", "identity");
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Users.LegalSource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<byte[]>("Bytes")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Digest")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("legal_word_source", "identity");
                 });
 
             modelBuilder.Entity("Caps.Auth.Domain.Users.Permission", b =>
@@ -501,6 +754,10 @@ namespace auth.Migrations
 
                     b.HasIndex("RoleId");
 
+                    b.HasIndex(new[] { "RoleId" }, "ux_single_system_admin")
+                        .IsUnique()
+                        .HasFilter("role_id = '10000000-0000-0000-0000-000000000005'");
+
                     b.ToTable("user_roles", "identity");
                 });
 
@@ -704,6 +961,47 @@ namespace auth.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Sessions.StaffRecoveryRequest", b =>
+                {
+                    b.HasOne("Caps.Auth.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Users.LegalAcceptance", b =>
+                {
+                    b.HasOne("Caps.Auth.Domain.Users.LegalRevision", null)
+                        .WithMany()
+                        .HasForeignKey("RevisionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Users.LegalRevision", b =>
+                {
+                    b.HasOne("Caps.Auth.Domain.Users.LegalRevision", null)
+                        .WithMany()
+                        .HasForeignKey("AppendixTo")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Caps.Auth.Domain.Users.LegalRevision", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Caps.Auth.Domain.Users.LegalSource", null)
+                        .WithMany()
+                        .HasForeignKey("SourceEnId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Caps.Auth.Domain.Users.LegalSource", null)
+                        .WithMany()
+                        .HasForeignKey("SourceViId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("Caps.Auth.Domain.Users.RolePermission", b =>

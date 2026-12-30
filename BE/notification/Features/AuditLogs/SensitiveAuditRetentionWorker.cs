@@ -18,10 +18,7 @@ internal sealed class SensitiveAuditRetentionWorker(
                 var deleted = await policy.PurgeAsync(stoppingToken);
                 if (deleted > 0)
                 {
-                    logger.LogInformation(
-                        "Removed {Count} expired sensitive access records.",
-                        deleted
-                    );
+                    logger.LogInformation("Removed {Count} expired audit records.", deleted);
                 }
             }
             catch (Exception error) when (!stoppingToken.IsCancellationRequested)

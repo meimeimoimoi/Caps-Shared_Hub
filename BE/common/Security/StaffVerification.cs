@@ -42,8 +42,13 @@ public sealed class StaffVerification(IConnectionMultiplexer redis, IConfigurati
                 or Permission.PricingManage
                 or Permission.DisputeResolve
                 or Permission.SensitiveAuditRead
+                or Permission.AuthenticationLogRead
+                or Permission.AuthenticationLogInvestigate
+                or Permission.AuditLogRead
                 or Permission.ExpertReview
-                or Permission.KnowledgeManage;
+                or Permission.KnowledgeManage
+                or Permission.PrivacyPolicyApprove
+                or Permission.AccountClosureApprove;
 
     /// <summary>Whether this browser session has completed staff sign-in verification.</summary>
     public Task<bool> IsVerifiedAsync(string scope) =>

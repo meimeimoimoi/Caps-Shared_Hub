@@ -32,7 +32,7 @@ export interface ExpertProfileStepProps {
   avatar: File | null
   avatarPreview: string
   onUpdate: (key: keyof Profile, value: string) => void
-  onCvFilesSelected: (files: FileList | null) => void
+  onCvFilesSelected: (files: FileList | null, replaceCvId?: string) => void
   onRemoveCvFile: (index: number) => void
   onAvatarChange: (file: File | null, preview: string) => void
   onError: (msg: RegistrationMessage | null) => void
@@ -251,6 +251,7 @@ export function ExpertProfileStep({
           </div>
           <FileUploader
             id="CV"
+            showFilePreview
             error={formErrors.CV}
             files={cvFiles}
             quota={uploadQuota}
@@ -427,16 +428,16 @@ export function ExpertProfileStep({
                   className={`${inputCls} min-h-[90px] resize-y ${fieldError('bio')}`}
                 />
               </FormField>
-              <p
+              <span
                 id="profile-bio-count"
-                className="expert-bio-count !-mt-2 !mb-3"
+                className="expert-bio-count block w-full text-right tabular-nums"
                 aria-live="off"
               >
                 {t('counts.characters', {
                   length: format.number(profile.bio.length),
                   maximum: format.number(1000),
                 })}
-              </p>
+              </span>
             </div>
             <div>
               <FormField

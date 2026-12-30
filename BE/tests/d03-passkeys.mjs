@@ -90,6 +90,8 @@ try {
     const bootstrap = process.env[`D03_BOOTSTRAP_${role}`]
     assert.ok(bootstrap, `bootstrap for ${role}`)
     await ceremony(actor, { enroll: true, bootstrap })
+    const state = await post(actor, `${root}/state`, { method: 'GET' })
+    assert.equal(state.data, 'VERIFIED', 'Enrollment verifies the current staff session')
     await ceremony(actor)
   }
   console.log(`PASS: Auth validates WebAuthn enrollment and assertions for ${staffRoles.length} staff sessions`)

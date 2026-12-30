@@ -35,12 +35,40 @@ public static class AuthEmailTemplate
         string Intro,
         string Button,
         string IgnoreTitle,
-        string Ignore
+        string Ignore,
+        (string Label, string Value)[]? Details = null
     );
 
     private static Copy For(AuthEmailRequestedEvent m) =>
         m.Purpose switch
         {
+            "STAFF_INVITATION" => new(
+                $"Lời mời tham gia {Brand}",
+                "Thiết lập mật khẩu cho tài khoản nội bộ.",
+                "Tạo mật khẩu của bạn",
+                "Quản trị viên đã mời bạn tham gia Shared Hub. Hãy đặt mật khẩu rồi đăng nhập để thiết lập thiết bị xác minh.",
+                "Đặt mật khẩu",
+                "Bạn không nhận ra lời mời này?",
+                "Hãy bỏ qua email và liên hệ quản trị viên."
+            ),
+            "STAFF_RECOVERY" => new(
+                $"Mã khôi phục thiết bị – {Brand}",
+                "Xác nhận đăng ký lại thiết bị.",
+                "Khôi phục khóa truy cập",
+                "Chỉ nhập mã này khi bạn đang khôi phục khóa trong Shared Hub. Không gửi mã cho bất kỳ ai, kể cả quản trị viên.",
+                "Mở Shared Hub",
+                "Bạn không yêu cầu khôi phục?",
+                "Không sử dụng mã này. Hãy báo ngay cho bộ phận hỗ trợ."
+            ),
+            "STAFF_ACTIVATION" => new(
+                $"Mã thiết lập thiết bị – {Brand}",
+                "Xác nhận thiết bị đầu tiên của bạn.",
+                "Thiết lập xác minh danh tính",
+                "Nhập mã bên dưới tại mục Xác minh danh tính trong Shared Hub. Không chia sẻ mã này với bất kỳ ai.",
+                "Mở Shared Hub",
+                "Bạn không yêu cầu mã?",
+                "Hãy liên hệ quản trị viên ngay."
+            ),
             "VERIFY_EMAIL" => new(
                 $"Xác nhận địa chỉ email của bạn – {Brand}",
                 "Chỉ còn một bước để kích hoạt tài khoản của bạn.",
@@ -119,9 +147,10 @@ public static class AuthEmailTemplate
                 or "LOCK_CANCELLED"
             ? null
             : local.ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture);
-        // Only verification emails carry a 6-digit code; it expires sooner than the link
         var code =
-            m.Purpose == "VERIFY_EMAIL" && m.Code is { Length: > 0 } c && m.CodeExpiresAt is { } at
+            m.Purpose is "VERIFY_EMAIL" or "STAFF_ACTIVATION" or "STAFF_RECOVERY"
+            && m.Code is { Length: > 0 } c
+            && m.CodeExpiresAt is { } at
                 ? new OneTimeCode(
                     c,
                     at.ToOffset(VietnamOffset).ToString("HH:mm", CultureInfo.InvariantCulture)
@@ -132,6 +161,110 @@ public static class AuthEmailTemplate
             Html(copy, m.Link, m.Email, expires, local.Year, code),
             Text(copy, m.Link, m.Email, expires, local.Year, code)
         );
+    }
+
+    public static Content BuildRecoveryNotice(
+        StaffPasskeyRecoveryNoticeEvent notice,
+        AppLinkOptions links
+    )
+    {
+        var local = notice.OccurredAt.ToOffset(VietnamOffset);
+        var pending = !notice.Approved && !notice.Rejected;
+        var link = links.Link(pending ? "/admin/account#staff-recovery" : "/login");
+        const string security =
+            "Nếu bạn không gửi yêu cầu này, hãy liên hệ ngay với quản trị viên qua kênh nội bộ.";
+        var copy =
+            notice.Rejected
+                ? new Copy(
+                    "Yêu cầu khôi phục đã bị từ chối – Shared Hub",
+                    "Khóa truy cập hiện tại vẫn được giữ nguyên.",
+                    "Yêu cầu khôi phục đã bị từ chối",
+                    "Quản trị viên đã từ chối yêu cầu của bạn. Khóa truy cập và các phiên đăng nhập hiện tại vẫn được giữ nguyên.",
+                    "Đăng nhập",
+                    "Lưu ý bảo mật",
+                    security
+                )
+            : notice.Approved
+                ? new Copy(
+                    "Đã duyệt khôi phục khóa truy cập – Shared Hub",
+                    "Bạn có 15 phút để đăng ký khóa mới.",
+                    "Đã duyệt yêu cầu khôi phục",
+                    $"Khóa và phiên đăng nhập cũ đã bị thu hồi. Hãy đăng nhập lại và nhập mã xác nhận gửi qua email để đăng ký khóa mới trước {local.AddMinutes(15):HH:mm dd/MM/yyyy} (giờ Việt Nam).",
+                    "Đăng nhập để đăng ký khóa",
+                    "Lưu ý bảo mật",
+                    security
+                )
+            : new Copy(
+                "Yêu cầu khôi phục đang chờ duyệt – Shared Hub",
+                "Có yêu cầu khôi phục khóa truy cập cần bạn xem xét.",
+                "Yêu cầu khôi phục khóa truy cập",
+                "Một nhân viên đang chờ bạn xem xét yêu cầu khôi phục. Hãy xác minh danh tính qua kênh nội bộ trước khi duyệt.",
+                "Xem yêu cầu khôi phục",
+                "Khi bạn duyệt,",
+                "hệ thống sẽ thu hồi khóa và phiên đăng nhập cũ. Nhân viên có 15 phút để đăng ký khóa mới.",
+                [
+                    ("Nhân viên", notice.StaffName ?? "—"),
+                    ("Email", notice.StaffEmail ?? "—"),
+                    (
+                        "Vai trò",
+                        notice.StaffRole switch
+                        {
+                            "KNOWLEDGE_ADMIN" => "Quản trị tri thức",
+                            "AUTHOR_REVIEWER" => "Kiểm duyệt tác giả",
+                            _ => "—",
+                        }
+                    ),
+                    (
+                        "Lý do",
+                        notice.Reason switch
+                        {
+                            "LOST" => "Mất thiết bị",
+                            "REPLACED" => "Đổi thiết bị",
+                            "UNAVAILABLE" => "Không truy cập được khóa",
+                            _ => "—",
+                        }
+                    ),
+                    (
+                        "Thời gian gửi",
+                        local.ToString("HH:mm dd/MM/yyyy", CultureInfo.InvariantCulture)
+                            + " (GMT+7)"
+                    ),
+                ]
+            );
+        return new Content(
+            copy.Subject,
+            Html(copy, link, notice.Email, null, local.Year, null),
+            Text(copy, link, notice.Email, null, local.Year, null)
+        );
+    }
+
+    private static string DetailText(Copy copy) =>
+        copy.Details == null
+            ? ""
+            : string.Concat(copy.Details.Select(row => $"{row.Label}: {row.Value}\n")) + "\n";
+
+    private static string DetailTable(Copy copy)
+    {
+        if (copy.Details == null)
+            return "";
+        var e = HtmlEncoder.Default;
+        var rows = string.Concat(
+            copy.Details.Select(row =>
+                $"""
+                    <tr>
+                      <th align="left" scope="row" valign="top" style="padding:8px 12px;color:{Body};font-size:14px;font-weight:400;width:30%;">{e.Encode(
+                        row.Label
+                    )}</th>
+                      <td align="left" style="padding:8px 12px;color:{Ink};font-weight:600;font-size:14px;word-break:break-word;overflow-wrap:anywhere;">{e.Encode(
+                        row.Value
+                    )}</td>
+                    </tr>
+                    """
+            )
+        );
+        return $"""
+            <table width="100%" cellpadding="0" cellspacing="0" border="0" style="table-layout:fixed;margin:0 0 24px;padding:8px;background:#faf8f6;border:1px solid {Line};border-radius:12px;">{rows}</table>
+            """;
     }
 
     private sealed record OneTimeCode(string Value, string ValidUntil);
@@ -149,7 +282,7 @@ public static class AuthEmailTemplate
 
             {c.Intro}
 
-            {(
+            {DetailText(c)}{(
                 code == null
                     ? $"{c.Button}: {link}\n\n"
                     : $"Mã xác nhận: {code.Value} (hiệu lực đến {code.ValidUntil}, giờ Việt Nam)\n\n"
@@ -235,7 +368,7 @@ public static class AuthEmailTemplate
                     <img src="cid:{LogoCid}" width="140" height="33" alt="{Brand}" style="display:block;margin:0 auto;border:0;outline:none;width:140px;height:auto;">
                     <h1 style="margin:32px 0 12px;font-size:22px;line-height:1.3;font-weight:700;color:{Ink};">{heading}</h1>
                     <p style="margin:0 0 28px;font-size:15px;line-height:1.7;color:{Body};">{intro}</p>
-                    {codeBlock}
+                    {DetailTable(c)}{codeBlock}
                     {action}
                     {linkExpiry}
                     <p style="margin:28px 0 0;padding-top:20px;border-top:1px solid {Line};font-size:13px;line-height:1.6;color:{Muted};"><strong style="color:{Body};">{ignoreTitle}</strong> {ignore}</p>

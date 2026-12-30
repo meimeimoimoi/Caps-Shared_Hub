@@ -5,9 +5,10 @@ import { usePagination } from '@/hooks/usePagination'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
-import { ChevronRight, Plus } from 'lucide-react'
-import { cn, formatDate } from '@/lib/utils'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, Plus } from 'lucide-react'
+import { activateTableRow } from '@/components/ui/navigation/row-navigation'
+import { formatDate } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -21,8 +22,8 @@ import type { ManagedTemplate } from '../../features/knowledgeAdmin-templates/ty
 
 // Filter selects sit in the search row, so their visible label is hidden (the label stays for screen readers)
 const filterCls = 'w-48 [&>span:first-child]:sr-only'
-const rowCls = 'border-border-subtle border-t [&>td]:px-4 [&>td]:py-3'
-const headCls = 'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
+const rowCls = 'border-border-subtle hover:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-3'
+const headCls = 'bg-sunken text-fg-muted whitespace-nowrap [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
 
 
 
@@ -41,6 +42,7 @@ const statusOf = (template: ManagedTemplate) =>
 export default function KnowledgeTemplatesPage() {
   const { t } = useTranslation('admin')
   const nav = useKnowledgeNav()
+  const navigate = useNavigate()
   const { data = [], isLoading, error } = useTemplates()
   const [query, setQuery] = useState('')
   // '' in a select means no filter on that column
@@ -123,42 +125,48 @@ export default function KnowledgeTemplatesPage() {
 
       <section className="paper mt-4 overflow-hidden" aria-label="Danh sách mẫu văn bản">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[52rem] text-[13px]">
+          <table className="w-full min-w-[68rem] table-fixed text-sm">
+            <colgroup>
+              <col className="w-36" />
+              <col />
+              <col className="w-28" />
+              <col className="w-32" />
+              <col className="w-40" />
+              <col className="w-32" />
+              <col className="w-36" />
+            </colgroup>
             <thead>
               <tr className={headCls}>
-                <SortableTh column="code" sort={sorting.sort} onSort={sorting.onSort} className="w-[22%] text-left">Mã mẫu</SortableTh>
-                <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className="w-[30%] text-left">Tên mẫu</SortableTh>
+                <SortableTh column="code" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Mã mẫu</SortableTh>
+                <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Tên mẫu</SortableTh>
                 <SortableTh column="version" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Phiên bản</SortableTh>
                 <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Trạng thái</SortableTh>
                 <th className="text-right">Bản nháp đang dùng</th>
-                <SortableTh column="published" sort={sorting.sort} onSort={sorting.onSort} className="text-right">Cập nhật</SortableTh>
-                <th className="w-12">
-                  <span className="sr-only">Mở</span>
-                </th>
+                <SortableTh column="published" sort={sorting.sort} onSort={sorting.onSort} className="text-right">Phát hành</SortableTh>
+                <th className="text-right">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {paged.rows.map((tpl) => {
                 const cur = tpl.versions[0]
+                const path = `/knowledge/templates/${tpl.id}`
                 return (
-                  // The whole row opens the template: the title link stretches over it
                   <tr
                     key={tpl.id}
-                    className={cn(
-                      rowCls,
-                      'hover:bg-sunken/60 relative transition-colors'
-                    )}
+                    onClick={(event) => activateTableRow(event, () => navigate(path))}
+                    className={rowCls}
                   >
-                    <td className="text-fg-muted wrap-anywhere">{tpl.code || '—'}</td>
-                    <td>
-                      <Link
-                        to={`/knowledge/templates/${tpl.id}`}
-                        className="text-fg-strong after:focus-visible:outline-accent font-semibold no-underline after:absolute after:inset-0 focus-visible:outline-none after:focus-visible:outline-2 after:focus-visible:-outline-offset-2"
-                      >
-                        {tpl.title}
-                      </Link>
+                    <td title={tpl.code ?? undefined} className="num text-fg-muted truncate">
+                      {tpl.code || '—'}
                     </td>
-                    <td className="num">{cur?.version ?? '—'}</td>
+                    <td title={tpl.title} className="text-fg-strong truncate font-semibold">
+                      {tpl.title}
+                    </td>
+                    <td className="num">
+                      {cur ? (
+                        <StatusBadge status={{ label: `v${cur.version}`, tone: 'accent' }} showIndicator={false} className="text-xs" />
+                      ) : '—'}
+                    </td>
                     <td>
                       <StatusBadge
                         status={
@@ -167,22 +175,23 @@ export default function KnowledgeTemplatesPage() {
                             ? { label: t(`templateApproval.status.${cur.status}`), tone: 'warning' }
                             : listStatus[statusOf(tpl)]
                         }
-                        showIndicator={false}
                         className="rounded px-2.5 py-1.5 text-xs font-medium"
                       />
                     </td>
                     <td className="num text-right">
                       {tpl.versions.reduce((s, v) => s + v.workspaces, 0)}
                     </td>
-                    <td className="num text-fg-muted text-right">
+                    <td className="num text-fg-muted text-right whitespace-nowrap">
                       {cur?.publishedAt ? formatDate(cur.publishedAt) : '—'}
                     </td>
-                    <td className="text-fg-muted text-right">
-                      <ChevronRight
-                        size={18}
-                        aria-hidden="true"
-                        className="inline-block"
-                      />
+                    <td className="text-right">
+                      <Link
+                        to={path}
+                        aria-label={`Xem chi tiết mẫu ${tpl.title}`}
+                        className="text-accent-text focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 rounded font-semibold whitespace-nowrap hover:underline"
+                      >
+                        Xem chi tiết <ArrowRight size={16} aria-hidden="true" />
+                      </Link>
                     </td>
                   </tr>
                 )

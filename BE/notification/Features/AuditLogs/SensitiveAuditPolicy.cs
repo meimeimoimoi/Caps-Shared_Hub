@@ -17,6 +17,72 @@ public sealed class SensitiveAuditPolicy(
 {
     public const string Access = "SENSITIVE_REVIEW_ACCESS";
     public const string DownloadAlert = "SENSITIVE_DOWNLOAD_ALERT";
+
+    // Only known ordinary actions expire here. Case, document and dispute history
+    // require their own authoritative settlement, dispute and hold checks.
+    private static readonly string[] ChatActions =
+    [
+        "AI_CONVERSATION_CREATED",
+        "AI_CONVERSATION_DELETED",
+        "AI_CONVERSATION_EXPIRED",
+        "AI_QUESTION_SENT",
+        "AI_CLARIFICATION_SENT",
+        "AI_ANSWER_RECORDED",
+        "AI_ANSWER_FAILED",
+        "AI_ANSWER_REPORTED",
+        "AI_DRAFT_PREPARED",
+    ];
+    private static readonly string[] PolicyActions =
+    [
+        "POLICY_PROPOSED",
+        "POLICY_APPROVED",
+        "POLICY_REJECTED",
+    ];
+    private static readonly string[] ClosureActions =
+    [
+        "CLOSURE_REQUESTED",
+        "CLOSURE_REVIEW_PROPOSED",
+        "CLOSURE_REVIEW_APPROVED",
+        "CLOSURE_REVIEW_REJECTED",
+    ];
+
+    private static readonly System.Linq.Expressions.Expression<Func<AuditLog, bool>> Ordinary =
+        row =>
+            (
+                (row.Action == Access && row.Service == "expert")
+                || (
+                    row.Service == "workflow"
+                    && row.EntityType == "DOCUMENT"
+                    && row.Action == "FILE_STORAGE_REFUSED"
+                )
+                || (
+                    row.Service == "auth"
+                    && row.EntityType == "USER"
+                    && row.Action == "STAFF_PASSKEY_VERIFIED"
+                )
+                || (
+                    row.Service == "workflow"
+                    && row.EntityType == "AI_CONVERSATION"
+                    && ChatActions.Contains(row.Action)
+                )
+                || (
+                    row.Service == "workflow"
+                    && row.EntityType == "RETENTION_POLICY"
+                    && PolicyActions.Contains(row.Action)
+                )
+                || (
+                    row.Service == "auth"
+                    && row.EntityType == "ACCOUNT_CLOSURE"
+                    && ClosureActions.Contains(row.Action)
+                )
+                || (
+                    row.Service == "expert"
+                    && row.EntityType == "EXPERT_UPLOAD"
+                    && row.Action == "EVIDENCE_UPLOAD_REFUSED"
+                )
+            );
+    private static readonly Func<AuditLog, bool> IsOrdinary = Ordinary.Compile();
+
     private const int Threshold = 5;
     private static readonly TimeSpan Window = TimeSpan.FromMinutes(10);
 
@@ -31,10 +97,21 @@ public sealed class SensitiveAuditPolicy(
             && entry.Service == "workflow"
             && entry.EntityType == "REVIEW_CASE";
         if (
-            entry.Action == Access
+            RetentionEnabled
             && !disputeAccess
-            && RetentionEnabled
             && entry.OccurredAt < now.AddMonths(-12)
+            && IsOrdinary(
+                AuditLog.Record(
+                    entry.Id,
+                    entry.Service,
+                    entry.EntityType,
+                    entry.EntityId,
+                    entry.Action,
+                    entry.ActorUserId,
+                    null,
+                    entry.OccurredAt
+                )
+            )
             && !HeldRecords().Contains(entry.EntityId)
         )
         {
@@ -150,13 +227,8 @@ public sealed class SensitiveAuditPolicy(
         var cutoff = clock.GetUtcNow().AddMonths(-12);
         var holds = HeldRecords();
         var batch = db
-            .AuditLogs.Where(row =>
-                row.Action == Access
-                && row.CreatedAt < cutoff
-                && !holds.Contains(row.EntityId)
-                // Workflow must coordinate case-log deletion with the authoritative hold before it is enabled.
-                && !(row.Service == "workflow" && row.EntityType == "REVIEW_CASE")
-            )
+            .AuditLogs.Where(Ordinary)
+            .Where(row => row.CreatedAt < cutoff && !holds.Contains(row.EntityId))
             .OrderBy(row => row.CreatedAt)
             .ThenBy(row => row.Id)
             .Take(1000)

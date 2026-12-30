@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -11,11 +12,12 @@ import {
 import { TemplateReview } from '@/features/knowledgeAdmin-templates/components/TemplateReview'
 import { TemplatePreview } from '@/features/knowledgeAdmin-templates/components/TemplatePreview'
 import { SubmissionParts } from '@/features/knowledgeAdmin-templates/components/SubmissionParts'
+import { ApiError } from '@/lib/api-client'
 import {
   useApprovedTemplates,
   useTemplateApprovals,
 } from '@/features/review-checklists/hooks/useReviewChecklists'
-import { cn, formatDate } from '@/lib/utils'
+import { formatDate } from '@/lib/utils'
 
 export default function AdminReviewChecklistsPage() {
   const nav = useAdminNav()
@@ -65,7 +67,11 @@ export default function AdminReviewChecklistsPage() {
           )
         },
         onError: (e) => {
-          setToast(errorToast(e.message))
+          setToast(errorToast(
+            e instanceof ApiError && e.code === 'WORKFLOW_EXPORT_UNAVAILABLE'
+              ? t('templateApproval.fileUnavailable')
+              : e.message
+          ))
           void detail.refetch()
         },
       }
@@ -76,6 +82,7 @@ export default function AdminReviewChecklistsPage() {
     <AdminLayout
       {...nav}
       section="reviewChecklists"
+      activeView={showApproved ? 'approved' : 'pending'}
       breadcrumb={t('templateApproval.title')}
     >
       {id && (
@@ -99,35 +106,10 @@ export default function AdminReviewChecklistsPage() {
           {t('templateApproval.loadError')}
         </p>
       )}
-      {!id && (
-        <div
-          className="mt-5 flex gap-2"
-          role="group"
-          aria-label={t('templateApproval.tabs.label')}
-        >
-          {(['pending', 'approved'] as const).map((key) => (
-            <button
-              key={key}
-              type="button"
-              aria-pressed={showApproved === (key === 'approved')}
-              onClick={() => setParams(key === 'approved' ? { tab: key } : {})}
-              className={cn(
-                'btn',
-                showApproved === (key === 'approved')
-                  ? 'btn-primary'
-                  : 'btn-secondary'
-              )}
-            >
-              {t(`templateApproval.tabs.${key}`)}
-              {key === 'pending' && queue.data && ` · ${queue.data.length}`}
-            </button>
-          ))}
-        </div>
-      )}
       {showApproved && approved.data && (
         <section className="paper mt-5 overflow-x-auto">
           {!approved.data.length ? (
-            <p className="p-5">{t('templateApproval.approvedEmpty')}</p>
+            <EmptyState appearance="accent" title={t('templateApproval.approvedEmpty')} />
           ) : (
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="text-fg-muted">
@@ -173,7 +155,7 @@ export default function AdminReviewChecklistsPage() {
       {!id && !showApproved && queue.data && (
         <section className="paper divide-border-subtle mt-5 divide-y">
           {!queue.data.length && (
-            <p className="p-5">{t('templateApproval.empty')}</p>
+            <EmptyState appearance="accent" title={t('templateApproval.empty')} />
           )}
           {queue.data.map((item) => (
             <button

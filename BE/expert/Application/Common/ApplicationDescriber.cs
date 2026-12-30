@@ -9,10 +9,12 @@ namespace Caps.Expert.Application.Common;
 public sealed class ApplicationDescriber(
     IExpertApplicationRepository applications,
     IExpertEvidenceRepository evidences,
+    IIdentityDocumentRepository identityDocuments,
     IEligibilityCheckRepository eligibility,
     IReapplicationChecker reapplication,
     IExpertPolicyProvider policies,
-    ExpertPolicyOptions policy
+    ExpertPolicyOptions policy,
+    TimeProvider clock
 ) : IApplicationDescriber
 {
     public async Task<ExpertApplicationResponse> DescribeAsync(
@@ -26,7 +28,11 @@ public sealed class ApplicationDescriber(
         var history = await applications.ListEventsAsync(application.Id, ct);
         var checks = await eligibility.ListLatestAsync(application.Id, ct);
         var submission = policy.Submission;
-        var evidenceCodes = files.Select(x => x.EvidenceType).Distinct().ToArray();
+        var now = clock.GetUtcNow();
+        var identity = (await identityDocuments.ListAsync(application.Id, ct))
+            .Where(x => x.CountsAt(now))
+            .ToArray();
+        var evidenceCodes = IdentityDocument.EvidenceCodes(files, identity, now);
         var missing = profile.MissingRequirements(evidenceCodes, submission);
         var changesRequired = await reapplication.MissingChangesAsync(
             application,
@@ -107,7 +113,8 @@ public sealed class ApplicationDescriber(
                 history.Select(x => (x.FromStatus, x.ToStatus)),
                 work.MaxInformationRequests,
                 ExpertApplicationStatus.NeedMoreInformation
-            )
+            ),
+            identity.Select(IdentityResponses.Of).ToArray()
         );
     }
 }

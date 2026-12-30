@@ -261,7 +261,7 @@ export default function AdminDisputesPage() {
                 <LoadError error={error} />
               </div>
             ) : !rows.length ? (
-              <EmptyState
+              <EmptyState appearance="accent"
                 title={
                   hasFilters ? t('disputes.filters.empty') : t('disputes.empty')
                 }

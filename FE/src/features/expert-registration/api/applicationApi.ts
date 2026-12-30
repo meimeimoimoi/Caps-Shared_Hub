@@ -82,7 +82,39 @@ export interface ExpertApplication {
   requiredEvidence: string[]
   /** Statements to agree to when submitting, in every language; send back only codes and language */
   declarations: Declaration[]
+  /** Identity paper images (EV-01), kept in a separate store; no file names or sizes are returned */
+  identity?: IdentityDocument[]
 }
+
+/** CCCD front/back, passport information page, or residence paper (only when the reviewer asks for it) */
+export type IdentityKind =
+  'IDENTITY_FRONT' | 'IDENTITY_BACK' | 'PASSPORT' | 'RESIDENCE'
+
+export interface IdentityDocument {
+  id: string
+  kind: IdentityKind
+  uploadedAt: string
+  submittedAt: string | null
+  /** Unsent images are erased after this time */
+  expiresAt: string | null
+  erasedAt: string | null
+  canRemove: boolean
+}
+
+// A submitted receipt continues to count after scheduled cleanup, as on the server.
+export function identityIssue(docs: IdentityDocument[], now = Date.now()) {
+  const kinds = new Set(docs.filter(d => d.submittedAt || (!d.erasedAt &&
+    (!d.expiresAt || Date.parse(d.expiresAt) > now))).map(d => d.kind))
+  const front = kinds.has('IDENTITY_FRONT')
+  const back = kinds.has('IDENTITY_BACK')
+  if (kinds.has('PASSPORT')) return front || back ? 'identity.mixed' : null
+  if (front && back) return null
+  if (front) return 'identity.missingBack'
+  if (back) return 'identity.missingFront'
+  return 'identity.required'
+}
+
+export const identityComplete = (docs: IdentityDocument[]) => !identityIssue(docs)
 
 /** One statement as worded by the server */
 export interface Declaration {
@@ -96,7 +128,8 @@ const CRITERION_CODES: Record<string, string> = {
   CV: 'CV',
   'Legal eligibility': EligibilityCriterion.legalEligibility,
   'Professional qualifications': EligibilityCriterion.professionalQualification,
-  'Continuing professional development': EligibilityCriterion.continuingEducation,
+  'Continuing professional development':
+    EligibilityCriterion.continuingEducation,
   'Professional ethics': EligibilityCriterion.professionalEthics,
   Confidentiality: EligibilityCriterion.confidentiality,
 }
@@ -167,6 +200,7 @@ export function toFiles(
 ): Record<string, EvidenceFile[]> {
   const files: Record<string, EvidenceFile[]> = {}
   for (const e of app.evidence) {
+    if (e.code === EligibilityCriterion.legalEligibility) continue
     const key = CRITERION_BY_CODE[e.code] ?? e.code
     ;(files[key] ??= []).push({
       id: e.id,
@@ -176,10 +210,30 @@ export function toFiles(
       sourceUrl: e.sourceUrl,
     })
   }
+  // Identity images count for EV-01 only as a complete set, as on the server
+  const identity = app.identity ?? []
+  if (identityComplete(identity))
+    for (const d of identity)
+      (files['Legal eligibility'] ??= []).push({
+        id: d.id,
+        name: d.kind,
+        size: 0,
+        canRemove: d.canRemove,
+        identityKind: d.kind,
+      })
   return files
 }
 
 const BASE = '/api/v1/experts/me/application'
+const identitySlugs: Record<IdentityKind, string> = {
+  IDENTITY_FRONT: 'id-card-front',
+  IDENTITY_BACK: 'id-card-back',
+  PASSPORT: 'passport',
+  RESIDENCE: 'residence',
+}
+const identityPath = (kind: IdentityKind) =>
+  `${BASE}/identity-documents/${identitySlugs[kind]}`
+
 
 export const applicationApi = {
   file: (id: string) =>
@@ -205,26 +259,53 @@ export const applicationApi = {
         highlights: profile.highlights,
       })
     ).data,
-  upload: async (code: string, file: File) => {
+  upload: async (code: string, file: File, onProgress?: (percent: number) => void, replaceCvId?: string) => {
     const body = new FormData()
     body.append('code', code)
+    if (replaceCvId) body.append('replaceCvId', replaceCvId)
     body.append('file', file)
     return (
       await api.post<Envelope<ExpertApplication>>(`${BASE}/evidence`, body, {
         headers: { 'Content-Type': 'multipart/form-data' },
         timeout: 60_000,
+        onUploadProgress: ({ loaded, total }) => {
+          if (total) onProgress?.(Math.min(100, Math.floor((loaded / total) * 100)))
+        },
       })
     ).data
   },
+  uploadIdentity: async (
+    kind: IdentityKind,
+    file: File,
+    onProgress?: (percent: number) => void
+  ) => {
+    const body = new FormData()
+    body.append('file', file)
+    return (
+      await api.post<Envelope<ExpertApplication>>(
+        identityPath(kind),
+        body,
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+          timeout: 60_000,
+          onUploadProgress: ({ loaded, total }) => {
+            if (total) onProgress?.(Math.min(100, Math.floor((loaded / total) * 100)))
+          },
+        }
+      )
+    ).data
+  },
+  removeIdentity: async (kind: IdentityKind) =>
+    (await api.del<Envelope<ExpertApplication>>(identityPath(kind)))
+      .data,
+  /** The applicant's own unsent image of that kind */
+  identityFile: (kind: IdentityKind) =>
+    api.get<Blob>(identityPath(kind), {
+      responseType: 'blob',
+      timeout: 60_000,
+    }),
   remove: async (id: string) =>
     (await api.del<Envelope<ExpertApplication>>(`${BASE}/evidence/${id}`)).data,
-  addLink: async (code: string, sourceUrl: string) =>
-    (
-      await api.post<Envelope<ExpertApplication>>(`${BASE}/evidence/link`, {
-        code,
-        sourceUrl,
-      })
-    ).data,
   /** Sends only the codes of the statements ticked and their language; the server stores its own wording */
   submit: async (declarationCodes: string[], language: string) =>
     (

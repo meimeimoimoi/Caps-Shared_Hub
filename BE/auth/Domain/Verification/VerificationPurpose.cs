@@ -10,6 +10,9 @@ public static class VerificationPurpose
     public const string VerifyEmailCode = "VERIFY_EMAIL_CODE";
 
     public const string ResetPassword = "RESET_PASSWORD";
+    public const string StaffInvitation = "STAFF_INVITATION";
+    public const string StaffRecovery = "STAFF_RECOVERY";
+    public const string StaffActivation = "STAFF_ACTIVATION";
 
     /// <summary>One-time link in the suspension email to the appeal page; also the email's purpose.</summary>
     public const string Appeal = "APPEAL";

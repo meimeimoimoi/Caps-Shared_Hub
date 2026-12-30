@@ -12,5 +12,12 @@ public interface IAccountEventOutbox
     void Appealed(User user);
 
     /// <summary>Queues a recovery notice for the affected account without including the recovery code.</summary>
-    void StaffRecoveryNotice(User user, bool approved);
+    void StaffRecoveryNotice(
+        User user,
+        bool approved,
+        bool rejected = false,
+        User? requester = null,
+        string? role = null,
+        string? reason = null
+    );
 }

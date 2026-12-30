@@ -460,7 +460,7 @@ function AssistantSession() {
                   <button type="button" disabled={isSending} onClick={handleNewConversation} className="underline">Kết thúc</button>
                 </> : <>
                   <button type="button" disabled={isSending || opening} onClick={openTemporary} className="rounded-lg border px-3 py-2 font-medium">Mở chat tạm</button>
-                  {deadline && <span role="status">Lịch sử sẽ bị xóa vào {new Date(deadline).toLocaleDateString('vi-VN')} nếu bạn không nhắn tiếp.</span>}
+                  {deadline && <span role="status">Lịch sử sẽ bị xóa vào {new Date(deadline).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short' })} nếu bạn không nhắn tiếp.</span>}
                 </>}
               </div>
             )}
@@ -514,7 +514,7 @@ function AssistantSession() {
                         {saved.some(other => other.id !== file.id && other.fileName === file.fileName) &&
                           <span className="font-mono">#{file.id.slice(0, 6)}</span>}
                         {file.expiresAt && <time dateTime={file.expiresAt} className="whitespace-nowrap">
-                          Hết hạn {new Date(file.expiresAt).toLocaleTimeString('vi-VN', {hour:'2-digit',minute:'2-digit'})}
+                          Hết hạn {new Date(file.expiresAt).toLocaleTimeString('vi-VN', {timeZone:'Asia/Ho_Chi_Minh',hour:'2-digit',minute:'2-digit'})}
                         </time>}
                       </label>
                       <button type="button" className="underline" onClick={() => forgetFile(file.id)}>Gỡ</button>

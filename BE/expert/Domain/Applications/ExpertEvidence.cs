@@ -92,6 +92,7 @@ public sealed class ExpertEvidence
         {
             throw ExpertErrors.InvalidEvidenceCode();
         }
+        ApplicationRules.EnsureNotIdentity(code);
         var url = ApplicationRules.ValidateUrl(sourceUrl);
         return new ExpertEvidence
         {
@@ -215,6 +216,7 @@ public sealed class ExpertEvidence
         var normalized = group.Trim().ToUpperInvariant();
         if (!ApplicationRules.EvidenceCodes.Contains(normalized))
             throw ExpertErrors.InvalidEvidenceCode();
+        ApplicationRules.EnsureNotIdentity(normalized);
         AssignedGroup = normalized;
     }
 

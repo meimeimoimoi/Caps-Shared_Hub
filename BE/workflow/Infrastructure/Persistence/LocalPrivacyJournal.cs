@@ -7,7 +7,7 @@ namespace Caps.Workflow.Infrastructure.Persistence;
 
 /// <summary>Single-host fixture journal. Never registered outside an explicitly enabled development host.</summary>
 public sealed class LocalPrivacyJournal(
-    string path,
+    PolicyHistory history,
     Guid[] editors,
     Guid[] approvers,
     TimeProvider clock,
@@ -25,15 +25,15 @@ public sealed class LocalPrivacyJournal(
 
     private List<Change> Read()
     {
-        if (!File.Exists(path))
+        var stored = history.Load();
+        if (stored is null)
         {
             if (observedRevision > 0)
                 throw new InvalidDataException("Previously used policy history is missing.");
             return [];
         }
         var rows =
-            JsonSerializer.Deserialize<List<Change>>(File.ReadAllBytes(path))
-            ?? throw new InvalidDataException();
+            JsonSerializer.Deserialize<List<Change>>(stored) ?? throw new InvalidDataException();
         if (
             rows.Any(c =>
                 c?.Input == null
@@ -45,7 +45,7 @@ public sealed class LocalPrivacyJournal(
                 || (
                     !c.Rejected
                     && c.ReviewedAt is { } reviewed
-                    && c.Input.EffectiveAt < reviewed.AddDays(7)
+                    && c.Input.EffectiveAt < reviewed.AddDays(NoticeDays)
                 )
                 || !Rules.Any(r =>
                     r.Key == c.Input.Key && c.Input.Value >= r.Minimum && c.Input.Value <= r.Maximum
@@ -62,19 +62,7 @@ public sealed class LocalPrivacyJournal(
 
     private void Save(List<Change> rows)
     {
-        using (
-            var file = new FileStream(
-                path + ".new",
-                FileMode.Create,
-                FileAccess.Write,
-                FileShare.None
-            )
-        )
-        {
-            JsonSerializer.Serialize(file, rows);
-            file.Flush(true);
-        }
-        File.Move(path + ".new", path, true);
+        history.Save(JsonSerializer.SerializeToUtf8Bytes(rows));
         observedRevision = Revision(rows);
         Publish(rows);
     }
@@ -120,6 +108,9 @@ public sealed class LocalPrivacyJournal(
 
     public object Snapshot(Guid actor)
     {
+        // Proposals and decisions are visible only to the assigned fixture staff.
+        if (!editors.Contains(actor) && !approvers.Contains(actor) && !CanOperate(actor))
+            throw CommonErrors.NotFound();
         lock (gate)
         {
             var rows = Read();
@@ -132,6 +123,7 @@ public sealed class LocalPrivacyJournal(
                 CanApprove = approvers.Contains(actor),
                 Actor = actor,
                 Rules = Rules
+                    .Where(r => Shown.Contains(r.Key))
                     .Select(r =>
                     {
                         // Count published revisions of this setting separately from the journal lock version.
@@ -155,6 +147,7 @@ public sealed class LocalPrivacyJournal(
                     })
                     .ToArray(),
                 Changes = rows.AsEnumerable().Reverse().ToArray(),
+                Warnings = Warnings(rows, approvers, now),
             };
         }
     }

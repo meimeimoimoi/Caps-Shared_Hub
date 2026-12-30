@@ -1,4 +1,3 @@
-import { Check } from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { CROSSCHECK, type CrosscheckKey } from '../constants'
 
@@ -31,12 +30,12 @@ export function CrosscheckPanel({ checked, onToggle }: CrosscheckPanelProps) {
           aria-live="polite"
         >
           <span
-            className={complete ? 'text-success font-medium' : 'text-fg-muted'}
+            className={complete ? 'text-accent-text font-medium' : 'text-fg-muted'}
           >
             {complete ? 'Đã đối chiếu đầy đủ' : 'Tiến độ đối chiếu'}
           </span>
           <span
-            className={`num font-medium ${complete ? 'text-success' : 'text-fg-strong'}`}
+            className={`num font-medium ${complete ? 'text-accent-text' : 'text-fg-strong'}`}
           >
             {checked.length}/{total} mục
           </span>
@@ -45,27 +44,21 @@ export function CrosscheckPanel({ checked, onToggle }: CrosscheckPanelProps) {
           value={checked.length}
           max={total}
           aria-label="Tiến độ đối chiếu bản gốc"
-          className="bg-sunken [&::-moz-progress-bar]:bg-success [&::-webkit-progress-bar]:bg-sunken [&::-webkit-progress-value]:bg-success mt-2.5 h-1 w-full appearance-none overflow-hidden rounded-full"
+          className="bg-sunken [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-sunken [&::-webkit-progress-value]:bg-accent mt-2.5 h-1 w-full appearance-none overflow-hidden rounded-full"
         />
         <div className="mt-4 space-y-2">
           {(Object.keys(CROSSCHECK) as CrosscheckKey[]).map((key) => (
             <div
               key={key}
-              className={`flex items-center gap-1 rounded-lg px-3 transition-colors ${checked.includes(key) ? 'bg-success-soft/60' : 'bg-sunken hover:bg-sunken/70'}`}
+              className={`flex items-center gap-1 rounded-lg px-3 transition-colors ${checked.includes(key) ? 'bg-accent-soft/60' : 'bg-sunken hover:bg-sunken/70'}`}
             >
               <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 text-sm">
                 <input
                   type="checkbox"
                   checked={checked.includes(key)}
                   onChange={() => onToggle(key)}
-                  className="peer sr-only"
+                  className="app-custom-checkbox shrink-0 focus:not-focus-visible:outline-none! focus:not-focus-visible:shadow-none! focus-visible:outline-accent!"
                 />
-                <span
-                  aria-hidden="true"
-                  className="bg-paper border-fg-muted/40 peer-checked:bg-success peer-checked:border-success peer-checked:text-paper peer-focus-visible:outline-fg-muted flex size-4 shrink-0 items-center justify-center rounded border text-transparent peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2"
-                >
-                  <Check size={14} strokeWidth={3} />
-                </span>
                 <span className="text-fg-strong min-w-0 text-sm font-normal">
                   {CROSSCHECK[key].label}
                 </span>

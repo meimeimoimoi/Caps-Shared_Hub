@@ -25,6 +25,7 @@ public static class DependencyInjection
         IConfiguration configuration
     )
     {
+        services.AddScoped<ISignedRegister, SignedRegister>();
         services.AddServiceDatabase<WorkflowDbContext>(
             connectionString,
             "Workflow",
@@ -44,6 +45,8 @@ public static class DependencyInjection
         services.AddScoped<ICaseMessageRepository, CaseMessageRepository>();
         services.AddScoped<ICaseReadMarkerRepository, CaseReadMarkerRepository>();
         services.AddScoped<IConversationRepository, ConversationRepository>();
+        services.AddScoped<IFileActivity, FileActivity>();
+        services.AddScoped<IChatActivity, ChatActivity>();
         services.AddScoped<IChatMessageRepository, ChatMessageRepository>();
         services.AddScoped<IChatAnswerReportRepository, ChatAnswerReportRepository>();
         services.AddSingleton<TaxProfileProtection>();

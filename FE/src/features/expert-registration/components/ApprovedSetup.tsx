@@ -1,3 +1,4 @@
+import { SigningPanel, useSigning } from './SigningPanel'
 import { useFormatters } from '@/hooks/useFormatters'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -21,8 +22,14 @@ export function ApprovedSetup({ setup, currentStep }: { setup?: ApprovedSetupSta
   const format = useFormatters()
   const context = setup?.context
   const service = context?.services.find((item) => item.serviceId === setup?.serviceCode)
+  const { query: signing } = useSigning(service?.qualificationStatus === 'APPROVED_FOR_SERVICE')
   if (setup?.loading) return <p role="status">{t('approvedSetup.loading')}</p>
   if (setup?.failed || !context || !service) return <p role="alert">{t('approvedSetup.loadFailed')}</p>
+  if (service.qualificationStatus === 'APPROVED_FOR_SERVICE') {
+    if (signing.isPending) return <p role="status">{t('approvedSetup.loading')}</p>
+    if (signing.isError) return <button type="button" className="btn btn-secondary" onClick={()=>void signing.refetch()}>{t('signing.retry')}</button>
+    if (signing.data.enabled && !signing.data.signedAt) return <SigningPanel key={signing.data.digest} data={signing.data} />
+  }
   const readiness = operationReadiness({ ...context, services: [service] })
   const missing = readiness.steps.filter((step) => (step.id === 'pricing' || step.id === 'availability') && step.state !== 'done')
   const canManage = context.portalAccess.allowed && context.portalAccess.capabilities.includes('services.manage')
@@ -33,6 +40,7 @@ export function ApprovedSetup({ setup, currentStep }: { setup?: ApprovedSetupSta
   ))
   return (
     <>
+      {signing.data?.enabled && signing.data.signedAt && <SigningPanel key={signing.data.digest} data={signing.data} />}
       {readiness.ready ? (
         <p role="status" className="inline-flex items-center gap-2 rounded-lg bg-success-soft px-4 py-3 text-success font-semibold"><Check size={18} aria-hidden="true" />{t('approvedSetup.ready')}</p>
       ) : (

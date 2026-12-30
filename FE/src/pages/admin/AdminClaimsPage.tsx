@@ -126,7 +126,7 @@ function ClaimList() {
             <LoadError error={claims.error} />
           </div>
         ) : claims.data?.length === 0 ? (
-          <EmptyState title={t('claim.admin.none')} />
+          <EmptyState appearance="accent" title={t('claim.admin.none')} />
         ) : (
           <table className="w-full min-w-[820px] text-sm">
             <caption className="sr-only">{t('claim.admin.title')}</caption>

@@ -22,6 +22,7 @@ import {
 } from '../../features/user-management/constants'
 import { useUsers } from '../../features/user-management/hooks/useUsers'
 import { UserDrawer } from '../../features/user-management/components/UserDrawer'
+import { StaffInvite } from '../../features/user-management/components/StaffInvite'
 import type { ManagedUser } from '../../features/user-management/types'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { LoadError } from '@/components/ui/feedback/load-error'
@@ -68,6 +69,7 @@ export default function AdminUsersPage() {
         title={t('users.title')}
         help={t('users.description')}
         actions={
+          <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => void users.refetch()}
@@ -81,6 +83,12 @@ export default function AdminUsersPage() {
             />
             {t('listUi.refresh')}
           </button>
+          {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && <StaffInvite onSent={() => {
+            clearFilters()
+            setToast(t('staffVerification.invited'))
+            void users.refetch()
+          }} />}
+          </div>
         }
       />
       {notConnected ? (
@@ -313,8 +321,8 @@ export default function AdminUsersPage() {
                         {users.error ? (
                           <LoadError error={users.error} />
                         ) : (
-                          <EmptyState
-                            title={t('users.empty')}
+                          <EmptyState appearance="accent"
+                            title={t(filtered ? 'users.empty' : 'users.none')}
                             actions={
                               filtered ? (
                                 <button

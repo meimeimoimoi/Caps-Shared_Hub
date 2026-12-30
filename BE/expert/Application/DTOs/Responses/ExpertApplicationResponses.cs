@@ -41,7 +41,21 @@ public sealed record ExpertApplicationResponse(
     DeclarationResponse[] Declarations,
     int MinYearsExperience,
     string[] ChangesRequired,
-    InformationRoundsResponse Rounds
+    InformationRoundsResponse Rounds,
+    IdentityDocumentResponse[] Identity
+);
+
+/// <summary>An EV-01 identity image without its content: the id is the version reviewers open and audit.</summary>
+/// <param name="ExpiresAt">When an unsent image is erased; null once submitted.</param>
+/// <param name="ErasedAt">Set after cleanup; the submission still counts as EV-01 evidence.</param>
+public sealed record IdentityDocumentResponse(
+    string Id,
+    string Kind,
+    DateTimeOffset UploadedAt,
+    DateTimeOffset? SubmittedAt,
+    DateTimeOffset? ExpiresAt,
+    DateTimeOffset? ErasedAt,
+    bool CanRemove
 );
 
 /// <summary>One statement as shown to the applicant, or as recorded on a submission.</summary>

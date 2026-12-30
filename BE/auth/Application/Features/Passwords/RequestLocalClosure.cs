@@ -3,6 +3,7 @@ using Caps.Auth.Application.Abstractions.Persistence;
 using Caps.Auth.Application.Abstractions.Security;
 using Caps.Auth.Application.Common;
 using Caps.Auth.Domain;
+using Caps.Auth.Domain.Sessions;
 using Caps.Common.Application;
 
 namespace Caps.Auth.Application.Features.Passwords;
@@ -66,7 +67,7 @@ public sealed class RequestLocalClosureHandler(
             throw AuthErrors.CurrentPasswordInvalid();
         }
         var progress = await journal.StartAsync(user.Id, digest, now, ct);
-        await sessions.RevokeAllAsync(user, ct);
+        await sessions.RevokeAllAsync(user, AuthenticationLog.Reasons.AccountClosed, ct);
         user.BeginClosure(now);
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);

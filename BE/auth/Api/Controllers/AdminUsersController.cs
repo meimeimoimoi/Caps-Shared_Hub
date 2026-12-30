@@ -16,6 +16,21 @@ public sealed class AdminUsersController(ICurrentUser currentUser) : ControllerB
 {
     private Guid UserId => currentUser.RequireUserId();
 
+    /// <summary>Invites an internal reviewer or knowledge administrator.</summary>
+    /// <remarks>Requires fresh device verification. Existing accounts cannot be promoted.</remarks>
+    /// <response code="204">Invitation queued.</response>
+    /// <response code="409">Email already registered.</response>
+    [HttpPost("invite"), RequireSessionCheck, RequireStaffAction(RequireEnabledPolicy = true)]
+    public async Task<IActionResult> Invite(
+        InviteStaffRequest request,
+        [FromServices] ICommandHandler<InviteStaffCommand> handler,
+        CancellationToken ct
+    )
+    {
+        await handler.HandleAsync(new(UserId, request.Email, request.FullName, request.Role), ct);
+        return NoContent();
+    }
+
     /// <summary>Lists accounts, newest first.</summary>
     /// <remarks>
     /// search matches part of the email or the name, ignoring case. status keeps one account status

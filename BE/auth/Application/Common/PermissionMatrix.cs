@@ -37,7 +37,9 @@ public static class PermissionMatrix
             Permission.ServiceManage or Permission.CaseWork => Expert,
 
             //AUTHOR_REVIEWER
-            Permission.ExpertReview => AuthorReviewer,
+            Permission.ExpertReview
+            or Permission.PrivacyPolicyApprove
+            or Permission.AccountClosureApprove => AuthorReviewer,
 
             //KNOWLEDGE_ADMIN
             Permission.KnowledgeManage => KnowledgeAdmin,
@@ -49,7 +51,10 @@ public static class PermissionMatrix
             or Permission.TemplateApprove
             or Permission.PricingManage
             or Permission.DisputeResolve
-            or Permission.SensitiveAuditRead => SystemAdmin,
+            or Permission.SensitiveAuditRead
+            or Permission.AuthenticationLogRead
+            or Permission.AuthenticationLogInvestigate
+            or Permission.AuditLogRead => SystemAdmin,
         };
 #pragma warning restore CS8524
 }

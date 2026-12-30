@@ -6,7 +6,7 @@ export function BarList(props: {
   title: string
   rows: { key: string; label: string; value: number; display: string; warn?: boolean }[]
   /** Shown when there are no rows (loading or empty) */
-  empty: string
+  empty: React.ReactNode
 }) {
   const max = Math.max(1, ...props.rows.map((r) => r.value))
   return (
@@ -14,7 +14,7 @@ export function BarList(props: {
       <h2 id={props.id} className="text-h2">
         {props.title}
       </h2>
-      {props.rows.length === 0 && <p className="text-fg-muted mt-3 text-sm">{props.empty}</p>}
+      {props.rows.length === 0 && <div className="text-fg-muted mt-3 text-sm">{props.empty}</div>}
       <ul className="mt-3">
         {props.rows.map((r, i) => (
           <li key={r.key} className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-3 py-2 text-sm">

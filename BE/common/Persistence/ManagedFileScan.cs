@@ -68,36 +68,27 @@ public sealed class ManagedFileScan(IConfiguration config, string schema, string
         try
         {
             var manifest = FileScanManifest.Read(manifestPath!);
-            manifest.RequireFresh();
-            using var scanner = new StoredFileScan(manifest.Port, manifest.EngineVersion);
-            string digest;
             try
             {
-                digest = await scanner.ScanAsync(bytes, ct);
+                await ScanVersionAsync(key, bytes, manifest, ct);
             }
-            catch (AppException error) when (error.Code == "FILE_SCAN_REJECTED")
+            catch (AppException error) when (error.Code == "FILE_SCAN_UNAVAILABLE")
             {
-                await Ledger()
-                    .RecordAsync(
-                        key,
-                        Convert.ToHexString(SHA256.HashData(bytes)),
-                        manifest,
-                        false,
-                        ct
-                    );
-                throw;
-            }
-            if (FileScanManifest.Read(manifestPath!) != manifest)
-            {
-                throw FileScanManifest.Unavailable();
-            }
-            if (!await Ledger().RecordAsync(key, digest, manifest, true, ct))
-            {
-                throw new AppException(
-                    ErrorType.Validation,
-                    "FILE_SCAN_REJECTED",
-                    "The file did not pass security checks."
-                );
+                ct.ThrowIfCancellationRequested();
+                var current = FileScanManifest.Read(manifestPath!);
+                if (
+                    current.Generation <= manifest.Generation
+                    || current.MinimumGeneration < manifest.MinimumGeneration
+                    || current.PublishedAt < manifest.PublishedAt
+                    || current.Port != manifest.Port
+                    || current.EngineVersion == manifest.EngineVersion
+                )
+                {
+                    throw;
+                }
+
+                // Retry once with the independently verified generation, never reuse a verdict.
+                await ScanVersionAsync(key, bytes, current, ct);
             }
         }
         catch (NpgsqlException)
@@ -107,6 +98,40 @@ public sealed class ManagedFileScan(IConfiguration config, string schema, string
         finally
         {
             scans.Release();
+        }
+    }
+
+    private async Task ScanVersionAsync(
+        string key,
+        byte[] bytes,
+        FileScanManifest manifest,
+        CancellationToken ct
+    )
+    {
+        manifest.RequireFresh();
+        using var scanner = new StoredFileScan(manifest.Port, manifest.EngineVersion);
+        string digest;
+        try
+        {
+            digest = await scanner.ScanAsync(bytes, ct);
+        }
+        catch (AppException error) when (error.Code == "FILE_SCAN_REJECTED")
+        {
+            await Ledger()
+                .RecordAsync(key, Convert.ToHexString(SHA256.HashData(bytes)), manifest, false, ct);
+            throw;
+        }
+        if (FileScanManifest.Read(manifestPath!) != manifest)
+        {
+            throw FileScanManifest.Unavailable();
+        }
+        if (!await Ledger().RecordAsync(key, digest, manifest, true, ct))
+        {
+            throw new AppException(
+                ErrorType.Validation,
+                "FILE_SCAN_REJECTED",
+                "The file did not pass security checks."
+            );
         }
     }
 

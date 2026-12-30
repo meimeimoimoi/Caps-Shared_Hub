@@ -1,5 +1,7 @@
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import {
   useState,
+  useCallback,
   useEffect,
   useSyncExternalStore,
   type CSSProperties,
@@ -7,14 +9,19 @@ import {
 import { Link } from 'react-router-dom'
 import {
   AlertTriangle,
-  Check,
+  ClipboardCheck,
+  UsersRound,
+  Wallet,
+  ShieldCheck,
   ChevronRight,
   CircleDot,
   RefreshCw,
-  LoaderCircle,
-  WifiOff,
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Toast } from '@/components/ui/feedback/toast'
+import type { ToastContent } from '@/components/ui/feedback/toast-content'
+import { requiresStaffVerification } from '@/lib/api-client'
+import { useStaffPrompt } from '@/lib/staff-prompt'
 import { useTranslation } from 'react-i18next'
 import {
   onlineManager,
@@ -64,14 +71,15 @@ export default function AdminDashboardPage() {
   const queryClient = useQueryClient()
   const fetching =
     useIsFetching({ predicate: (query) => query.queryKey[0] === 'private' }) > 0
-  const errorCount = useSyncExternalStore(
+  const failures = useSyncExternalStore(
     (notify) => queryClient.getQueryCache().subscribe(notify),
     () =>
       queryClient.getQueryCache().findAll({
         type: 'active',
         predicate: (query) =>
           query.queryKey[0] === 'private' && query.state.status === 'error',
-      }).length,
+      }).reduce((flags, query) =>
+        flags | (requiresStaffVerification(query.state.error) ? 1 : 2), 0),
     () => 0
   )
   const online = useSyncExternalStore(
@@ -80,15 +88,16 @@ export default function AdminDashboardPage() {
     () => true
   )
   const [slow, setSlow] = useState(false)
-  // The warning ends with the fetch: the cleanup runs when fetching turns false
+  const waitingForUser = useStaffPrompt((s) => !!s.prompt || s.devicePrompts > 0)
+  // No slow warning while a passkey prompt waits for the user; the cleanup ends it when either changes
   useEffect(() => {
-    if (!fetching) return
+    if (!fetching || waitingForUser) return
     const timer = window.setTimeout(() => setSlow(true), 8000)
     return () => {
       window.clearTimeout(timer)
       setSlow(false)
     }
-  }, [fetching])
+  }, [fetching, waitingForUser])
   const refresh = () => {
     setNow(Date.now())
     void queryClient.refetchQueries({
@@ -129,10 +138,16 @@ export default function AdminDashboardPage() {
     (q) => q.isLoading
   )
   // A failed query would otherwise show as zero counts
-  const failed =
-    errorCount > 0 ||
-    nav.queuesFailed ||
-    [applications, experts, billing, fees].some((q) => q.isError)
+  const locked = Boolean(failures & 1)
+  const failed = Boolean(failures & 2)
+  const [toast, setToast] = useState<ToastContent | null>(null)
+  const dismiss = useCallback(() => setToast(null), [])
+  const notice = !online ? 'offline' : failed ? 'partialFailure' : locked ? 'locked' : slow ? 'slow' : null
+  useEffect(() => {
+    if (!notice) return dismiss()
+    const text = notice === 'locked' ? t('staffVerification.lockedOverview') : t(`dashboard.ui.${notice}`)
+    setToast({ text, tone: notice === 'locked' || notice === 'slow' ? 'info' : 'error' })
+  }, [notice, dismiss, t])
 
   const apps = applications.data ?? []
   const pending = apps.filter((a) => a.status === PENDING_STATUS)
@@ -182,18 +197,7 @@ export default function AdminDashboardPage() {
   // Money totals come from the billing stats endpoint, which exists even though the escrow list page
   // does not; only an account that cannot read those stats is told the money side is unchecked
   const moneyUnchecked = !!nav.payoutAlertsUnchecked && !canSeeMoney
-  const busy = attention.length > 0
-  // Keep the work panel's column until the first load settles, so the ledger beside it does not
-  // jump from full width to the side column when the queues arrive (CLS 0.3 before)
-  const [settled, setSettled] = useState(false)
-  useEffect(() => {
-    // Settled = nothing fetching for a moment; queries start a tick after mount and in waves
-    if (fetching || settled) return
-    const id = window.setTimeout(() => setSettled(true), 400)
-    return () => window.clearTimeout(id)
-  }, [fetching, settled])
-  const showWork = busy || !settled
-  // Key figures share one ledger panel beside the work list, so missing permissions leave no holes
+  const showWork = attention.length > 0
   const hasLedger = canReview || canApprove || canSeeMoney
   // Calendar days until a scheduled change; both sides as UTC midnights of local dates
   const today = new Date(now)
@@ -217,6 +221,7 @@ export default function AdminDashboardPage() {
       section="overview"
       breadcrumb={t('navigation.overview')}
     >
+      <div className="[&_.paper]:rounded-xl! [&_.paper]:shadow-sm! [&_h1]:font-sans! [&_h2]:font-sans!">
       <PageHeader
         title={t('dashboard.title')}
         help={t('dashboard.ui.help')}
@@ -226,7 +231,7 @@ export default function AdminDashboardPage() {
             onClick={refresh}
             disabled={fetching || !online}
             aria-busy={fetching}
-            className="btn btn-press btn-secondary"
+            className="btn btn-press btn-primary"
           >
             <RefreshCw
               size={16}
@@ -237,88 +242,17 @@ export default function AdminDashboardPage() {
           </button>
         }
       />
-      {/* A normal load is shown by the refresh button's spinner; the banner only appears when the
-          load is slow or broken, so it does not push the page down and back on every fetch */}
-      {((fetching && slow) || failed || !online) && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={cn(
-            'mt-4 flex flex-wrap items-center gap-2 rounded-lg px-4 py-3 text-sm',
-            !online
-              ? 'bg-warning-soft text-warning'
-              : failed
-                ? 'bg-danger-soft text-danger'
-                : 'text-fg-muted bg-paper'
-          )}
-        >
-          {!online ? (
-            <WifiOff size={16} aria-hidden="true" />
-          ) : fetching ? (
-            <LoaderCircle
-              size={16}
-              className="animate-spin"
-              aria-hidden="true"
-            />
-          ) : failed ? (
-            <AlertTriangle size={16} aria-hidden="true" />
-          ) : (
-            <Check size={16} aria-hidden="true" />
-          )}
-          <span className="min-w-0 flex-1">
-            {t(
-              !online
-                ? 'dashboard.ui.offline'
-                : slow
-                  ? 'dashboard.ui.slow'
-                  : fetching
-                    ? 'dashboard.ui.loading'
-                    : failed
-                      ? 'dashboard.ui.partialFailure'
-                      : 'dashboard.ui.ready'
-            )}
-          </span>
-          {failed && online && !fetching && (
-            <button
-              type="button"
-              onClick={refresh}
-              className="inline-flex min-h-9 items-center gap-2 font-semibold underline underline-offset-4"
-            >
-              <RefreshCw size={14} aria-hidden="true" />
-              {t('dashboard.ui.retry')}
-            </button>
-          )}
-        </div>
-      )}
+      {toast && <Toast message={toast} onDone={dismiss} duration={5000} />}
 
       {/* The page's peak: the work waiting on the admin, urgent items first and set apart */}
-      <div
-        className={cn(
-          'mt-5 grid items-start gap-5 [&_.paper]:min-w-0',
-          hasLedger &&
-            showWork &&
-            'xl:grid-cols-[minmax(0,1fr)_minmax(300px,0.8fr)]',
-          // Roughly the loaded height, so the growth section below does not slide down as rows arrive
-          !settled && 'min-h-[30rem]'
-        )}
-      >
+      <div className="mt-5 grid grid-cols-1 gap-5">
         {/* Only actionable work needs a dedicated panel. */}
         {showWork && (
           <section
-            className={cn(
-              'paper overflow-hidden',
-              !busy &&
-                'flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-3 md:px-6'
-            )}
+            className="paper overflow-hidden"
             aria-labelledby="dash-attention"
           >
-            <div
-              className={cn(
-                busy
-                  ? 'flex flex-wrap items-baseline gap-x-4 gap-y-1 px-5 pt-5 pb-4 md:px-6'
-                  : 'contents'
-              )}
-            >
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 pt-5 pb-4 md:px-6">
               <h2
                 id="dash-attention"
                 className={cn(
@@ -413,16 +347,12 @@ export default function AdminDashboardPage() {
         {hasLedger && (
           <aside
             aria-label={t('dashboard.kpi.title')}
-            className={cn(
-              'paper divide-border-subtle min-w-0 divide-y overflow-hidden',
-              busy
-                ? 'md:max-xl:grid md:max-xl:auto-cols-fr md:max-xl:grid-flow-col md:max-xl:divide-x md:max-xl:divide-y-0'
-                : 'md:grid md:auto-cols-fr md:grid-flow-col md:divide-x md:divide-y-0'
-            )}
+            className="grid min-w-0 gap-4 sm:grid-cols-[repeat(auto-fit,minmax(14rem,1fr))]"
           >
             {canReview && (
               <KpiCard
-                bare
+                icon={ClipboardCheck}
+                locked={requiresStaffVerification(applications.error)}
                 label={t('dashboard.kpi.pending')}
                 value={applications.data && pending.length}
                 failed={applications.isError}
@@ -439,7 +369,8 @@ export default function AdminDashboardPage() {
             )}
             {canApprove && (
               <KpiCard
-                bare
+                icon={ShieldCheck}
+                locked={requiresStaffVerification(queryClient.getQueryState(adminKeys.queueCounts('approval'))?.error)}
                 label={t('dashboard.kpi.finalApproval')}
                 value={nav.approvalPendingCount}
                 failed={nav.queuesFailed}
@@ -456,7 +387,8 @@ export default function AdminDashboardPage() {
             )}
             {canApprove && (
               <KpiCard
-                bare
+                icon={UsersRound}
+                locked={requiresStaffVerification(experts.error)}
                 label={t('dashboard.kpi.experts')}
                 value={experts.data?.servingExperts}
                 failed={experts.isError}
@@ -469,7 +401,8 @@ export default function AdminDashboardPage() {
             )}
             {canSeeMoney && (
               <KpiCard
-                bare
+                icon={Wallet}
+                locked={requiresStaffVerification(billing.error)}
                 label={t('dashboard.kpi.held')}
                 value={billing.data && held.amount}
                 failed={billing.isError}
@@ -492,7 +425,9 @@ export default function AdminDashboardPage() {
             id="dash-vetting"
             title={t('dashboard.vetting')}
             empty={
-              applications.isError
+              requiresStaffVerification(applications.error)
+                ? t('staffVerification.locked')
+                : applications.isError
                 ? t('dashboard.kpi.failed')
                 : t('dashboard.loading')
             }
@@ -518,11 +453,13 @@ export default function AdminDashboardPage() {
             id="dash-escrow"
             title={t('dashboard.escrow')}
             empty={
-              billing.isError
+              requiresStaffVerification(billing.error)
+                ? t('staffVerification.locked')
+                : billing.isError
                 ? t('dashboard.kpi.failed')
                 : loading
                   ? t('dashboard.loading')
-                  : t('dashboard.noData')
+                  : <EmptyState appearance="accent" title={t('dashboard.noData')} />
             }
             rows={moneyRows.map((r) => ({
               key: r.key,
@@ -567,6 +504,8 @@ export default function AdminDashboardPage() {
                   </li>
                 ))}
               </ul>
+            ) : !fees.isLoading && !fees.error ? (
+              <EmptyState appearance="accent" title={t('dashboard.upcoming.empty')} />
             ) : (
               <div
                 role="status"
@@ -574,13 +513,16 @@ export default function AdminDashboardPage() {
               >
                 {fees.isLoading
                   ? t('dashboard.loading')
-                  : fees.isError && !fees.data
+                  : requiresStaffVerification(fees.error)
+                    ? t('staffVerification.locked')
+                    : fees.isError && !fees.data
                     ? t('dashboard.ui.upcomingFailed')
                     : t('dashboard.upcoming.empty')}
               </div>
             )}
           </section>
         )}
+      </div>
       </div>
     </AdminLayout>
   )

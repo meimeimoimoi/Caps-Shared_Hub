@@ -38,12 +38,7 @@ public sealed class DeclineExcuseHandler(
             AuditActions.ViolationExcuseDeclined,
             command.AdminUserId,
             now,
-            new
-            {
-                expertProfileId = command.ExpertProfileId,
-                kind = violation.Kind,
-                request = violation.ExcuseRequest,
-            }
+            new { expertProfileId = command.ExpertProfileId, kind = violation.Kind }
         );
         await unitOfWork.SaveChangesAsync(ct);
     }

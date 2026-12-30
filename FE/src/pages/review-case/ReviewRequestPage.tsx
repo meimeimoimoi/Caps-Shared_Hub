@@ -1,5 +1,6 @@
 import { ListSearchInput } from '@/components/ui/forms/list-toolbar'
 import { useCallback, useId, useState, type FormEvent } from 'react'
+import { readLegal } from '@/features/legal/api/legal'
 import { Trans, useTranslation } from 'react-i18next'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -488,7 +489,15 @@ export default function ReviewRequestPage() {
   const [editedOutcome, setOutcome] = useState<string | null>(null)
   const expectedOutcome =
     editedOutcome ?? retryRequest.data?.expectedOutcome ?? ''
-  const [consent, setConsent] = useState(false)
+  const publication = useQuery({
+    queryKey: ['legal','contract','booking'],
+    queryFn: () => readLegal('contract',''),
+    enabled: import.meta.env.DEV, retry: false, refetchInterval: 60000,
+  })
+  const activeVersion = publication.data?.versions.find(v=>v.id===publication.data?.currentId)
+  const contractVersion = activeVersion ? SERVICE_CONTRACT_VERSION+'.'+activeVersion.version : SERVICE_CONTRACT_VERSION
+  const [acceptedVersion, setAcceptedVersion] = useState('')
+  const consent = acceptedVersion === contractVersion && (!import.meta.env.DEV || publication.isSuccess)
   const [submitted, setSubmitted] = useState(false)
   const draftError = submitted && !draftId
   const consentError = submitted && !consent
@@ -713,7 +722,7 @@ export default function ReviewRequestPage() {
       expectedOutcome: expectedOutcome.trim() || null,
       expectedFee: fee,
       // Sent only once the consent box is ticked (checked above)
-      contractVersion: SERVICE_CONTRACT_VERSION,
+      contractVersion,
       documentType: documentType || undefined,
       supplementNo: asksFiling ? supplementNo : null,
       ...(checklist && {
@@ -1837,7 +1846,8 @@ export default function ReviewRequestPage() {
                         id={`${id}-consent`}
                         type="checkbox"
                         checked={consent}
-                        onChange={(e) => setConsent(e.target.checked)}
+                        disabled={import.meta.env.DEV && !publication.isSuccess}
+                        onChange={(e) => setAcceptedVersion(e.target.checked ? contractVersion : '')}
                         aria-invalid={consentError}
                         aria-describedby={
                           consentError ? `${id}-consent-error` : undefined
@@ -1855,7 +1865,7 @@ export default function ReviewRequestPage() {
                             // An interactive child: clicking it opens the contract without ticking the box
                             contract: (
                               <a
-                                href="/contract"
+                                href={import.meta.env.DEV ? '/contract?signed='+encodeURIComponent(contractVersion) : '/contract'}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="text-accent-text focus-visible:outline-accent-text rounded-sm font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2"

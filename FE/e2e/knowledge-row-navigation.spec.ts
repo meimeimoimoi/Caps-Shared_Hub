@@ -32,6 +32,40 @@ test.beforeEach(async ({ page }) => {
   )
 })
 
+test('document details show review action only when content is ready', async ({ page }) => {
+  let hasContent = true
+  await page.route(`**/api/v1/knowledge/documents/${id}/preview`, (route) =>
+    route.fulfill({ json: { success: true, data: {
+      ...document,
+      legalSourceId: 'source-1',
+      contentJson: hasContent ? { chapters: [{ number: null, title: 'Nội dung', articles: [] }] } : null,
+    } } })
+  )
+  await page.goto(`/knowledge/documents/${id}`)
+  await expect(page.getByRole('link', { name: 'Rà soát văn bản' })).toHaveAttribute('href', `/knowledge/documents/${id}/review`)
+  await expect(page.getByText('Phiên bản hiện tại', { exact: true })).toBeVisible()
+  await expect(page.getByRole('columnheader', { name: 'Trạng thái xử lý' })).toBeVisible()
+  hasContent = false
+  await page.reload()
+  await expect(page.getByRole('link', { name: 'Rà soát văn bản' })).toHaveCount(0)
+})
+
+test('a legal source without relationships has a concise empty tree', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.route('**/api/v1/knowledge/sources/source-1/tree', (route) =>
+    route.fulfill({ json: { success: true, data: {
+      id: 'source-1', documentNumber: '01/2026/TT-BTC', title: 'Tên văn bản kiểm tra',
+      docType: 'Thông tư', relationType: null, children: [],
+    } } })
+  )
+  await page.goto('/knowledge/legal-sources/source-1')
+  await expect(page.getByRole('heading', { name: '01/2026/TT-BTC' })).toBeVisible()
+  await expect(page.getByText('Tên văn bản kiểm tra', { exact: true })).toHaveCount(1)
+  await expect(page.getByText(/Chưa ghi nhận quan hệ sửa đổi/)).toBeVisible()
+  await expect(page.getByRole('link', { name: /Xem phiên bản trong kho/ })).toHaveAttribute('href', /\/knowledge\/documents\?q=/)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+})
+
 test('clicking a non-link cell opens review without automatically approving a ready document', async ({
   page,
 }) => {

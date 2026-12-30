@@ -45,6 +45,13 @@ public static class OpenDocumentVersionFile
                 retention
             );
 
+            var receipt = new VersionDelivery(
+                query.UserId,
+                document.Id,
+                version.Id,
+                version.VersionNo,
+                version.ReviewCaseId
+            );
             if (version.VersionType == Document.ExternalFile)
             {
                 if (version.FileUrl is not { } storageKey)
@@ -59,7 +66,10 @@ public static class OpenDocumentVersionFile
                         ? null
                         : await retention.LoadSnapshotAsync(version, query.UserId, true, ct);
                 var stream = archived ?? await objectStorage.OpenAsync(storageKey, ct);
-                return new AttachmentFile(stream, storedContentType, storedFileName);
+                return new AttachmentFile(stream, storedContentType, storedFileName)
+                {
+                    VersionDelivery = receipt,
+                };
             }
 
             string? fieldSchema = null;
@@ -121,7 +131,10 @@ public static class OpenDocumentVersionFile
             );
             var contentType = DocumentExportHelper.ContentTypeForFormat(format);
 
-            return new AttachmentFile(new MemoryStream(bytes), contentType, fileName);
+            return new AttachmentFile(new MemoryStream(bytes), contentType, fileName)
+            {
+                VersionDelivery = receipt,
+            };
         }
     }
 }

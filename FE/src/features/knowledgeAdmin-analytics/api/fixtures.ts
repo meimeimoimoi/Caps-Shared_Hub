@@ -45,9 +45,9 @@ export function mockKnowledgeStats(now = new Date()): KnowledgeStats {
       { days: 9, count: 1 },
     ],
     recentRuns: [
-      { id: 'run-3', triggerType: 'MANUAL', status: 'SUCCEEDED', startedAt: daysAgo(1), finishedAt: daysAgo(1), documentsFound: 9, newDocuments: 3, newVersions: 1 },
+      { id: 'run-3', triggerType: 'MANUAL', status: 'SUCCEEDED', startedAt: daysAgo(1), finishedAt: daysAgo(1), unchanged: 5, documentsFound: 9, newDocuments: 3, newVersions: 1 },
       { id: 'run-2', triggerType: 'MANUAL', status: 'FAILED', startedAt: daysAgo(8), finishedAt: daysAgo(8), documentsFound: 0, newDocuments: 0, newVersions: 0 },
-      { id: 'run-1', triggerType: 'MANUAL', status: 'SUCCEEDED', startedAt: daysAgo(15), finishedAt: daysAgo(15), documentsFound: 12, newDocuments: 5, newVersions: 2 },
+      { id: 'run-1', triggerType: 'MANUAL', status: 'SUCCEEDED', startedAt: daysAgo(15), finishedAt: daysAgo(15), unchanged: 5, documentsFound: 12, newDocuments: 5, newVersions: 2 },
     ],
   }
 }

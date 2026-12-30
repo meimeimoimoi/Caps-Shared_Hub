@@ -133,8 +133,9 @@
     "sensitiveDownloadAlertSummary": "Tài khoản {{account}} đã tải tệp gốc của {{count}} hồ sơ trong 10 phút, tính đến {{at}}.",
     "sensitiveDownloadAlertUnknownAccount": "chưa rõ tên",
     "staffRecovery": {
-      "requested": "Đã có yêu cầu phục hồi passkey cho tài khoản staff của bạn.",
-      "approved": "Yêu cầu phục hồi passkey đã được duyệt. Thiết bị và phiên cũ đã bị thu hồi."
+      "requested": "Có yêu cầu khôi phục khóa truy cập của nhân viên đang chờ duyệt.",
+      "approved": "Yêu cầu khôi phục phương thức xác minh đã được duyệt. Thiết bị và phiên cũ đã bị thu hồi.",
+      "rejected": "Yêu cầu khôi phục khóa truy cập đã bị từ chối."
     },
     "eligibility": {
       "ELIGIBLE": "Hồ sơ chuyên gia của bạn đã đạt vòng xét duyệt điều kiện.",

@@ -1,6 +1,7 @@
 using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
+using Caps.Workflow.Application.Common;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Domain;
 using Caps.Workflow.Domain.Review;
@@ -26,7 +27,8 @@ public sealed class SubmitClaimHandler(
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    WorkCalendar? calendar = null
+    WorkCalendar? calendar = null,
+    IFileActivity? activity = null
 ) : ICommandHandler<SubmitClaimCommand, ClaimResponse>
 {
     public async Task<ClaimResponse> HandleAsync(SubmitClaimCommand command, CancellationToken ct)
@@ -46,7 +48,17 @@ public sealed class SubmitClaimHandler(
             clock.GetUtcNow(),
             await cases.FindLastStatusAtAsync(reviewCase.Id, ct)
         );
-        await storage.PutAsync(document.FileUrl, command.Content, document.ContentType, ct);
+        await storage.PutCheckedAsync(
+            document.FileUrl,
+            command.Content,
+            document.ContentType,
+            command.UserId,
+            reviewCase.Id,
+            document.Id,
+            true,
+            activity,
+            ct
+        );
         try
         {
             attachments.Add(document);
