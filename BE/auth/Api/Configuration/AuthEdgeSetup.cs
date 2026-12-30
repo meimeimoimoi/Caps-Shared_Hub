@@ -33,7 +33,7 @@ public static class AuthEdgeSetup
             o.GlobalLimiter = PartitionedRateLimiter.Create<HttpContext, string>(context =>
                 context.Request.Path.StartsWithSegments("/api/v1/auth")
                     ? RateLimitPartition.GetFixedWindowLimiter(
-                        context.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                        AuthPartition(context),
                         _ => new FixedWindowRateLimiterOptions
                         {
                             PermitLimit = 30,
@@ -45,5 +45,15 @@ public static class AuthEdgeSetup
             );
         });
         return services;
+    }
+
+    private static string AuthPartition(HttpContext context)
+    {
+        // Match the gateway's separate budget for session maintenance.
+        var path = context.Request.Path;
+        var background =
+            path == "/api/v1/auth/refresh-token" || path == "/api/v1/auth/staff-verification/state";
+        var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return background ? $"session:{ip}" : $"auth:{ip}";
     }
 }

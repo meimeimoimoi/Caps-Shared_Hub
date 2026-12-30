@@ -44,8 +44,15 @@ public static class GatewayRateLimitSetup
         return services;
     }
 
-    private static RateLimitPartition<string> PerIp(HttpContext context, int perMinute) =>
-        Partition(context.Connection.RemoteIpAddress?.ToString() ?? "unknown", perMinute);
+    private static RateLimitPartition<string> PerIp(HttpContext context, int perMinute)
+    {
+        // Keep session maintenance from consuming the sign-in budget. Match AuthEdgeSetup.
+        var path = context.Request.Path;
+        var background =
+            path == "/api/v1/auth/refresh-token" || path == "/api/v1/auth/staff-verification/state";
+        var ip = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return Partition(background ? $"session:{ip}" : $"auth:{ip}", perMinute);
+    }
 
     private static RateLimitPartition<string> Partition(string key, int perMinute) =>
         RateLimitPartition.GetFixedWindowLimiter(

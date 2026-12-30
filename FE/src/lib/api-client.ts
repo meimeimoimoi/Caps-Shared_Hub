@@ -72,7 +72,10 @@ apiClient.interceptors.request.use(async (config: ScopedConfig) => {
   // After a reload only the refresh cookie survives: get an access token before the first call.
   // A failed refresh is handled by the 401 path below (network errors keep the session).
   if (!token && isSignedIn() && canRefresh(config.url ?? '')) {
-    token = await refreshAccessToken().catch(() => null)
+    token = await refreshAccessToken().catch((error) => {
+      if (error instanceof ApiError && error.status === 429) throw error
+      return null
+    })
   }
   ensureCurrent(config)
   if (token) config.headers.Authorization = `Bearer ${token}`
@@ -82,6 +85,7 @@ apiClient.interceptors.request.use(async (config: ScopedConfig) => {
 type RefreshedSession = { accessToken: string; user: unknown }
 
 let refreshing: Promise<string> | null = null
+let refreshCooldown: { epoch: ReturnType<typeof currentEpoch>; until: number; error: ApiError } | undefined
 let staffSignIn: Promise<unknown> | null = null
 
 export function enrollStaffPasskey(bootstrap?: string, addDevice = false) {
@@ -102,6 +106,9 @@ export function refreshAccessToken(staleToken?: string | null): Promise<string> 
     // use it instead of rotating the refresh cookie again.
     const current = getAccessToken()
     if (current && current !== staleToken) return current
+    if (refreshCooldown?.epoch === epoch && Date.now() < refreshCooldown.until) {
+      throw refreshCooldown.error
+    }
     const { data } = await apiClient.post<{ data: RefreshedSession }>(
       '/api/v1/auth/refresh-token',
       {},
@@ -153,8 +160,9 @@ apiClient.interceptors.response.use(
         const token = await refreshAccessToken(sent)
         config.headers.Authorization = `Bearer ${token}`
         return apiClient(config)
-      } catch {
+      } catch (refreshError) {
         ensureCurrent(config)
+        if (refreshError instanceof ApiError && refreshError.status === 429) throw refreshError
         expireSession()
       }
     } else if (status === 401 && hadSession && config?._retried) {
@@ -213,7 +221,16 @@ apiClient.interceptors.response.use(
     }
     const backendMessage =
       (typeof data === 'object' && data && (data.message || data.detail)) || error.message
-    return Promise.reject(new ApiError(backendMessage, status, data?.code, data?.errors))
+    const failure = new ApiError(backendMessage, status, data?.code, data?.errors)
+    if (status === 429 && url.endsWith('/api/v1/auth/refresh-token')) {
+      const seconds = Number(error.response?.headers?.['retry-after'])
+      refreshCooldown = {
+        epoch: currentEpoch(),
+        until: Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 60) * 1000,
+        error: failure,
+      }
+    }
+    return Promise.reject(failure)
   },
 )
 
