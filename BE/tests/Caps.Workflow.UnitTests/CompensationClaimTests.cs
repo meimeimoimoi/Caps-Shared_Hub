@@ -225,6 +225,33 @@ public sealed class CompensationClaimTests
         Assert.Null(reviewCase.ViolationOf(closed));
     }
 
+    // 2026-12-30: the admin hears when the papers were not checked in time and when the 30 days end
+    [Fact]
+    public void The_admin_is_reminded_of_a_missed_check_and_the_end_of_the_30_days()
+    {
+        var calendar = WorkCalendar.WeekendsOnly;
+        var (reviewCase, claim) = Claimed();
+        var checkDue = claim.CheckDueBy(calendar)!.Value;
+        Assert.Null(reviewCase.ClaimDeadlinePassed(claim, checkDue.AddMinutes(-1), calendar));
+        var late = reviewCase.ClaimDeadlinePassed(claim, checkDue, calendar)!;
+        Assert.Equal((ReviewCase.ClaimCheckDue, null), (late.ToStatus, late.ActorUserId));
+        Assert.Equal(CompensationClaim.Submitted, claim.Status);
+
+        reviewCase.CheckClaim(claim, Admin, true, null, checkDue);
+        Assert.Null(reviewCase.ClaimDeadlinePassed(claim, checkDue.AddDays(10), calendar));
+        reviewCase.ReplyToClaim(claim, Expert, "Not my fault", checkDue);
+        var ends = claim.NegotiateBy!.Value;
+        Assert.Null(reviewCase.ClaimDeadlinePassed(claim, ends.AddMinutes(-1), calendar));
+        Assert.Equal(
+            ReviewCase.ClaimNegotiationEnded,
+            reviewCase.ClaimDeadlinePassed(claim, ends, calendar)!.ToStatus
+        );
+        // The reminder closes nothing: only the admin records the outcome
+        Assert.Equal(CompensationClaim.Negotiating, claim.Status);
+        reviewCase.CloseClaim(claim, Admin, true, "Settled", ends);
+        Assert.Null(reviewCase.ClaimDeadlinePassed(claim, ends.AddDays(1), calendar));
+    }
+
     [Fact]
     public void A_claim_is_sent_within_10_years_of_the_case_end()
     {

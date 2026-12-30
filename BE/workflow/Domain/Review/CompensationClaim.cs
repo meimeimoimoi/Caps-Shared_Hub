@@ -120,6 +120,24 @@ public sealed class CompensationClaim
     public DateTimeOffset? CheckDueBy(WorkCalendar calendar) =>
         Status == Submitted ? calendar.AddWorkingDays(SubmittedAt, WorkingDaysToCheck) : null;
 
+    /// <summary>The deadline the admin must hear about: papers left unchecked, or the 30 days over. Null if none.</summary>
+    public (string Step, DateTimeOffset Due)? PassedDeadline(
+        DateTimeOffset now,
+        WorkCalendar calendar
+    ) =>
+        Status switch
+        {
+            Submitted when CheckDueBy(calendar) is { } due && due <= now => (
+                ReviewCase.ClaimCheckDue,
+                due
+            ),
+            Negotiating when NegotiateBy is { } due && due <= now => (
+                ReviewCase.ClaimNegotiationEnded,
+                due
+            ),
+            _ => null,
+        };
+
     // The answer starts the negotiation; a late one still counts and does not start it again
     internal bool Reply(string reply, DateTimeOffset now)
     {
