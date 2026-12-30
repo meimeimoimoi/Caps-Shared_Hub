@@ -1,16 +1,17 @@
 import { useLogLookup } from '@/features/system-log/components/LogLookup'
-import { PageHeader } from '@/components/ui/layout/page-header'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import {
   logField,
   logFilters,
   logTable,
+  LogHeader,
+  LogTime,
   LogSearch,
   LogState,
 } from '@/features/system-log/components/LogControls'
 import { useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
+import { hashKey, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 import { AdminLayout, systemLogViews } from '@/app/layouts/admin/AdminLayout'
@@ -72,6 +73,7 @@ export default function SensitiveAuditPage() {
     .map(([tab]) => tab)
   const requested = alertId ? 'access' : params.get('view')
   const tab = tabs.find((id) => id === requested) ?? tabs[0]
+  const [revision, reset] = useState(0)
   const title = t('systemLog.title')
   return (
     <AdminLayout
@@ -81,8 +83,7 @@ export default function SensitiveAuditPage() {
       breadcrumb={title}
     >
       {tab && (
-        <div>
-          <PageHeader className="mb-5" title={t(`systemLog.tabs.${tab}`)} />
+        <div key={revision} onReset={() => reset(revision + 1)}>
           {tab === 'authentication' && <AuthenticationLogTab />}
           {tab === 'activity' && <ActivityLogTab />}
           {tab === 'access' && <AuditSearch key={alertId} alertId={alertId} />}
@@ -102,17 +103,25 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
   )
   const selectedId = type === 'alertId' ? alertId : lookup.id
   const [purpose, setPurpose] = useState('')
-  const search = useMutation({
+  const [params, setParams] = useState<Search>()
+  const query = useQuery({
+    queryKey: ['sensitive-audit', params],
+    enabled: !!params,
+    // Each sensitive lookup writes an audit entry. Only refresh on request.
+    refetchInterval: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
     gcTime: 0,
     retry: false,
-    mutationFn: async (params: Search) => {
+    queryFn: async () => {
+      if (!params) throw new Error('Missing audit scope')
       const endpoint = gatewayUrl('/api/v1/admin/audit-logs/sensitive')!
       const url = new URL(endpoint, window.location.origin).href
       const response = await api.get<{ data: Page }>(url, { params })
       return response.data
     },
   })
-  const page = search.isSuccess ? search.data : undefined
+  const page = query.isSuccess ? query.data : undefined
   const accessLabel = (code: string) => {
     const key = `sensitiveAudit.values.${code}`
     const translated: unknown = i18n.getResource(
@@ -125,17 +134,24 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
 
   return (
     <>
+      <LogHeader
+        tab="access"
+        busy={query.isFetching}
+        refresh={params ? () => void query.refetch() : undefined}
+      />
       <form
         className={logFilters}
         onSubmit={(event) => {
           event.preventDefault()
-          if (!selectedId || !purpose || search.isPending) return
-          search.mutate({
+          if (!selectedId || !purpose || query.isLoading) return
+          const next: Search = {
             [type]: selectedId,
             page: 1,
             ...logRange(event.currentTarget),
             purpose,
-          })
+          }
+          if (hashKey([params]) === hashKey([next])) void query.refetch()
+          setParams(next)
         }}
       >
         <CustomSelect
@@ -174,18 +190,16 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
             { value: 'ACCESS_REVIEW', label: t('authLog.review') },
           ]}
         />
-        <LogSearch disabled={!selectedId || !purpose || search.isPending} />
+        <LogSearch disabled={!selectedId || !purpose || query.isLoading} />
       </form>
-      {search.isIdle && (
-        <LogState initial message={t('sensitiveAudit.start')} />
-      )}
-      {search.isPending && (
+      {!params && <LogState initial message={t('sensitiveAudit.start')} />}
+      {query.isLoading && (
         <LogState loading message={t('sensitiveAudit.loading')} />
       )}
-      {search.isError && (
+      {query.isError && (
         <LogState
           message={t('sensitiveAudit.unavailable')}
-          retry={() => search.variables && search.mutate(search.variables)}
+          retry={() => query.refetch()}
         />
       )}
       {page && page.items.length === 0 && (
@@ -197,10 +211,19 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
             <thead>
               <tr>
                 {(
-                  ['time', 'actor', 'record', 'access', 'outcome'] as const
+                  [
+                    'time',
+                    'name',
+                    'email',
+                    'record',
+                    'access',
+                    'outcome',
+                  ] as const
                 ).map((column) => (
                   <th scope="col" key={column}>
-                    {t(`sensitiveAudit.${column}`)}
+                    {column === 'name' || column === 'email'
+                      ? t(`systemLog.${column}`)
+                      : t(`sensitiveAudit.${column}`)}
                   </th>
                 ))}
               </tr>
@@ -211,9 +234,9 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
                 return (
                   <tr key={row.id}>
                     <td>
-                      {new Date(row.createdAt).toLocaleString(i18n.language)}
+                      <LogTime value={row.createdAt} />
                     </td>
-                    <td>{lookup.account(row.actorUserId, true)}</td>
+                    {lookup.cells(row.actorUserId, true)}
                     <td>{lookup.record(row.entityId)}</td>
                     <td>
                       {row.detail?.stage ?? row.service}
@@ -233,9 +256,7 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
             page={page.page}
             pageSize={page.pageSize}
             total={page.total}
-            onPageChange={(page) =>
-              search.variables && search.mutate({ ...search.variables, page })
-            }
+            onPageChange={(page) => params && setParams({ ...params, page })}
           />
         </div>
       )}

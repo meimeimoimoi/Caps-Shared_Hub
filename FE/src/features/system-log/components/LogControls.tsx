@@ -1,5 +1,7 @@
+import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import {
+  RotateCcw,
   Search,
   SearchX,
   RefreshCw,
@@ -23,14 +25,24 @@ export const logTable =
 export function LogSearch({ disabled }: { disabled?: boolean }) {
   const { t } = useTranslation('admin')
   return (
-    <button
-      type="submit"
-      disabled={disabled}
-      className="btn btn-primary btn-press h-11"
-    >
-      <Search size={18} />
-      {t('sensitiveAudit.search')}
-    </button>
+    <div className="flex gap-2">
+      <button
+        type="reset"
+        title={t('systemLog.reset')}
+        aria-label={t('systemLog.reset')}
+        className="btn border-border-subtle hover:bg-sunken h-11 border"
+      >
+        <RotateCcw size={17} />
+      </button>
+      <button
+        type="submit"
+        disabled={disabled}
+        className="btn btn-primary btn-press h-11"
+      >
+        <Search size={18} />
+        {t('sensitiveAudit.search')}
+      </button>
+    </div>
   )
 }
 
@@ -81,5 +93,56 @@ export function LogState({
         }
       />
     </div>
+  )
+}
+
+export function LogHeader({
+  tab,
+  refresh,
+  busy,
+}: {
+  tab: 'authentication' | 'activity' | 'access'
+  refresh?: () => void
+  busy: boolean
+}) {
+  const { t } = useTranslation('admin')
+  return (
+    <PageHeader
+      className="mb-5"
+      title={t(`systemLog.tabs.${tab}`)}
+      actions={
+        <button
+          type="button"
+          className="btn btn-primary btn-press"
+          disabled={!refresh || busy}
+          onClick={refresh}
+        >
+          <RefreshCw
+            size={16}
+            className={busy ? 'motion-safe:animate-spin' : ''}
+          />
+          {t('systemLog.refresh')}
+        </button>
+      }
+    />
+  )
+}
+
+export function LogTime({ value }: { value: string }) {
+  const { i18n } = useTranslation()
+  const date = new Date(value)
+  return (
+    <time dateTime={value} className="grid gap-1 tabular-nums">
+      <span className="font-medium">
+        {date.toLocaleDateString(i18n.language, {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+        })}
+      </span>
+      <span className="text-fg-muted">
+        {date.toLocaleTimeString(i18n.language, { hour12: false })}
+      </span>
+    </time>
   )
 }

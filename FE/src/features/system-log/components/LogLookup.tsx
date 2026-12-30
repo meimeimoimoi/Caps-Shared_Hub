@@ -157,16 +157,34 @@ export function useLogLookup(
                     : t('logLookup.findCase')
           }
         />
-        {text &&
-          !id &&
-          !options.some((x) => x.label.toLowerCase().includes(text)) && (
-            <span className="text-danger text-xs">
-              {t('logLookup.missing')}
-            </span>
-          )}
+        {text && !id && (
+          <span className="text-danger text-xs">
+            {options.some((x) => x.label.toLowerCase().includes(text))
+              ? t('systemLog.choose')
+              : t('logLookup.missing')}
+          </span>
+        )}
       </label>
     )
   return {
+    roles: (id: string | null) =>
+      accounts.data
+        ?.find((x) => x.id === id)
+        ?.roles?.map((role) => t(`users.role.${role}`))
+        .join(', '),
+    name: (id: string | null) =>
+      accounts.data?.find((x) => x.id === id)?.name ?? account(id),
+    cells: (id: string | null, roles = false) => {
+      const person = accounts.data?.find((x) => x.id === id)
+      return (
+        <>
+          <td className="min-w-48 font-semibold">
+            {roles ? account(id, true) : (person?.name ?? account(id))}
+          </td>
+          <td className="text-fg-muted">{person?.email ?? '—'}</td>
+        </>
+      )
+    },
     record,
     field,
     account,

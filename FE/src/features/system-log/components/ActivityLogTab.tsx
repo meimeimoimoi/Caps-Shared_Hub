@@ -1,3 +1,6 @@
+import { Clock3, Search, UserRound } from 'lucide-react'
+import { Modal } from '@/components/ui/feedback/modal'
+import { StatusBadge } from '@/components/ui/display/status-badge'
 import { useLogLookup } from '@/features/system-log/components/LogLookup'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { Pagination } from '@/components/ui/navigation/pagination'
@@ -5,15 +8,26 @@ import {
   logField,
   logFilters,
   logTable,
+  LogHeader,
+  LogTime,
   LogSearch,
   LogState,
 } from '@/features/system-log/components/LogControls'
 import { useState } from 'react'
 import { LogDates } from './LogDates'
 import { logRange, type LogRange } from '../logRange'
-import { useQuery } from '@tanstack/react-query'
+import { hashKey, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, gatewayUrl } from '@/lib/api-client'
+
+function actionTone(action: string) {
+  if (action === 'STAFF_PASSKEY_VERIFIED') return 'info'
+  if (action.startsWith('STAFF_RECOVERY_')) return 'warning'
+  if (action.endsWith('_REMOVED') || action.endsWith('_DELETED'))
+    return 'danger'
+  if (action.startsWith('AI_') || action.startsWith('CASE_')) return 'info'
+  return 'accent'
+}
 
 type Entry = {
   id: string
@@ -48,7 +62,76 @@ export function ActivityLogTab() {
   >
   const [filter, setFilter] = useState<Filter>({})
   const [page, setPage] = useState(1)
+  const [selected, select] = useState<Entry>()
+  const watching = page === 1 && !selected
+  const labels = t('activityLog', { returnObjects: true }) as Record<
+    string,
+    string
+  >
+  const roles = t('users.role', { returnObjects: true }) as Record<
+    string,
+    string
+  >
+  const actionName = (row: Entry) => actions[row.action] ?? t('logLookup.other')
+  const result = (row: Entry) => {
+    const code = row.detail?.result
+    if (!code || typeof code !== 'string') return '—'
+    return (
+      <StatusBadge
+        status={{
+          label: labels[code] ?? labels.other,
+          tone:
+            code === 'SUCCESS'
+              ? 'success'
+              : ['REFUSED', 'FAILED', 'FAILURE'].includes(code)
+                ? 'danger'
+                : 'neutral',
+        }}
+      />
+    )
+  }
+  const target = (row: Entry) => {
+    if (row.entityType === 'USER')
+      return row.actorUserId === row.entityId
+        ? labels.self
+        : lookup.account(row.entityId)
+    if (row.entityType === 'REVIEW_CASE') return lookup.record(row.entityId)
+    return entities[row.entityType] ?? t('logLookup.otherEntity')
+  }
+  const details = (row: Entry) =>
+    Object.entries(row.detail ?? {}).flatMap(([key, value]) => {
+      if (
+        ![
+          'actorRole',
+          'answerStatus',
+          'attachmentCount',
+          'scanResult',
+          'fromStatus',
+          'toStatus',
+          'gate',
+          'reasonCode',
+          'version',
+          'versionType',
+        ].includes(key) ||
+        value == null
+      )
+        return []
+      const code = String(value)
+      const text =
+        key === 'actorRole'
+          ? roles[code]
+          : ['attachmentCount', 'version'].includes(key) &&
+              /^\d+(\.\d+)*$/.test(code)
+            ? code
+            : (labels[code] ??
+              actions['APPLICATION_' + code] ??
+              actions['CASE_' + code] ??
+              actions['QUALIFICATION_' + code])
+      return [[labels[key], text ?? labels.other]]
+    })
   const query = useQuery({
+    refetchInterval: watching ? 5000 : false,
+    refetchOnWindowFocus: watching ? 'always' : false,
     queryKey: ['audit-logs', filter, page],
     queryFn: async () => {
       const url = new URL(
@@ -66,16 +149,24 @@ export function ActivityLogTab() {
 
   return (
     <>
+      <LogHeader
+        tab="activity"
+        busy={query.isFetching}
+        refresh={() => void query.refetch()}
+      />
       <form
         className={logFilters}
         onSubmit={(event) => {
           event.preventDefault()
           if (lookup.invalid) return
-          setFilter({
+          const next: Filter = {
             ...logRange(event.currentTarget),
             [type]: lookup.id,
             action: action || undefined,
-          })
+          }
+          if (page === 1 && hashKey([next]) === hashKey([filter]))
+            void query.refetch()
+          setFilter(next)
           setPage(1)
         }}
       >
@@ -128,18 +219,15 @@ export function ActivityLogTab() {
           <table className={logTable}>
             <thead>
               <tr>
-                {(
-                  [
-                    'time',
-                    'actor',
-                    'entity',
-                    'action',
-                    'detail',
-                    'service',
-                  ] as const
-                ).map((column) => (
-                  <th scope="col" key={column}>
-                    {t(`activityLog.${column}`)}
+                {[
+                  labels.time,
+                  labels.actor,
+                  labels.action,
+                  labels.result,
+                  t('authLog.actions'),
+                ].map((label) => (
+                  <th scope="col" key={label}>
+                    {label}
                   </th>
                 ))}
               </tr>
@@ -148,31 +236,32 @@ export function ActivityLogTab() {
               {data.items.map((row) => (
                 <tr key={row.id}>
                   <td>
-                    {new Date(row.createdAt).toLocaleString(i18n.language)}
+                    <LogTime value={row.createdAt} />
                   </td>
-                  <td>{lookup.account(row.actorUserId, true)}</td>
+                  <td className="min-w-48 font-semibold">
+                    {lookup.name(row.actorUserId)}
+                  </td>
                   <td>
-                    {row.entityType === 'REVIEW_CASE'
-                      ? lookup.record(row.entityId)
-                      : row.entityType === 'USER'
-                        ? lookup.account(row.entityId)
-                        : (entities[row.entityType] ??
-                          t('logLookup.otherEntity'))}
+                    <StatusBadge
+                      status={{
+                        label: actionName(row),
+                        tone: actionTone(row.action),
+                      }}
+                      showIndicator={false}
+                      className="font-medium whitespace-normal"
+                    />
                   </td>
-                  <td>{actions[row.action] ?? t('logLookup.other')}</td>
-                  <td>
-                    {Object.entries(row.detail ?? {})
-                      .filter(
-                        ([key, item]) =>
-                          !key.toLowerCase().endsWith('id') &&
-                          !/[a-f0-9]{8}-[a-f0-9-]{27}|[a-f0-9]{32}/i.test(
-                            String(item)
-                          )
-                      )
-                      .map(([key, item]) => `${key}: ${item ?? '—'}`)
-                      .join(' · ') || '—'}
+                  <td>{result(row)}</td>
+                  <td className="w-px">
+                    <button
+                      type="button"
+                      className="bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 font-semibold whitespace-nowrap transition-colors"
+                      onClick={() => select(row)}
+                    >
+                      <Search size={16} />
+                      {t('authLog.inspect')}
+                    </button>
                   </td>
-                  <td>{row.service}</td>
                 </tr>
               ))}
             </tbody>
@@ -184,6 +273,57 @@ export function ActivityLogTab() {
             onPageChange={setPage}
           />
         </div>
+      )}
+
+      {selected && (
+        <Modal
+          title={labels.title}
+          onClose={() => select(undefined)}
+          footer={
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => select(undefined)}
+            >
+              {t('authLog.close')}
+            </button>
+          }
+        >
+          <div className="border-border-subtle rounded-xl border p-4">
+            <div className="flex items-center gap-3">
+              <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-full">
+                <UserRound size={20} />
+              </span>
+              <div className="min-w-0 wrap-anywhere">
+                {lookup.account(selected.actorUserId)}
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+              <span className="font-semibold">{actionName(selected)}</span>
+              {!!selected.detail?.result && result(selected)}
+            </div>
+          </div>
+          <div className="text-fg-muted my-4 flex items-center gap-2 text-sm tabular-nums">
+            <Clock3 size={16} />
+            {new Date(selected.createdAt).toLocaleString(i18n.language)}
+          </div>
+          <dl className="divide-border-subtle divide-y text-sm">
+            {[
+              [labels.currentRoles, lookup.roles(selected.actorUserId) || '—'],
+              [labels.entity, target(selected)],
+              [labels.service, labels[selected.service] ?? labels.other],
+              ...details(selected),
+            ].map(([label, value]) => (
+              <div
+                key={String(label)}
+                className="grid gap-1 py-3 sm:grid-cols-[40%_1fr]"
+              >
+                <dt className="text-fg-muted">{label}</dt>
+                <dd className="min-w-0 font-medium wrap-anywhere">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        </Modal>
       )}
     </>
   )
