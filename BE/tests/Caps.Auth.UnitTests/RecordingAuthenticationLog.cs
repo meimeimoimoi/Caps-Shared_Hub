@@ -15,14 +15,15 @@ internal sealed class RecordingAuthenticationLog : IAuthenticationLog
         string? reasonCode = null
     ) => Entries.Add((eventType, userId, reasonCode));
 
-    public Task RecordFailedLoginAsync(
+    public Task RecordFailureAsync(
         Guid? userId,
         string authMethod,
         string reasonCode,
-        CancellationToken ct
+        CancellationToken ct,
+        string eventType = "LOGIN_FAILED"
     )
     {
-        Entries.Add(("LOGIN_FAILED", userId, reasonCode));
+        Entries.Add((eventType, userId, reasonCode));
         return Task.CompletedTask;
     }
 }

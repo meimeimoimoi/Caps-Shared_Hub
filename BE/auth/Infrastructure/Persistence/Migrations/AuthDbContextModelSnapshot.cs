@@ -289,6 +289,10 @@ namespace auth.Migrations
                     b.Property<Guid>("FirstAdmin")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Method")
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
                     b.Property<Guid?>("SecondAdmin")
                         .HasColumnType("uuid");
 
@@ -303,6 +307,41 @@ namespace auth.Migrations
                     b.HasIndex("UserId", "ExpiresAt");
 
                     b.ToTable("staff_recovery", "identity");
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Sessions.StaffRecoveryRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool?>("Approved")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTimeOffset>("RequestedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("\"ReviewedAt\" IS NULL");
+
+                    b.ToTable("staff_recovery_request", "identity");
                 });
 
             modelBuilder.Entity("Caps.Auth.Domain.Users.LegalAcceptance", b =>
@@ -711,6 +750,10 @@ namespace auth.Migrations
 
                     b.HasIndex("RoleId");
 
+                    b.HasIndex(new[] { "RoleId" }, "ux_single_system_admin")
+                        .IsUnique()
+                        .HasFilter("role_id = '10000000-0000-0000-0000-000000000005'");
+
                     b.ToTable("user_roles", "identity");
                 });
 
@@ -908,6 +951,15 @@ namespace auth.Migrations
                 });
 
             modelBuilder.Entity("Caps.Auth.Domain.Sessions.StaffRecovery", b =>
+                {
+                    b.HasOne("Caps.Auth.Domain.Users.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Caps.Auth.Domain.Sessions.StaffRecoveryRequest", b =>
                 {
                     b.HasOne("Caps.Auth.Domain.Users.User", null)
                         .WithMany()

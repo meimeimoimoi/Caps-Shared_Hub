@@ -44,7 +44,7 @@ public sealed class LoginHandler(
         catch (AppException error)
         {
             // The failed request rolls back, so this entry is saved on its own; the client still gets the generic error
-            await authenticationLog.RecordFailedLoginAsync(
+            await authenticationLog.RecordFailureAsync(
                 userId,
                 AuthenticationLog.Methods.Password,
                 reason ?? error.Code,

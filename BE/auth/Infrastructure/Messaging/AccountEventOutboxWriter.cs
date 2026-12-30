@@ -55,14 +55,26 @@ public sealed class AccountEventOutboxWriter(AuthDbContext db, TimeProvider cloc
         );
     }
 
-    public void StaffRecoveryNotice(User user, bool approved)
+    public void StaffRecoveryNotice(
+        User user,
+        bool approved,
+        bool rejected = false,
+        User? requester = null,
+        string? role = null,
+        string? reason = null
+    )
     {
         var message = new StaffPasskeyRecoveryNoticeEvent(
             UuidV7.NewGuid(),
             user.Id,
             user.Email,
             approved,
-            clock.GetUtcNow()
+            clock.GetUtcNow(),
+            rejected,
+            requester?.FullName,
+            requester?.Email,
+            role,
+            reason
         );
         db.AccountEventOutbox.Add(
             new AccountEventOutbox

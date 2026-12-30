@@ -98,6 +98,9 @@ Browser (FE :5173) → Gateway (:5190) → Auth (:5194) → Postgres (schema aut
 
 ## 🚀 Khởi chạy nhanh
 
+> [!IMPORTANT]
+> **Shared Hub chỉ có một System Admin duy nhất**, kể cả trên local. Dùng cùng tài khoản khi đăng ký passkey dự phòng trên thiết bị khác. Không tạo thêm System Admin để xử lý mất khóa. Admin khôi phục bằng mã dự phòng dùng một lần và OTP email. Staff cần Admin duyệt và OTP email của chính mình.
+
 ### 1️⃣ Hạ tầng
 
 ```powershell
@@ -212,6 +215,13 @@ python -m pytest tests -q
   Điều/Khoản cho file upload. Cấu hình `INTERNAL_API_KEY` xem [BE/ingestion/README.md](BE/ingestion/README.md).
 
 ---
+
+### Khôi phục khóa truy cập
+
+- **Nhân viên** — Admin xác minh danh tính trước khi duyệt trong Tài khoản. Duyệt sẽ thu hồi ngay các khóa và phiên cũ. Nhân viên đăng nhập lại, nhập OTP và đăng ký khóa trong 15 phút. Nếu hết hạn, Admin duyệt lại.
+- **System Admin** — Trong Tài khoản, xác minh bằng khóa hiện có và chọn **Tạo mã dự phòng mới**. Cất mã ngoài thiết bị, giữ bí mật và tạo lại trước khi hết hạn một năm. Cấp lại vô hiệu hóa mã cũ. Khi mất thiết bị, chọn **Mất thiết bị? Dùng mã dự phòng**, nhập mã và OTP email. Sau khi đăng ký thành công, đăng nhập lại, tạo mã dự phòng mới và thêm thiết bị thứ hai.
+- **Chỉ cho tài khoản demo local** — Nếu chưa từng cấp mã, người vận hành DB chạy `BE/scripts/issue-local-admin-recovery.ps1` trong PowerShell trên máy Windows chạy Auth Development. Thêm `-Show` trong cùng tài khoản Windows để xem mã tạm 30 phút. Tệp mã hóa bằng DPAPI nằm trong LocalAppData. Sau khi dùng thành công hoặc đã cấp mã thường, công cụ không cấp lại. Không dùng trên production.
+- Nếu mất cả khóa lẫn mã dự phòng ngoài môi trường demo, không có đường tự khôi phục bằng email đơn thuần.
 
 ## 📐 Quy ước team
 

@@ -40,7 +40,7 @@ public sealed class GoogleLoginHandler(
         catch (AppException error)
         {
             // The failed request rolls back, so this entry is saved on its own
-            await authenticationLog.RecordFailedLoginAsync(
+            await authenticationLog.RecordFailureAsync(
                 userId,
                 AuthenticationLog.Methods.Google,
                 error.Code,

@@ -23,6 +23,8 @@ public sealed class AuthenticationLogTests
         Assert.Equal("SUCCESS", mapped.Result);
         Assert.Equal(65535, valid.SourcePort);
         Assert.Equal("FAILURE", valid.Result);
+        Assert.Equal("FAILURE", Entry(AuthenticationLog.Events.PasskeyFailed, null, null).Result);
+        Assert.Equal("SUCCESS", Entry(AuthenticationLog.Events.PasskeyVerified, null, null).Result);
         Assert.Null(Entry("LOGOUT", null, 70000).SourcePort);
     }
 

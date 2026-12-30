@@ -190,8 +190,14 @@ public sealed class GoogleLoginHandlerTests
 
         public void Appealed(User user) => throw new NotSupportedException();
 
-        public void StaffRecoveryNotice(User user, bool approved) =>
-            throw new NotSupportedException();
+        public void StaffRecoveryNotice(
+            User user,
+            bool approved,
+            bool rejected = false,
+            User? requester = null,
+            string? role = null,
+            string? reason = null
+        ) => throw new NotSupportedException();
     }
 
     private sealed class FakeUnitOfWork : IUnitOfWork, ITransaction

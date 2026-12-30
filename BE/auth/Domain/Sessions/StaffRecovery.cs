@@ -1,6 +1,6 @@
 namespace Caps.Auth.Domain.Sessions;
 
-/// <summary>Two-person authorization for one short-lived staff re-enrollment.</summary>
+/// <summary>Single-use authorization for a replacement staff passkey.</summary>
 public sealed class StaffRecovery
 {
     private StaffRecovery() { }
@@ -13,27 +13,49 @@ public sealed class StaffRecovery
     public DateTimeOffset? UsedAt { get; private set; }
     public string? CodeHash { get; private set; }
 
-    /// <summary>Records a recovery decision pending a second administrator.</summary>
-    public static StaffRecovery Request(Guid user, Guid admin, DateTimeOffset now) =>
-        new()
+    public string? Method { get; private set; }
+    public const string Staff = "STAFF";
+    public const string Backup = "BACKUP";
+    public const string Local = "LOCAL";
+
+    public static StaffRecovery Request(Guid user, Guid admin, DateTimeOffset now)
+    {
+        if (user == admin || admin == Guid.Empty || user == Guid.Empty)
+            throw new ArgumentException("An independent administrator is required.");
+        return new()
         {
             Id = Guid.NewGuid(),
             UserId = user,
             FirstAdmin = admin,
+            Method = Staff,
             ExpiresAt = now.AddMinutes(15),
         };
-
-    /// <summary>Approves recovery only when the second administrator is independent.</summary>
-    public bool Approve(Guid admin, string codeHash, DateTimeOffset now)
-    {
-        if (admin == UserId || admin == FirstAdmin || SecondAdmin is not null || ExpiresAt <= now)
-        {
-            return false;
-        }
-        SecondAdmin = admin;
-        CodeHash = codeHash;
-        return true;
     }
+
+    public static StaffRecovery Issue(Guid admin, string hash, DateTimeOffset now)
+    {
+        if (admin == Guid.Empty || hash.Length != 64 || !hash.All(char.IsAsciiHexDigit))
+            throw new ArgumentException("Invalid backup credential.");
+        return new()
+        {
+            Id = Guid.NewGuid(),
+            UserId = admin,
+            FirstAdmin = admin,
+            Method = Backup,
+            CodeHash = hash,
+            ExpiresAt = now.AddYears(1),
+        };
+    }
+
+    public bool CanUse(bool systemAdmin, DateTimeOffset now) =>
+        UsedAt is null
+        && ExpiresAt > now
+        && SecondAdmin is null
+        && (
+            systemAdmin
+                ? Method is Backup or Local && FirstAdmin == UserId && CodeHash != null
+                : Method == Staff && FirstAdmin != UserId && CodeHash == null
+        );
 
     /// <summary>Marks the approved recovery as consumed.</summary>
     public void Consume(DateTimeOffset now)

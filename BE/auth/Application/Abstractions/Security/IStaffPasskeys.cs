@@ -1,18 +1,24 @@
 using System.Security.Claims;
 using System.Text.Json;
+using Caps.Auth.Application.DTOs.Responses;
 
 namespace Caps.Auth.Application.Abstractions.Security;
 
 /// <summary>Options from a browser-bound WebAuthn challenge.</summary>
 public sealed record StaffChallenge(string Id, JsonElement Options);
 
+/// <summary>Returns an action proof or a replacement session after staff verification.</summary>
+public sealed record StaffCompletion(string? Proof = null, SessionResult? Replacement = null);
+
 /// <summary>Identifies a staff account and its current passkey recovery request status.</summary>
 public sealed record RecoveryCandidate(
     Guid Id,
     string Name,
     string Email,
-    Guid? RequestId,
-    bool Waiting
+    Guid RequestId,
+    string Role,
+    string Reason,
+    DateTimeOffset RequestedAt
 );
 
 /// <summary>Staff credential enrollment, sign-in, action approval and recovery.</summary>
@@ -29,12 +35,14 @@ public interface IStaffPasskeys
         string? fingerprint,
         CancellationToken ct
     );
-    Task<string?> FinishAsync(
+    Task<StaffCompletion> FinishAsync(
         ClaimsPrincipal actor,
         string challenge,
         JsonElement response,
         CancellationToken ct
     );
-    Task<Guid> RequestRecoveryAsync(Guid target, Guid actor, CancellationToken ct);
-    Task<string> ApproveRecoveryAsync(Guid target, Guid actor, Guid request, CancellationToken ct);
+    Task<string> MyRecoveryAsync(ClaimsPrincipal actor, CancellationToken ct);
+    Task<string> SubmitRecoveryAsync(ClaimsPrincipal actor, string reason, CancellationToken ct);
+    Task<Guid> ReviewRecoveryAsync(Guid requestId, Guid actor, bool approve, CancellationToken ct);
+    Task<string> IssueBackupAsync(Guid actor, CancellationToken ct);
 }

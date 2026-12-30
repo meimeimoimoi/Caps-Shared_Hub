@@ -1,11 +1,12 @@
-using System.Text.Encodings.Web;
 using Caps.Contracts;
 using Caps.Notification.Data;
 using Caps.Notification.Email;
 using Caps.Notification.Entities;
+using Caps.Notification.Features.AuthEmails;
 using Caps.Notification.Features.Realtime;
 using MassTransit;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace Caps.Notification.Features.Accounts;
 
@@ -13,6 +14,7 @@ namespace Caps.Notification.Features.Accounts;
 public sealed class StaffPasskeyRecoveryNoticeConsumer(
     NotificationDbContext db,
     IEmailSender sender,
+    IOptions<AppLinkOptions> links,
     TimeProvider clock,
     NotificationPush push
 ) : IConsumer<StaffPasskeyRecoveryNoticeEvent>
@@ -27,7 +29,9 @@ public sealed class StaffPasskeyRecoveryNoticeConsumer(
         var notification = UserNotification.Create(
             notice.UserId,
             notice.Id,
-            notice.Approved ? Approved : Requested,
+            notice.Rejected ? "STAFF_PASSKEY_RECOVERY_REJECTED"
+                : notice.Approved ? Approved
+                : Requested,
             "{}",
             notice.OccurredAt
         );
@@ -53,21 +57,14 @@ public sealed class StaffPasskeyRecoveryNoticeConsumer(
             .SingleAsync(ct);
         if (row.EmailSentAt is null)
         {
-            var subject = notice.Approved
-                ? "Đã duyệt phục hồi passkey – Shared Hub"
-                : "Có yêu cầu phục hồi passkey – Shared Hub";
-            var body = notice.Approved
-                ? "Yêu cầu phục hồi passkey cho tài khoản staff của bạn đã được duyệt. Passkey và phiên đăng nhập cũ đã bị thu hồi. Liên hệ System Admin qua kênh nội bộ đã xác minh để đăng ký lại thiết bị."
-                : "Một System Admin đã tạo yêu cầu phục hồi passkey cho tài khoản staff của bạn. Yêu cầu đang chờ người thứ hai duyệt.";
-            const string help =
-                "Nếu bạn không yêu cầu việc này, hãy liên hệ người phụ trách bảo mật của Shared Hub qua kênh nội bộ.";
+            var content = AuthEmailTemplate.BuildRecoveryNotice(notice, links.Value);
             await sender.SendAsync(
                 new EmailMessage(
                     notice.Email,
-                    subject,
-                    $"{body}\n\n{help}",
-                    $"<p>{HtmlEncoder.Default.Encode(body)}</p><p>{HtmlEncoder.Default.Encode(help)}</p>",
-                    []
+                    content.Subject,
+                    content.Text,
+                    content.Html,
+                    [EmailAssets.Logo]
                 ),
                 ct
             );

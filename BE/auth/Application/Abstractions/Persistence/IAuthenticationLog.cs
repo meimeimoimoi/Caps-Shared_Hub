@@ -13,13 +13,14 @@ public interface IAuthenticationLog
     );
 
     /// <summary>
-    /// Saves a failed sign-in on its own, so it survives the rollback of the failed request. A storage error is
+    /// Saves a failed authentication attempt on its own, so it survives the rollback of the failed request. A storage error is
     /// logged and swallowed: the caller's own error still reaches the client.
     /// </summary>
-    Task RecordFailedLoginAsync(
+    Task RecordFailureAsync(
         Guid? userId,
         string authMethod,
         string reasonCode,
-        CancellationToken ct
+        CancellationToken ct,
+        string eventType = "LOGIN_FAILED"
     );
 }

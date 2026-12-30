@@ -58,5 +58,10 @@ public sealed record StaffPasskeyRecoveryNoticeEvent(
     Guid UserId,
     string Email,
     bool Approved,
-    DateTimeOffset OccurredAt
+    DateTimeOffset OccurredAt,
+    bool Rejected = false,
+    string? StaffName = null,
+    string? StaffEmail = null,
+    string? StaffRole = null,
+    string? Reason = null
 );

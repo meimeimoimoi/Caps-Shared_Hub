@@ -32,20 +32,15 @@ public sealed class AuthenticationLogWriter(
             Entry(eventType, userId, authMethod, sessionReference, reasonCode)
         );
 
-    public async Task RecordFailedLoginAsync(
+    public async Task RecordFailureAsync(
         Guid? userId,
         string authMethod,
         string reasonCode,
-        CancellationToken ct
+        CancellationToken ct,
+        string eventType = "LOGIN_FAILED"
     )
     {
-        var entry = Entry(
-            AuthenticationLog.Events.LoginFailed,
-            userId,
-            authMethod,
-            null,
-            reasonCode
-        );
+        var entry = Entry(eventType, userId, authMethod, null, reasonCode);
         try
         {
             // A fresh context: the request's own context may hold changes that must not be saved
@@ -58,7 +53,7 @@ public sealed class AuthenticationLogWriter(
         {
             logger.LogError(
                 error,
-                "Failed sign-in could not be written to the authentication log."
+                "Failed authentication attempt could not be written to the authentication log."
             );
         }
     }

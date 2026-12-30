@@ -4,7 +4,7 @@ using Caps.Common.Domain;
 namespace Caps.Auth.Domain.Sessions;
 
 /// <summary>
-/// One sign-in, failed sign-in, sign-out or session revocation (FIX-06 item 08, ND 333/2026). Never holds a
+/// One authentication or recovery event (FIX-06 item 08, ND 333/2026). Never holds a
 /// password, code, token or the email typed in a failed attempt. Kept 12 calendar months from OccurredAt.
 /// </summary>
 public sealed class AuthenticationLog
@@ -61,7 +61,9 @@ public sealed class AuthenticationLog
                 : ipAddress,
             SourcePort = !byAdmin && sourcePort is >= 1 and <= 65535 ? sourcePort : null,
             CorrelationId = correlationId is { Length: > 0 and <= 128 } ? correlationId : null,
-            Result = eventType == Events.LoginFailed ? Results.Failure : Results.Success,
+            Result = eventType is Events.LoginFailed or Events.PasskeyFailed
+                ? Results.Failure
+                : Results.Success,
             OccurredAt = now,
         };
     }
@@ -72,13 +74,21 @@ public sealed class AuthenticationLog
     /// <summary>What happened.</summary>
     public static class Events
     {
+        public const string PasskeyRegistered = "PASSKEY_REGISTERED";
+        public const string PasskeyVerified = "PASSKEY_VERIFIED";
+        public const string PasskeyFailed = "PASSKEY_FAILED";
+        public const string PasskeyRevoked = "PASSKEY_REVOKED";
+        public const string PasskeyRecovered = "PASSKEY_RECOVERED";
+        public const string BackupIssued = "BACKUP_ISSUED";
+        public const string BackupUsed = "BACKUP_USED";
+        public const string BackupReplaced = "BACKUP_REPLACED";
         public const string LoginSucceeded = "LOGIN_SUCCEEDED";
         public const string LoginFailed = "LOGIN_FAILED";
         public const string Logout = "LOGOUT";
         public const string SessionRevoked = "SESSION_REVOKED";
     }
 
-    /// <summary>Whether it succeeded; only a failed sign-in is a failure.</summary>
+    /// <summary>Whether the authentication event succeeded.</summary>
     public static class Results
     {
         public const string Success = "SUCCESS";
@@ -88,6 +98,8 @@ public sealed class AuthenticationLog
     /// <summary>How the user signed in.</summary>
     public static class Methods
     {
+        public const string Passkey = "PASSKEY";
+        public const string Backup = "BACKUP";
         public const string Password = "PASSWORD";
         public const string Google = "GOOGLE";
     }

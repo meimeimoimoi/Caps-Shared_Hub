@@ -21,6 +21,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
     public DbSet<RolePermission> RolePermissions => Set<RolePermission>();
     public DbSet<AuthRefreshToken> RefreshTokens => Set<AuthRefreshToken>();
     public DbSet<StaffCredential> StaffCredentials => Set<StaffCredential>();
+    public DbSet<StaffRecoveryRequest> RecoveryRequests => Set<StaffRecoveryRequest>();
     public DbSet<StaffRecovery> StaffRecoveries => Set<StaffRecovery>();
     public DbSet<VerificationToken> VerificationTokens => Set<VerificationToken>();
     public DbSet<BusinessProfile> BusinessProfiles => Set<BusinessProfile>();
@@ -250,6 +251,10 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
         modelBuilder.Entity<UserRole>(e =>
         {
             e.ToTable("user_roles");
+            e.HasIndex(x => x.RoleId);
+            e.HasIndex(x => x.RoleId, "ux_single_system_admin")
+                .IsUnique()
+                .HasFilter("role_id = '10000000-0000-0000-0000-000000000005'");
             e.HasKey(x => new { x.UserId, x.RoleId });
             e.Property(x => x.UserId).HasColumnName("user_id");
             e.Property(x => x.RoleId).HasColumnName("role_id");
@@ -343,9 +348,19 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
             e.HasIndex(x => x.UserId);
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
         });
+        modelBuilder.Entity<StaffRecoveryRequest>(e =>
+        {
+            e.ToTable("staff_recovery_request");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Reason).HasMaxLength(16);
+            e.HasIndex(x => x.UserId).IsUnique().HasFilter("\"ReviewedAt\" IS NULL");
+            e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
+        });
+
         modelBuilder.Entity<StaffRecovery>(e =>
         {
             e.ToTable("staff_recovery");
+            e.Property(x => x.Method).HasMaxLength(16);
             e.HasKey(x => x.Id);
             e.HasIndex(x => new { x.UserId, x.ExpiresAt });
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId);
