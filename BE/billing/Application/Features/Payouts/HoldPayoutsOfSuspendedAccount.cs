@@ -34,6 +34,10 @@ public sealed class HoldPayoutsOfSuspendedAccountHandler(
         CancellationToken ct
     )
     {
+        // An announced lock is neither a lock nor a lift: the account still works and its money is held only once
+        // the lock takes effect (SUSPENDED)
+        if (command.Status == "LOCK_SCHEDULED")
+            return 0;
         if (command.Status != "SUSPENDED")
         {
             await accounts.LiftAsync(command.UserId, command.ChangedAt, ct);
