@@ -80,13 +80,14 @@ export default function AdminDashboardPage() {
     () => true
   )
   const [slow, setSlow] = useState(false)
+  // The warning ends with the fetch: the cleanup runs when fetching turns false
   useEffect(() => {
-    if (!fetching) {
-      setSlow(false)
-      return
-    }
+    if (!fetching) return
     const timer = window.setTimeout(() => setSlow(true), 8000)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      setSlow(false)
+    }
   }, [fetching])
   const refresh = () => {
     setNow(Date.now())

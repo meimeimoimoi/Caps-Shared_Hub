@@ -1001,6 +1001,12 @@ export function ExpertLiveCase({
   useEffect(() => {
     if (status && !EDITING_STATUSES.includes(status)) clearDrafts(caseId)
   }, [status, caseId])
+  // Current time kept in state and refreshed every minute, never read during render
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
   const [exitMode, setExitMode] = useState<
     'decline' | 'withdraw' | 'return' | null
   >(null)
@@ -1092,16 +1098,13 @@ export function ExpertLiveCase({
   const returnUntil = dto.acceptedAt
     ? new Date(new Date(dto.acceptedAt).getTime() + 2 * 3_600_000)
     : null
-  const canReturn =
-    canWithdraw && !!returnUntil && returnUntil.getTime() > Date.now()
+  const canReturn = canWithdraw && !!returnUntil && returnUntil.getTime() > now
   // Reporting after the notice deadline counts as not delivered; an open question has stopped the clock when asked
   const reportedLate =
     !!dto.noticeDeadline &&
     new Date(
       open?.createdAt ??
-        (canWithdraw
-          ? Date.now()
-          : (dto.settlement?.settledAt ?? dto.updatedAt))
+        (canWithdraw ? now : (dto.settlement?.settledAt ?? dto.updatedAt))
     ).getTime() > new Date(dto.noticeDeadline).getTime()
   const returned = returnOf(dto.declineReason)
   const contractVersion = dto.agreedContractVersion ?? SERVICE_CONTRACT_VERSION
@@ -1139,7 +1142,7 @@ export function ExpertLiveCase({
     })
   const deliveryUrgent =
     !!view.due?.delivery &&
-    new Date(view.due.delivery).getTime() - Date.now() < URGENT_MS
+    new Date(view.due.delivery).getTime() - now < URGENT_MS
 
   const headerDeadline = view.due?.response
     ? { at: view.due.response, label: t('live.expert.responseDue') }
@@ -1154,7 +1157,8 @@ export function ExpertLiveCase({
     dto.status === 'DISPUTED' &&
     dispute &&
     !dispute.expertStatement &&
-    new Date(dispute.statementDueBy).getTime() > Date.now()
+    new Date(dispute.statementDueBy).getTime() > now
+  const decisionLate = !!dispute && new Date(dispute.decideBy).getTime() < now
   const evidenceDeadline = dispute?.extended
     ? dispute.decideBy
     : dispute?.statementDueBy
@@ -1973,7 +1977,7 @@ export function ExpertLiveCase({
                 </div>
                 {dto.status === 'DISPUTED' && (
                   <CaseStatusNotice>
-                    {new Date(dispute.decideBy).getTime() < Date.now()
+                    {decisionLate
                       ? t('live.expert.decisionLate')
                       : t('expertDetail.dispute.waitDecision', {
                           at: f.at(dispute.decideBy),
