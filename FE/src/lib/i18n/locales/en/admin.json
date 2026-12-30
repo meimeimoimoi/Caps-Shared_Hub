@@ -162,6 +162,7 @@
     }
   },
   "authLog": {
+    "searchAccount": "Search by name or email",
     "editReason": "Edit reason",
     "missingValue": "Not recorded",
     "noAccess": "Your account does not have permission to view access details.",
@@ -281,6 +282,23 @@
     "service": "Service"
   },
   "sensitiveAudit": {
+    "assigned": "Assigned cases",
+    "allTime": "All",
+    "today": "Today",
+    "week": "7 days",
+    "month": "30 days",
+    "chooseCase": "Select a case",
+    "showHistory": "View access history",
+    "verifyAccess": "Passkey verification was not completed. Verify again to view access history.",
+    "verifyAgain": "Verify again",
+    "lookupDenied": "You can only review open disputes assigned to you. Check the case assignment and your access permissions.",
+    "noneAssigned": "You have no assigned open disputes.",
+    "openDisputes": "View disputes",
+    "denied": "You do not have audit access or the case is outside your assigned scope.",
+    "dates": "Filter by date",
+    "loadFailed": "Could not load assigned cases.",
+    "scopeHint": "Only access to your assigned open disputes is available. Each lookup is logged.",
+
     "start": "Choose a case or account and the purpose of this search.",
     "retrySearch": "Retry",
     "alert": "Alert ID",
@@ -291,7 +309,8 @@
     "identifier": "Identifier",
     "search": "Search",
     "loading": "Searching",
-    "unavailable": "Unable to search. Check your assignment and verify your identity.",
+    "serviceUnavailable": "The audit service is temporarily unavailable. Try again in a few minutes.",
+    "unavailable": "Could not load access history. Please try again.",
     "empty": "No access records found.",
     "time": "Time",
     "access": "Access",
@@ -2514,7 +2533,8 @@
     "release": "Return to queue",
     "released": "Returned to the queue",
     "releaseNext": "The review returns to the queue for another reviewer to claim.",
-    "releaseUnsaved": "Unconfirmed assessments and notes are not saved to the application. Previously recorded results remain unchanged.",
+    "releaseUnsaved": "You’ll lose any unconfirmed assessments and notes.",
+    "releaseSaved": "Confirmed results will stay on the application.",
     "heldBy": "{{holder}} is working on this",
     "someone": "another reviewer",
     "helpLabel": "About claiming reviews",
@@ -2531,7 +2551,7 @@
       "REVIEW_NOT_CLAIMED": "You no longer hold this review (the hold expired or it was handed on). Reloaded the review.",
       "failed": "That did not work. Please try again."
     },
-    "releaseConfirm": "Release this review? Unsubmitted results are not kept.",
+    "releaseConfirm": "Return this review to the queue?",
     "releaseCancel": "Keep"
   },
   "assignments": {

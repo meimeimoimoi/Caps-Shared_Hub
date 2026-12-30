@@ -162,6 +162,7 @@
     }
   },
   "authLog": {
+    "searchAccount": "Tìm theo tên hoặc email",
     "editReason": "Sửa lý do",
     "missingValue": "Chưa ghi nhận",
     "noAccess": "Tài khoản của bạn chưa được cấp quyền xem chi tiết truy cập.",
@@ -281,6 +282,23 @@
     "service": "Dịch vụ"
   },
   "sensitiveAudit": {
+    "assigned": "Hồ sơ được giao",
+    "allTime": "Tất cả",
+    "today": "Hôm nay",
+    "week": "7 ngày",
+    "month": "30 ngày",
+    "chooseCase": "Chọn hồ sơ",
+    "showHistory": "Xem lịch sử truy cập",
+    "verifyAccess": "Xác minh bằng khóa truy cập chưa hoàn tất. Hãy xác minh lại để xem lịch sử truy cập.",
+    "verifyAgain": "Xác minh lại",
+    "lookupDenied": "Bạn chỉ có thể tra cứu hồ sơ tranh chấp đang mở được giao cho mình. Hãy kiểm tra lại hồ sơ và quyền truy cập.",
+    "noneAssigned": "Bạn chưa được giao hồ sơ tranh chấp nào đang mở.",
+    "openDisputes": "Xem khiếu nại",
+    "denied": "Bạn chưa được cấp quyền tra cứu hoặc hồ sơ nằm ngoài phạm vi được giao.",
+    "dates": "Lọc theo thời gian",
+    "loadFailed": "Không tải được danh sách hồ sơ được giao.",
+    "scopeHint": "Chỉ tra cứu được lượt truy cập các hồ sơ tranh chấp đang mở được giao cho bạn. Mỗi lần tra cứu đều được ghi nhật ký.",
+
     "start": "Chọn hồ sơ hoặc người truy cập và mục đích tra cứu.",
     "retrySearch": "Thử lại",
     "alert": "Mã cảnh báo",
@@ -291,7 +309,8 @@
     "identifier": "Mã định danh",
     "search": "Tra cứu",
     "loading": "Đang tra cứu",
-    "unavailable": "Chưa thể tra cứu. Hãy kiểm tra quyền được giao và xác minh danh tính.",
+    "serviceUnavailable": "Dịch vụ tra cứu tạm thời chưa sẵn sàng. Vui lòng thử lại sau ít phút.",
+    "unavailable": "Không thể tải lịch sử truy cập. Vui lòng thử lại.",
     "empty": "Không tìm thấy lượt truy cập.",
     "time": "Thời điểm",
     "access": "Nội dung truy cập",
@@ -2503,7 +2522,8 @@
     "release": "Trả về hàng chờ",
     "released": "Đã trả hồ sơ về hàng chờ",
     "releaseNext": "Hồ sơ trở về hàng chờ để người khác nhận xử lý.",
-    "releaseUnsaved": "Đánh giá và ghi chú chưa xác nhận không được lưu vào hồ sơ. Kết quả đã ghi nhận vẫn được giữ nguyên.",
+    "releaseUnsaved": "Bạn sẽ mất các đánh giá và ghi chú chưa xác nhận.",
+    "releaseSaved": "Các kết quả đã xác nhận vẫn được lưu trong hồ sơ.",
     "heldBy": "{{holder}} đang xử lý",
     "someone": "một người đánh giá khác",
     "helpLabel": "Về việc nhận hồ sơ",
@@ -2520,7 +2540,7 @@
       "REVIEW_NOT_CLAIMED": "Bạn không còn giữ hồ sơ này (đã quá hạn hoặc đã chuyển cho người khác). Đã tải lại hồ sơ.",
       "failed": "Chưa thực hiện được. Vui lòng thử lại."
     },
-    "releaseConfirm": "Trả hồ sơ? Kết quả chưa gửi sẽ không được giữ.",
+    "releaseConfirm": "Trả hồ sơ về hàng chờ?",
     "releaseCancel": "Giữ lại"
   },
   "assignments": {

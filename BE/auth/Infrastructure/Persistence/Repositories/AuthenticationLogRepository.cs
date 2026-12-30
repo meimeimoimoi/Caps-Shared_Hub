@@ -17,10 +17,25 @@ public sealed class AuthenticationLogRepository(AuthDbContext db) : IAuthenticat
         DateTimeOffset? until,
         int page,
         int pageSize,
+        string? search,
         CancellationToken ct
     )
     {
         var query = db.AuthenticationLogs.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var pattern =
+                "%" + search.Replace("!", "!!").Replace("%", "!%").Replace("_", "!_") + "%";
+            query = query.Where(x =>
+                db.Users.Any(u =>
+                    u.Id == x.UserId
+                    && (
+                        EF.Functions.ILike(u.FullName, pattern, "!")
+                        || EF.Functions.ILike(u.Email, pattern, "!")
+                    )
+                )
+            );
+        }
         if (userId is { } user)
             query = query.Where(x => x.UserId == user);
         if (!string.IsNullOrWhiteSpace(eventType))

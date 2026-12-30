@@ -1,7 +1,7 @@
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import {
-  RotateCcw,
+  FilterX,
   Search,
   SearchX,
   RefreshCw,
@@ -30,9 +30,9 @@ export function LogSearch({ disabled }: { disabled?: boolean }) {
         type="reset"
         title={t('systemLog.reset')}
         aria-label={t('systemLog.reset')}
-        className="btn border-border-subtle hover:bg-sunken h-11 border"
+        className="bg-paper border-border-control text-fg-muted hover:border-accent hover:bg-accent hover:text-white inline-flex size-11 cursor-pointer items-center justify-center rounded-lg border transition-colors"
       >
-        <RotateCcw size={17} />
+        <FilterX size={19} aria-hidden="true" />
       </button>
       <button
         type="submit"

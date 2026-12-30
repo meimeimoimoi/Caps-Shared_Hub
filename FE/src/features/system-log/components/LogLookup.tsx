@@ -16,7 +16,8 @@ type Dispute = {
 }
 
 export function useLogLookup(
-  mode: 'account' | 'case' | 'scope' | 'alert' = 'account'
+  mode: 'account' | 'case' | 'scope' | 'alert' = 'account',
+  scoped = mode === 'scope'
 ) {
   const { t } = useTranslation('admin')
   const format = useFormatters()
@@ -36,22 +37,21 @@ export function useLogLookup(
     gcTime: 0,
   })
   const cases = useQuery({
-    queryKey: ['log-cases', mode, user?.id],
+    queryKey: ['log-cases', scoped ? 'scope' : mode, user?.id],
     enabled:
-      (mode === 'case' || mode === 'scope') &&
+      (mode === 'case' || scoped) &&
       hasAnyPermission(user, [Permission.DisputeResolve]),
     queryFn: async ({ signal }) => {
       const base = '/api/v1/admin/review-cases/disputes'
-      const scope =
-        mode === 'scope'
-          ? new Set(
-              (
-                await api.get<{ data: string[] }>(base + '/audit-scope', {
-                  signal,
-                })
-              ).data
-            )
-          : null
+      const scope = scoped
+        ? new Set(
+            (
+              await api.get<{ data: string[] }>(base + '/audit-scope', {
+                signal,
+              })
+            ).data
+          )
+        : null
       if (scope?.size === 0) return []
       const lists = await Promise.all(
         (scope ? [false] : [false, true]).map((closed) =>
@@ -185,6 +185,8 @@ export function useLogLookup(
         </>
       )
     },
+    records,
+    cases,
     record,
     field,
     account,

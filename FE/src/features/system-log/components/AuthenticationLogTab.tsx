@@ -1,22 +1,19 @@
 import { useLogLookup } from './LogLookup'
-import { cn } from '@/lib/utils'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 import { StatusBadge } from '@/components/ui/display/status-badge'
-import { Search } from 'lucide-react'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { Search, FilterX, ListFilter as FilterIcon } from 'lucide-react'
+import { ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import {
-  logField,
-  logFilters,
   logTable,
   LogHeader,
   LogTime,
-  LogSearch,
   LogState,
 } from '@/features/system-log/components/LogControls'
 import { useState } from 'react'
 import { LogDates } from './LogDates'
-import { logRange, type LogRange } from '../logRange'
-import { hashKey, useQuery } from '@tanstack/react-query'
+import type { LogRange } from '../logRange'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api } from '@/lib/api-client'
 
@@ -34,7 +31,6 @@ type Entry = {
   ipAddress: string | null
 }
 type Page = { items: Entry[]; page: number; pageSize: number; total: number }
-type Filter = LogRange & { userId?: string; eventType?: string }
 
 const EVENTS = [
   'LOGIN_SUCCEEDED',
@@ -61,18 +57,30 @@ export function AuthenticationLogTab() {
   const [selected, select] = useState<Entry>()
   const lookup = useLogLookup()
   const [eventType, setEventType] = useState('')
-  const [filter, setFilter] = useState<Filter>({})
+  const [text, setText] = useState('')
+  const search = useDebouncedValue(text.trim(), 300)
+  const [dateKey, resetDates] = useState(0)
+  const [range, setRange] = useState<LogRange | null>({})
+  const filter = {
+    ...range,
+    search: search || undefined,
+    eventType: eventType || undefined,
+  }
+  const ready = range !== null && search === text.trim()
+  const active = !!(text || eventType || !range || range.from || range.to)
   const [page, setPage] = useState(1)
   const watching = page === 1 && !selected
   const query = useQuery({
+    enabled: ready,
     refetchInterval: watching ? 5000 : false,
     refetchOnWindowFocus: watching ? 'always' : false,
     queryKey: ['authentication-logs', filter, page],
-    queryFn: async () =>
+    queryFn: async ({ signal }) =>
       (
         await api.get<{ data: Page }>(
           '/api/v1/admin/users/authentication-logs',
           {
+            signal,
             params: { ...filter, page },
           }
         )
@@ -101,50 +109,76 @@ export function AuthenticationLogTab() {
       }}
     />
   )
-  const data = query.data
+  const data = range ? query.data : undefined
 
   return (
     <>
       <LogHeader
         tab="authentication"
         busy={query.isFetching}
-        refresh={() => void query.refetch()}
+        refresh={ready ? () => void query.refetch() : undefined}
       />
-      <form
-        className={cn(logFilters, '2xl:grid-cols-[1.3fr_1fr_1fr_1fr_auto]')}
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (lookup.invalid) return
-          const next: Filter = {
-            ...logRange(event.currentTarget),
-            userId: lookup.id,
-            eventType: eventType || undefined,
-          }
-          if (page === 1 && hashKey([next]) === hashKey([filter]))
-            void query.refetch()
-          setFilter(next)
-          setPage(1)
-        }}
-      >
-        {lookup.field}
-        <CustomSelect
-          className={logField}
-          triggerClassName="h-11 bg-paper font-normal"
-          label={t('authLog.event')}
-          value={eventType}
-          onChange={setEventType}
-          options={[
-            { value: '', label: t('authLog.allEvents') },
-            ...EVENTS.map((value) => ({
-              value,
-              label: label('events', value),
-            })),
-          ]}
-        />
-        <LogDates />
-        <LogSearch disabled={lookup.invalid} />
-      </form>
-      {query.isPending && (
+
+      <div className="@container mb-5">
+        <div className="grid items-end gap-3 @xl:grid-cols-2 @min-[64rem]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+          <ListSearchInput
+            className="w-full"
+            placeholder={t('authLog.searchAccount')}
+            maxLength={256}
+            value={text}
+            onChange={(e) => {
+              setText(e.target.value)
+              setPage(1)
+            }}
+          />
+          <ListFilter
+            className="min-w-0 sm:w-full"
+            label={t('authLog.event')}
+            triggerLeading={
+              <FilterIcon size={14} className="text-text-muted" />
+            }
+            value={eventType}
+            onChange={(next) => {
+              setEventType(next)
+              setPage(1)
+            }}
+            options={[
+              { value: '', label: t('authLog.allEvents') },
+              ...EVENTS.map((value) => ({
+                value,
+                label: label('events', value),
+              })),
+            ]}
+          />
+
+          <LogDates
+            key={dateKey}
+            onRange={(next) => {
+              setRange(next)
+              setPage(1)
+            }}
+          />
+          {active && (
+            <button
+              type="button"
+              title={t('systemLog.reset')}
+              aria-label={t('systemLog.reset')}
+              className="bg-paper border-border-control text-fg-muted hover:border-accent hover:bg-accent hover:text-white border focus-visible:ring-accent inline-flex size-11 cursor-pointer items-center justify-center justify-self-end rounded-lg transition-colors focus-visible:ring-2 focus-visible:ring-offset-2"
+              onClick={() => {
+                setText('')
+                setEventType('')
+                setPage(1)
+                setRange({})
+                resetDates((k) => k + 1)
+              }}
+            >
+              <FilterX size={19} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </div>
+      {!range && <LogState message={t('logLookup.invalidRange')} />}
+      {!!range && query.isPending && (
         <LogState loading message={t('sensitiveAudit.loading')} />
       )}
       {query.isError && (

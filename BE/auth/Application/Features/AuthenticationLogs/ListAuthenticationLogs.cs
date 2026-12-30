@@ -11,7 +11,8 @@ public sealed record ListAuthenticationLogsQuery(
     DateTimeOffset? From,
     DateTimeOffset? To,
     int Page,
-    int PageSize
+    int PageSize,
+    string? Search = null
 );
 
 /// <summary>Returns masked addresses only; ports, session references and trace ids stay hidden.</summary>
@@ -33,6 +34,7 @@ public sealed class ListAuthenticationLogsHandler(IAuthenticationLogRepository l
             query.To,
             query.Page,
             query.PageSize,
+            query.Search,
             ct
         );
         return new(

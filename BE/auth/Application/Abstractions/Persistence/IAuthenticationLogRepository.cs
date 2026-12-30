@@ -15,6 +15,7 @@ public interface IAuthenticationLogRepository
         DateTimeOffset? until,
         int page,
         int pageSize,
+        string? search,
         CancellationToken ct
     );
 
