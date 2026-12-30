@@ -1433,9 +1433,28 @@ finally
     logLogin = await AuthPost("/api/v1/auth/login", new { email = logEmail, password });
     Bearer(logged, Access(logLogin.Json));
     var receipts = await ExpertCall(logged.GetAsync(holdPath));
+    // Both removed card images leave receipts alongside the submitted passport.
+    var versions =
+        receipts.Status == HttpStatusCode.OK
+            ? receipts.Json.GetProperty("data").EnumerateArray().ToArray()
+            : Array.Empty<JsonElement>();
     Check(
         receipts.Status == HttpStatusCode.OK
-            && receipts.Json.GetProperty("data").GetArrayLength() == 1
+            && versions.Length == 3
+            && versions.Any(v =>
+                v.GetProperty("documentId").GetGuid() == identityRows[0].GetProperty("id").GetGuid()
+                && v.GetProperty("kind").GetString() == "PASSPORT"
+                && (
+                    !v.TryGetProperty("erasedAt", out var erased)
+                    || erased.ValueKind == JsonValueKind.Null
+                )
+            )
+            && new[] { "IDENTITY_FRONT", "IDENTITY_BACK" }.All(kind =>
+                versions.Any(v =>
+                    v.GetProperty("kind").GetString() == kind
+                    && v.GetProperty("erasedAt").TryGetDateTimeOffset(out _)
+                )
+            )
             && !receipts.Json.ToString().Contains("storageKey", StringComparison.OrdinalIgnoreCase)
             && !receipts.Json.ToString().Contains("fileName", StringComparison.OrdinalIgnoreCase),
         "EV-01 hold lookup exposes only metadata to System Admin"
