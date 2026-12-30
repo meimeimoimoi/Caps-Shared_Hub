@@ -253,6 +253,45 @@ public sealed class TopupStatusTests
         Assert.Single(store.Escrows);
     }
 
+    // AUD-001 (2026-12-30): a second payment of a case was sent back whole, so more money on its link goes back too
+    [Fact]
+    public async Task More_money_on_a_second_payment_sent_back_whole_goes_back_once()
+    {
+        var caseId = Guid.NewGuid();
+        var store = new Store(CaseFee(caseId));
+        store.Escrows.Add(Escrow.Hold(Buyer, caseId, 50_000, Now));
+        store.Gateway.Report = new(OrderCode, 50_000, Paid: true);
+        await store.CheckPending();
+
+        store.Clock.Time = Now.AddMinutes(21);
+        store.Gateway.Report = new(OrderCode, 70_000, Paid: true);
+        await store.CheckPending(closed: true);
+        await store.CheckPending(closed: true);
+
+        Assert.Equal([50_000, 20_000], store.Payouts.Added.Select(x => x.Amount));
+        Assert.Empty(store.Ledger);
+    }
+
+    // The webhook's amount is one transfer; only the lookup's total paid credits the case (2026-12-30)
+    [Fact]
+    public async Task The_webhook_credits_what_payos_reports_paid_in_total()
+    {
+        var store = new Store(CaseFee(Guid.NewGuid()));
+        store.Gateway.Notice = new(OrderCode, 50_000, Paid: true);
+        store.Gateway.Report = new(OrderCode, 20_000, Paid: true);
+        await store.Webhook();
+        Assert.Empty(store.Escrows);
+
+        // PayOS unreachable: the notice is acknowledged and the pending check credits it later
+        store.Gateway.Report = null;
+        await store.Webhook();
+        Assert.Empty(store.Escrows);
+
+        store.Gateway.Report = new(OrderCode, 50_000, Paid: true);
+        await store.Webhook();
+        Assert.Equal(50_000, Assert.Single(store.Escrows).Amount);
+    }
+
     [Fact]
     public async Task An_unpaid_link_is_closed_so_payos_is_not_asked_forever()
     {
@@ -344,7 +383,9 @@ public sealed class TopupStatusTests
             return Task.FromResult(new PaymentLink("https://pay.test", "qr", "link", null));
         }
 
-        public PaymentNotice ReadNotice(string body) => throw new NotSupportedException();
+        public PaymentNotice? Notice { get; set; }
+
+        public PaymentNotice ReadNotice(string body) => Notice ?? throw new NotSupportedException();
     }
 
     private sealed class Store
@@ -383,6 +424,12 @@ public sealed class TopupStatusTests
                 CancellationToken.None
             );
         }
+
+        public Task Webhook() =>
+            new HandlePaymentNoticeHandler(Gateway, Crediting()).HandleAsync(
+                new("{}"),
+                CancellationToken.None
+            );
 
         public Task CheckPending(bool closed = false) =>
             new CheckPendingPaymentsHandler(this, Gateway, Crediting(), Clock).HandleAsync(
