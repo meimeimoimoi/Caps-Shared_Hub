@@ -5,7 +5,7 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Clock3, FilterX, Hand, RefreshCw, UserRound, X } from 'lucide-react'
+import { ArrowRight, Clock3, FilterX, Hand, Inbox, RefreshCw, SearchX, UserRound, X } from 'lucide-react'
 import { useReviewerQueue, type ReviewerStatusFilter } from '@/features/reviewer/useReviewerQueue'
 import { ReviewerStatusBadge } from '@/features/reviewer/ReviewerStatusBadge'
 import { ListToolbar, ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
@@ -146,7 +146,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
           </span>
         ) : undefined}
         actions={
-          <button type="button" disabled={isFetching} aria-busy={isFetching} onClick={() => void refresh()} className="btn btn-secondary">
+          <button type="button" disabled={isFetching} aria-busy={isFetching} onClick={() => void refresh()} className="btn btn-press btn-primary">
             <RefreshCw size={16} aria-hidden="true" className={isFetching ? 'animate-spin motion-reduce:animate-none' : ''} />
             {t('refresh')}
           </button>
@@ -164,7 +164,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
       )}
 
       {/* Keep the list separate from its search and filters. */}
-      <section aria-label={title} aria-busy={isFetching} className="space-y-4">
+      <section aria-label={title} aria-busy={isFetching} className="space-y-5">
         <div className="space-y-3">
           <ListToolbar className="gap-3">
             <ListSearchInput
@@ -173,7 +173,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder={t('search')}
-              className="w-full flex-none sm:w-80 lg:w-96"
+              className="min-w-0 w-full sm:min-w-60 sm:flex-1"
               endAction={query ? (
                 <button
                   type="button"
@@ -196,7 +196,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
                 options={CLAIM_FILTERS.map((value) => ({ value, label: t(value === 'MINE_OR_UNCLAIMED' ? 'mineOrUnclaimedCompact' : `claimFilters.${value}`) }))}
                 onChange={(value) => setClaimFilter(value as ClaimFilter)}
                 triggerLeading={<UserRound size={16} aria-hidden="true" className="text-text-muted" />}
-                className="min-w-0 sm:w-64 sm:shrink-0"
+                className="w-full sm:w-60 sm:shrink-0"
               />
             )}
             {!history && <ListFilter
@@ -204,7 +204,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
               value={status}
               options={(['ALL', 'PENDING_REVIEW', 'NEED_MORE_INFORMATION'] as const).map((value) => ({ value, label: t(value === 'ALL' ? 'allStatuses' : `statuses.${value}`) }))}
               onChange={(value) => updateView('status', value === 'ALL' ? '' : value)}
-              className="min-w-0 sm:w-60 sm:shrink-0"
+              className="w-full sm:w-56 sm:shrink-0"
             />}
             {hasFilters && (
               <button
@@ -241,14 +241,14 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
             <table className="relative w-full min-w-[72rem] text-left text-[13px]">
               <caption className="sr-only">{title}</caption>
               <thead className="bg-sunken text-fg-muted">
-                <tr className="[&>th]:px-3 [&>th]:py-3 [&>th]:font-medium">
+                <tr className="[&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold">
                   <th scope="col" className={showStage ? 'w-[16%]' : 'w-[24%]'}>{t('recordReference')}</th>
                   {showStage && <th scope="col" className="w-[16%]">{t('gateFilter')}</th>}
                   <SortableTh column="submittedAt" sort={sorting.sort} onSort={sorting.onSort} className={showStage ? 'w-[12%]' : 'w-[13%]'}>{t('submitted')}</SortableTh>
                   <th scope="col" className={showStage ? 'w-[11%]' : 'w-[12%]'}>{t('waitingTime')}</th>
                   <th scope="col" className={showStage ? 'w-[13%]' : 'w-[17%]'}>{t('status')}</th>
                   {!history && <th scope="col" className={showStage ? 'w-[10%]' : 'w-[12%]'}>{t('holderLabel')}</th>}
-                  <th scope="col" className="w-[22%] text-right"><span className="inline-block w-32 text-left">{t('actions')}</span></th>
+                  <th scope="col" className="w-px whitespace-nowrap text-right">{t('actions')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -258,7 +258,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
                   <tr
                     key={`${row.gate}:${row.id}`}
                     onClick={(event) => activateTableRow(event, () => navigate(reviewPath(row)))}
-                    className="border-border-subtle hover:bg-sunken/40 focus-within:bg-sunken/40 cursor-pointer border-t transition-colors [&>td]:px-3 [&>td]:py-3 [&>td]:align-middle"
+                    className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-4 [&>td]:align-middle"
                   >
                     <td>
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -301,7 +301,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
                       </td>
                     )}
                     <td className="">
-                      <div className="grid grid-cols-[72px_128px] items-center justify-end gap-2">
+                      <div className="flex items-center justify-end gap-2 whitespace-nowrap">
                         {!history && row.claimable && !row.held && (
                           <Button
                             type="button"
@@ -310,7 +310,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
                             onClick={() => take.mutate(row)}
                             aria-label={`${t('claimAction')}: ${row.name}`}
                             variant="outline"
-                            className="border-border-subtle text-fg-muted hover:text-accent-text col-start-1 h-9 min-w-0 gap-1.5 rounded-lg px-2 text-[13px] shadow-none"
+                            className="border-border-subtle text-fg-muted hover:text-accent-text h-9 min-w-0 gap-1.5 rounded-lg px-2 text-[13px] shadow-none"
                           >
                             {take.isPending && take.variables?.id === row.id && take.variables.gate === row.gate
                               ? <RefreshCw size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
@@ -321,7 +321,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
                         <Link
                           to={reviewPath(row)}
                           aria-label={`${t(history ? 'viewDecision' : row.heldByMe && row.open ? 'openReview' : 'viewReview')}: ${row.name}`}
-                          className="text-accent-text! focus-visible:outline-accent col-start-2 grid min-h-11 w-32 grid-cols-[minmax(0,1fr)_15px] items-center gap-2 rounded-md text-left text-[13px] font-semibold whitespace-nowrap underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                          className="text-accent-text! hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center justify-center gap-2 px-3 text-sm font-semibold no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                           <span>{t(history ? 'viewDecision' : row.heldByMe && row.open ? 'openReview' : 'viewReview')}</span>
                           <ArrowRight size={15} aria-hidden="true" />
@@ -346,12 +346,22 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
             </div>
           </>
         ) : (
-          <div className="border-border rounded-lg border border-dashed">
+          <div className="rounded-surface border-border-subtle bg-paper border py-4">
             <EmptyState
-              title={t('noReviews')}
+              appearance="accent"
+              icon={
+                <span className="rounded-surface bg-accent-soft text-accent-text inline-flex size-12 items-center justify-center">
+                  {hasFilters ? (
+                    <SearchX size={23} strokeWidth={1.75} aria-hidden />
+                  ) : (
+                    <Inbox size={23} strokeWidth={1.75} aria-hidden />
+                  )}
+                </span>
+              }
+              title={hasFilters ? t('noReviews') : history ? t('emptyHistory') : t('emptyQueue')}
               actions={hasFilters && <Button variant="outline" onClick={clear}>{t('clearFilters')}</Button>}
             >
-              {t('noReviewsBody')}
+              {hasFilters && t('noReviewsBody')}
             </EmptyState>
           </div>
         )}

@@ -3,6 +3,7 @@ import { ChevronDown, CircleCheck, CircleX, LogOut } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { api } from '@/lib/api-client'
 
 type Entry = {
@@ -17,9 +18,11 @@ type Entry = {
 export function LoginHistory({
   className,
   titleClass,
+  accentEmpty = false,
 }: {
   className?: string
   titleClass?: string
+  accentEmpty?: boolean
 }) {
   const { t, i18n } = useTranslation('auth')
   const [open, setOpen] = useState(false)
@@ -76,11 +79,13 @@ export function LoginHistory({
               {t('loginHistory.unavailable')}
             </p>
           )}
-          {history.data?.length === 0 && (
+          {history.data?.length === 0 && (accentEmpty ? (
+            <EmptyState appearance="accent" title={t('loginHistory.empty')} />
+          ) : (
             <p className="text-fg-muted mt-3 text-sm">
               {t('loginHistory.empty')}
             </p>
-          )}
+          ))}
           {!!history.data?.length && (
             <div className="border-border-subtle mt-4 max-h-96 overflow-y-auto rounded-xl border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <table

@@ -68,7 +68,7 @@ export default function AdminUsersPage() {
             type="button"
             onClick={() => void users.refetch()}
             disabled={users.isFetching}
-            className="btn btn-press btn-secondary"
+            className={import.meta.env.VITE_STAFF_VERIFICATION === 'true' ? 'btn btn-press btn-secondary' : 'btn btn-press btn-primary'}
           >
             <RefreshCw
               size={16}

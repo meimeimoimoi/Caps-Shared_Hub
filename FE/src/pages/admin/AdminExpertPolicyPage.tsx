@@ -491,7 +491,7 @@ export default function AdminExpertPolicyPage() {
         actions={
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-primary"
             disabled={policy.isFetching || history.isFetching || hasPending}
             onClick={() => {
               void policy.refetch()

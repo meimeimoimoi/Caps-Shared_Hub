@@ -157,7 +157,7 @@ export default function AdminDisputeDetailPage() {
               disabled={isFetching}
               aria-busy={isFetching}
               onClick={() => void refetch()}
-              className="btn btn-secondary min-w-32"
+              className="btn btn-primary min-w-32"
             >
               <RefreshCw
                 size={16}

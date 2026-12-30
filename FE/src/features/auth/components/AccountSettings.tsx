@@ -186,7 +186,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
             <ChangePasswordForm client={client} />
           </section>
 
-          <LoginHistory className={cardClass} titleClass={titleClass} />
+          <LoginHistory className={cardClass} titleClass={titleClass} accentEmpty={isAdmin || role === 'reviewer'} />
         </div>
 
         {sideCards && (

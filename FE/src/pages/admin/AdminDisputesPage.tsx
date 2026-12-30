@@ -7,7 +7,6 @@ import { ArrowRight, FilterX, RefreshCw } from 'lucide-react'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
-import { formatVnd } from '@/lib/format-money'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -102,7 +101,6 @@ export default function AdminDisputesPage() {
     rows,
     {
       caseId: (d) => d.code ?? d.id,
-      amount: (d) => d.fee,
       openedAt: (d) => Date.parse(d.openedAt),
       resolvedAt: (d) => (d.resolvedAt ? Date.parse(d.resolvedAt) : null),
       deadline: (d) =>
@@ -185,7 +183,7 @@ export default function AdminDisputesPage() {
               onClick={() => void refetch()}
               disabled={isFetching}
               aria-busy={isFetching}
-              className="btn btn-secondary min-w-32"
+              className="btn btn-primary min-w-32"
             >
               <RefreshCw
                 size={16}
@@ -280,17 +278,14 @@ export default function AdminDisputesPage() {
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[960px] table-fixed text-sm">
+                  <table className="w-full min-w-[820px] table-fixed text-sm">
                     <caption className="sr-only">{t('disputes.title')}</caption>
                     <colgroup>
-                      <col className="w-[13%]" />
-                      <col className="w-[11%]" />
-                      <col className="w-[11%]" />
-                      <col className="w-[12%]" />
+                      <col className="w-[17%]" />
+                      <col className="w-[32%]" />
+                      <col className="w-[20%]" />
                       <col className="w-[14%]" />
-                      <col className="w-[15%]" />
-                      <col className="w-[10%]" />
-                      <col className="w-[14%]" />
+                      <col className="w-[17%]" />
                     </colgroup>
                     <thead>
                       <tr className="bg-sunken text-fg-muted [&>th]:px-3 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold [&>th]:whitespace-nowrap">
@@ -301,16 +296,7 @@ export default function AdminDisputesPage() {
                         >
                           {t('disputes.col.caseId')}
                         </SortableTh>
-                        <th scope="col">{t('disputes.meta.client')}</th>
-                        <th scope="col">{t('disputes.meta.expert')}</th>
                         <th scope="col">{t('disputes.col.ground')}</th>
-                        <SortableTh
-                          column="amount"
-                          sort={tableSort.sort}
-                          onSort={tableSort.onSort}
-                        >
-                          {t('disputes.meta.fee')}
-                        </SortableTh>
                         <th scope="col">{t('disputes.col.status')}</th>
                         <SortableTh
                           column="deadline"
@@ -356,23 +342,10 @@ export default function AdminDisputesPage() {
                               {d.code ?? (d.id.startsWith('HS-') ? d.id : '—')}
                             </Link>
                           </td>
-                          <td>
-                            <span className="block truncate" title={d.client}>
-                              {d.client ?? '—'}
-                            </span>
-                          </td>
-                          <td>
-                            <span className="block truncate" title={d.expert}>
-                              {d.expert ?? '—'}
-                            </span>
-                          </td>
                           <td className="text-fg">
-                            <span className="block truncate" title={d.ground}>
+                            <span className="block break-words leading-relaxed">
                               {d.ground}
                             </span>
-                          </td>
-                          <td className="num whitespace-nowrap">
-                            {formatVnd(d.fee)}
                           </td>
                           <td>{statusBadge(d)}</td>
                           <td>{deadline(d)}</td>

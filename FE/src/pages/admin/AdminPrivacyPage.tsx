@@ -1,4 +1,4 @@
-import { EmptyState } from '@/components/ui/feedback/empty-state'
+import { AdminLoadError, EmptyState } from '@/components/ui/feedback/empty-state'
 import { PrivacyOperations } from '@/features/privacy/components/PrivacyOperations'
 import { ClosureQueue } from '@/features/privacy/components/ClosureQueue'
 import { useState } from 'react'
@@ -135,7 +135,7 @@ function PolicyPanel({ query, reviewer }: { query: ReturnType<typeof usePolicy>;
         </p>
       })}
       {query.isLoading && <p>Đang tải chính sách…</p>}
-      {query.isError && <p role="alert">Không tải được chính sách. Kiểm tra quyền và cấu hình FIX-06 local.</p>}
+      {query.isError && <AdminLoadError title="Không tải được chính sách" busy={query.isFetching} retry={() => void query.refetch()} />}
       {editing && view === 'Chính sách' && data?.canEdit && editing.version !== data.version &&
         <p role="alert">Chính sách đã thay đổi. Tải lại trước khi sửa.</p>}
       {editing && view === 'Chính sách' && data?.canEdit && editing.version === data.version && <Editor key={editing.entry.rule.key + editing.version + editing.initial}

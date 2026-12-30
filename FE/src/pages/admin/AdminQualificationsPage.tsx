@@ -65,7 +65,7 @@ export default function AdminQualificationsPage({
           !review ? (
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-primary"
               disabled={isFetching}
               onClick={() => void refetch()}
               aria-busy={isFetching}

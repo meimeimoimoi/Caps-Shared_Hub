@@ -71,7 +71,7 @@ export default function AdminPricingPage() {
                   ),
               })
             }
-            className="btn btn-secondary"
+            className="btn btn-primary"
           >
             <RefreshCw
               size={16}
