@@ -15,6 +15,8 @@ public sealed class AuthEmailConsumer(IEmailSender sender, TimeProvider clock)
         "APPEAL",
         "APPEAL_ANSWERED",
         "ACCOUNT_REINSTATED",
+        "LOCK_NOTICE",
+        "LOCK_CANCELLED",
     ];
 
     public async Task Consume(ConsumeContext<AuthEmailRequestedEvent> context)

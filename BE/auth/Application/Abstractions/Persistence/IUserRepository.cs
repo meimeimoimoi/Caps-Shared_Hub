@@ -13,6 +13,9 @@ public interface IUserRepository
     /// <summary>Loads the user with a row lock so concurrent account changes run one at a time.</summary>
     Task<User?> LockAsync(Guid id, CancellationToken ct);
 
+    /// <summary>Accounts whose announced lock is due at the given time.</summary>
+    Task<Guid[]> ListDueSuspensionsAsync(DateTimeOffset now, CancellationToken ct);
+
     Task<UserSessionState?> GetSessionStateAsync(Guid id, CancellationToken ct);
 
     Task<Guid?> FindIdByEmailAsync(string normalizedEmail, CancellationToken ct);

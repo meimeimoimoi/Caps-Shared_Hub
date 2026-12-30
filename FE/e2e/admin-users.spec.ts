@@ -99,12 +99,10 @@ test('user and locked-account lists support filtering, details and truthful empt
     .getByRole('button', { name: 'Gửi email đặt lại mật khẩu', exact: true })
     .click()
   await expect(
-    page
-      .getByRole('dialog')
-      .getByRole('heading', {
-        name: 'Gửi email đặt lại mật khẩu?',
-        exact: true,
-      })
+    page.getByRole('dialog').getByRole('heading', {
+      name: 'Gửi email đặt lại mật khẩu?',
+      exact: true,
+    })
   ).toBeVisible()
   await page.getByRole('dialog').getByRole('textbox').fill('abc')
   await page
@@ -117,16 +115,12 @@ test('user and locked-account lists support filtering, details and truthful empt
     .getByRole('dialog')
     .getByRole('button', { name: 'Hủy', exact: true })
     .click()
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Khóa tài khoản', exact: true })
-    .click()
-  await expect(page.getByRole('dialog').getByRole('textbox')).toBeVisible()
-  await page.screenshot({ path: 'test-results/admin-user-lock-confirm.png' })
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Hủy', exact: true })
-    .click()
+  // Only expert and staff accounts are locked, never a client
+  await expect(
+    page
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Khóa tài khoản', exact: true })
+  ).toBeDisabled()
   await page.keyboard.press('Escape')
   await page
     .getByRole('searchbox', { name: 'Tìm theo tên hoặc email', exact: true })

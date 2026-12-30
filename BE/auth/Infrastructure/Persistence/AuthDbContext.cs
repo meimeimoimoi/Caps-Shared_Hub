@@ -155,6 +155,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
             e.Property(x => x.SuspendedReason).HasColumnName("suspended_reason").HasMaxLength(500);
             e.Property(x => x.SuspendedAt).HasColumnName("suspended_at");
             e.Property(x => x.SuspendedBy).HasColumnName("suspended_by");
+            e.Property(x => x.SuspendScheduledAt).HasColumnName("suspend_scheduled_at");
             e.Property(x => x.AppealText)
                 .HasColumnName("appeal_text")
                 .HasMaxLength(User.MaxAppealLength);

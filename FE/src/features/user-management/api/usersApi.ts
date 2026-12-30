@@ -18,6 +18,7 @@ interface DirectoryUser {
   lastSignInAt: string | null
   suspendedReason: string | null
   suspendedAt?: string | null
+  suspendScheduledAt?: string | null
   appealText?: string | null
   appealedAt?: string | null
   appealReply?: string | null
@@ -55,6 +56,7 @@ function toManagedUser(user: DirectoryUser): ManagedUser {
     appeal: user.appealText ?? undefined,
     appealedAt: user.appealedAt ?? undefined,
     lockedAt: user.suspendedAt ?? undefined,
+    lockScheduledAt: user.suspendScheduledAt ?? undefined,
     appealReply: user.appealReply ?? undefined,
     appealAnsweredAt: user.appealAnsweredAt ?? undefined,
   }
@@ -110,18 +112,27 @@ export async function downloadExpertContractData(id: string, email: string) {
   setTimeout(() => URL.revokeObjectURL(url), 60_000)
 }
 
-/** Lock or unlock an account; both need a reason, kept in the audit trail. */
+/**
+ * Lock or unlock an account; both need a reason, kept in the audit trail.
+ * A lock waits the 5-day notice (TMĐT law art. 17(2)(g)) unless an authority asked for it now.
+ */
 export async function setUserLocked(
   id: string,
   locked: boolean,
   reason: string,
-  actor: string
+  actor: string,
+  immediate = true
 ) {
   if (isExpertDemo) {
     const user = (await fixtures()).mockUsers.find((x) => x.id === id)
     if (!user) return
-    user.status = locked ? 'LOCKED' : 'ACTIVE'
     user.lockReason = locked ? reason : undefined
+    if (locked && !immediate) {
+      user.lockScheduledAt = new Date(Date.now() + 5 * 86_400_000).toISOString()
+      return
+    }
+    user.status = locked ? 'LOCKED' : 'ACTIVE'
+    user.lockScheduledAt = undefined
     user.history?.unshift({
       at: new Date().toISOString(),
       actor,
@@ -132,10 +143,20 @@ export async function setUserLocked(
     return
   }
   if (locked) {
-    await api.post(`${BASE}/${id}/lock`, { reason })
+    await api.post(`${BASE}/${id}/lock`, { reason, immediate })
   } else {
     await api.post(`${BASE}/${id}/unlock`, { reason })
   }
+}
+
+/** Take back an announced lock before it starts. */
+export async function cancelScheduledLock(id: string) {
+  if (isExpertDemo) {
+    const user = (await fixtures()).mockUsers.find((x) => x.id === id)
+    if (user) user.lockScheduledAt = user.lockReason = undefined
+    return
+  }
+  await api.post(`${BASE}/${id}/lock/cancel`)
 }
 
 /** Keep the lock after reading the owner's explanation; the answer is emailed to them and kept for the audit. */

@@ -65,7 +65,8 @@ public sealed class UserDirectoryReader(AuthDbContext db) : IUserDirectoryReader
             x.AppealText,
             x.AppealedAt,
             x.AppealReply,
-            x.AppealAnsweredAt
+            x.AppealAnsweredAt,
+            x.SuspendScheduledAt
         ));
 
     private static ManagedUserResponse ToResponse(Row x) =>
@@ -83,7 +84,8 @@ public sealed class UserDirectoryReader(AuthDbContext db) : IUserDirectoryReader
             x.AppealText,
             x.AppealedAt,
             x.AppealReply,
-            x.AppealAnsweredAt
+            x.AppealAnsweredAt,
+            x.SuspendScheduledAt
         );
 
     private sealed record Row(
@@ -100,6 +102,7 @@ public sealed class UserDirectoryReader(AuthDbContext db) : IUserDirectoryReader
         string? AppealText,
         DateTimeOffset? AppealedAt,
         string? AppealReply,
-        DateTimeOffset? AppealAnsweredAt
+        DateTimeOffset? AppealAnsweredAt,
+        DateTimeOffset? SuspendScheduledAt
     );
 }

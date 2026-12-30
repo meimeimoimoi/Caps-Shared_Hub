@@ -695,9 +695,6 @@
       "confirmTitle": "Confirm report closure",
       "confirmBody": "The resolution is saved with the report for future reference and reconciliation.",
       "closeFailed": "Unable to close the report. Please try again.",
-      "refund": "Close the case and refund 100%",
-      "refundConfirmTitle": "Close the case and refund the client in full?",
-      "refundConfirmBody": "The case ends, the whole fee is recorded as a refund to the client and the expert gets nothing. This cannot be undone. You still send the refund on the Refunds and payouts page.",
       "noMatches": "No reports match the filters",
       "notFound": "This report could not be found",
       "refreshing": "Updating reports…"
@@ -878,7 +875,7 @@
     },
     "outcome": {
       "RESOLVE_REFUND_USER": {
-        "label": "Uphold the complaint · refund 50% to the client",
+        "label": "Uphold the complaint · refund 50% to the client (serious breach: 100%)",
         "hint": "The complaint is founded: the expert breached their obligations, or the client answered in time / the information request was invalid",
         "split": "Client 50% · platform 50% · expert nothing"
       },
@@ -1348,10 +1345,12 @@
       "created": "Created",
       "lastLogin": "Last sign-in",
       "lockReason": "Lock reason",
+      "lockScheduledAt": "Locks at",
       "appeal": "Owner's explanation",
       "history": "Account log",
       "expertLink": "View the expert's services",
-      "self": "This is your own account and cannot be locked."
+      "self": "This is your own account and cannot be locked.",
+      "clientNoLock": "Only expert or staff accounts can be locked, not client accounts."
     },
     "action": {
       "lock": "Lock account",
@@ -1359,9 +1358,10 @@
       "reset": "Send password reset email",
       "cancel": "Cancel",
       "lockTitle": "Lock {{name}}?",
-      "lockBody": "They cannot sign in until unlocked. Work in progress is not deleted.",
-      "lockOpenCases": "This account has {{count}} review cases in progress ({{asClient}} as the client, {{asExpert}} as the expert); locking now leaves them hanging until they run out.",
-      "lockOpenCasesExpert": "Suspend the expert's services first so no new request comes in, then lock once the cases have ended.",
+      "lockBody": "The system emails a 5-day notice before the lock starts; until then they can still sign in and you can cancel the lock. Lock at once only when a competent authority asks. Once locked, they cannot sign in until unlocked.",
+      "lockOpenCases": "This account has {{count}} review cases in progress ({{asClient}} as the client, {{asExpert}} as the expert).",
+      "lockOpenCasesExpert": "When the lock starts, every case the expert holds closes, the client gets 100% of the fee back and cannot see the unfinished result.",
+      "lockImmediate": "Lock now at the request of a competent authority",
       "lockReason": "Reason (required)",
       "lockReasonHint": "Shown in account details while the account is locked.",
       "lockReasonMin": "Enter a reason of at least {{count}} characters.",
@@ -1378,6 +1378,9 @@
       "resetBody": "A reset link goes to {{email}}. You never see or set the password for them.",
       "resetConfirm": "Send email",
       "locked": "Locked {{name}}",
+      "lockScheduled": "Notice sent: {{name}} will be locked in 5 days",
+      "cancelLock": "Cancel the lock",
+      "lockCancelled": "Cancelled the lock of {{name}}",
       "unlocked": "Unlocked {{name}}",
       "resetSent": "Password reset email sent to {{email}}"
     }

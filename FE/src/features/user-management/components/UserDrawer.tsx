@@ -34,20 +34,31 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function UserDrawer({
   user,
   isSelf,
+  canLock,
   onClose,
   onLock,
+  onCancelLock,
   onReset,
 }: {
   user: ManagedUser
   /** Prevent the signed-in account from locking itself. */
   isSelf: boolean
+  /** Only expert and staff accounts are locked, never a client's (Trí 2026-12-29) */
+  canLock: boolean
   onClose: () => void
-  onLock: (locked: boolean, reason: string) => Promise<unknown>
+  onLock: (
+    locked: boolean,
+    reason: string,
+    immediate: boolean
+  ) => Promise<unknown>
+  onCancelLock: () => Promise<unknown>
   onReset: (reason: string) => Promise<unknown>
 }) {
   const { t } = useTranslation(['admin', 'common'])
   const [action, setAction] = useState<Action | null>(null)
   const [reason, setReason] = useState('')
+  // Only an authority's request skips the 5-day notice (TMĐT law art. 17(2)(e) and (g))
+  const [immediate, setImmediate] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const initials = user.name
@@ -74,7 +85,7 @@ export function UserDrawer({
     const done =
       action === 'reset'
         ? onReset(reason.trim())
-        : onLock(action === 'lock', reason.trim())
+        : onLock(action === 'lock', reason.trim(), immediate)
     done
       .then(() => {
         setAction(null)
@@ -87,7 +98,16 @@ export function UserDrawer({
   const start = (a: Action) => {
     setAction(a)
     setReason('')
+    setImmediate(false)
     setError(null)
+  }
+
+  const cancelLock = () => {
+    setBusy(true)
+    setError(null)
+    onCancelLock()
+      .catch(() => setError(t('common:states.actionFailed')))
+      .finally(() => setBusy(false))
   }
 
   if (action)
@@ -181,6 +201,18 @@ export function UserDrawer({
             {open.asExpert > 0 && ` ${t('users.action.lockOpenCasesExpert')}`}
           </p>
         )}
+        {action === 'lock' && (
+          <label className="bg-sunken mt-4 flex items-center gap-2.5 rounded-lg px-3 py-3 text-sm">
+            <input
+              type="checkbox"
+              disabled={busy}
+              className="accent-accent size-4"
+              checked={immediate}
+              onChange={(e) => setImmediate(e.target.checked)}
+            />
+            {t('users.action.lockImmediate')}
+          </label>
+        )}
         <FormField
           htmlFor="user-action-reason"
           label={t(`users.action.${action}Reason`)}
@@ -241,12 +273,29 @@ export function UserDrawer({
               <LockOpen size={16} aria-hidden="true" />
               {t('users.action.unlock')}
             </button>
+          ) : user.lockScheduledAt ? (
+            <button
+              type="button"
+              onClick={cancelLock}
+              disabled={busy}
+              aria-busy={busy}
+              className="btn btn-press btn-secondary"
+            >
+              <LockOpen size={16} aria-hidden="true" />
+              {t('users.action.cancelLock')}
+            </button>
           ) : (
             <button
               type="button"
               onClick={() => start('lock')}
-              disabled={isSelf}
-              title={isSelf ? t('users.drawer.self') : undefined}
+              disabled={isSelf || !canLock}
+              title={
+                isSelf
+                  ? t('users.drawer.self')
+                  : canLock
+                    ? undefined
+                    : t('users.drawer.clientNoLock')
+              }
               className="btn btn-press bg-danger-soft text-danger hover:bg-danger-soft/80 border-transparent"
             >
               <Lock size={16} aria-hidden="true" />
@@ -314,6 +363,13 @@ export function UserDrawer({
       </div>
       {user.lockReason && (
         <dl className="bg-danger-soft mt-4 rounded-xl px-5 text-sm">
+          {user.lockScheduledAt && (
+            <Row label={t('users.drawer.lockScheduledAt')}>
+              <time dateTime={user.lockScheduledAt} className="num">
+                {formatDateTime(user.lockScheduledAt)}
+              </time>
+            </Row>
+          )}
           <Row label={t('users.drawer.lockReason')}>{user.lockReason}</Row>
           {user.appeal && (
             <Row label={t('users.drawer.appeal')}>
@@ -321,6 +377,14 @@ export function UserDrawer({
             </Row>
           )}
         </dl>
+      )}
+      {error && (
+        <p
+          role="alert"
+          className="bg-danger-soft text-danger mt-3 rounded-lg px-3 py-2 text-sm"
+        >
+          {error}
+        </p>
       )}
       {isSelf && (
         <p className="text-fg-muted mt-3 text-sm">{t('users.drawer.self')}</p>

@@ -688,9 +688,6 @@
       "confirmTitle": "Xác nhận đóng báo cáo",
       "confirmBody": "Kết quả xử lý được lưu cùng báo cáo để phục vụ tra cứu và đối soát.",
       "closeFailed": "Chưa đóng được báo cáo. Vui lòng thử lại.",
-      "refund": "Đóng hồ sơ và hoàn 100%",
-      "refundConfirmTitle": "Đóng hồ sơ và hoàn 100% cho khách?",
-      "refundConfirmBody": "Hồ sơ kết thúc, toàn bộ phí được ghi nhận hoàn cho khách hàng và chuyên gia không nhận tiền. Không thể hoàn tác. Bạn vẫn chuyển khoản hoàn tiền ở trang Hoàn tiền và chi trả.",
       "noMatches": "Không có báo cáo phù hợp với bộ lọc",
       "notFound": "Không tìm thấy báo cáo này",
       "refreshing": "Đang cập nhật báo cáo…"
@@ -870,7 +867,7 @@
     },
     "outcome": {
       "RESOLVE_REFUND_USER": {
-        "label": "Chấp thuận khiếu nại · hoàn 50% cho khách",
+        "label": "Chấp thuận khiếu nại · hoàn 50% cho khách (vi phạm nghiêm trọng: hoàn 100%)",
         "hint": "Khiếu nại có căn cứ: chuyên gia vi phạm nghĩa vụ, hoặc khách đã phản hồi đúng hạn / yêu cầu bổ sung không hợp lệ",
         "split": "Khách 50% · nền tảng 50% · chuyên gia không nhận"
       },
@@ -1339,10 +1336,12 @@
       "created": "Ngày tạo",
       "lastLogin": "Đăng nhập gần nhất",
       "lockReason": "Lý do khóa",
+      "lockScheduledAt": "Sẽ khóa lúc",
       "appeal": "Giải trình của người dùng",
       "history": "Nhật ký tài khoản",
       "expertLink": "Xem dịch vụ của chuyên gia",
-      "self": "Đây là tài khoản của bạn, không tự khóa được."
+      "self": "Đây là tài khoản của bạn, không tự khóa được.",
+      "clientNoLock": "Chỉ khóa tài khoản chuyên gia hoặc nhân viên, không khóa tài khoản khách hàng."
     },
     "action": {
       "lock": "Khóa tài khoản",
@@ -1350,9 +1349,10 @@
       "reset": "Gửi email đặt lại mật khẩu",
       "cancel": "Hủy",
       "lockTitle": "Khóa {{name}}?",
-      "lockBody": "Người này không đăng nhập được cho tới khi mở khóa. Việc đang làm dở không bị xóa.",
-      "lockOpenCases": "Tài khoản còn {{count}} hồ sơ thẩm định đang chạy ({{asClient}} với vai trò khách, {{asExpert}} với vai trò chuyên gia); khóa bây giờ thì các hồ sơ này bị treo tới khi hết hạn.",
-      "lockOpenCasesExpert": "Nên tạm ngưng dịch vụ của chuyên gia trước để không nhận thêm yêu cầu, rồi khóa khi các hồ sơ đã kết thúc.",
+      "lockBody": "Hệ thống gửi email báo trước 5 ngày rồi mới khóa; trong 5 ngày đó người này vẫn đăng nhập được và bạn hủy được lịch khóa. Chỉ khóa ngay khi cơ quan nhà nước có thẩm quyền yêu cầu. Khi đã khóa, người này không đăng nhập được cho tới khi mở khóa.",
+      "lockOpenCases": "Tài khoản còn {{count}} hồ sơ thẩm định đang chạy ({{asClient}} với vai trò khách, {{asExpert}} với vai trò chuyên gia).",
+      "lockOpenCasesExpert": "Khi khóa có hiệu lực, mọi hồ sơ chuyên gia đang nhận sẽ đóng, khách được hoàn 100% phí và không xem được kết quả dở dang.",
+      "lockImmediate": "Khóa ngay theo yêu cầu của cơ quan nhà nước có thẩm quyền",
       "lockReason": "Lý do khóa (bắt buộc)",
       "lockReasonHint": "Hiển thị trong chi tiết tài khoản khi đang khóa.",
       "lockReasonMin": "Nhập lý do ít nhất {{count}} ký tự.",
@@ -1369,6 +1369,9 @@
       "resetBody": "Hệ thống gửi link đặt lại tới {{email}}. Bạn không thấy và không đặt mật khẩu hộ người dùng.",
       "resetConfirm": "Gửi email",
       "locked": "Đã khóa {{name}}",
+      "lockScheduled": "Đã báo trước: {{name}} sẽ bị khóa sau 5 ngày",
+      "cancelLock": "Hủy lịch khóa",
+      "lockCancelled": "Đã hủy lịch khóa {{name}}",
       "unlocked": "Đã mở khóa {{name}}",
       "resetSent": "Đã gửi email đặt lại mật khẩu tới {{email}}"
     }

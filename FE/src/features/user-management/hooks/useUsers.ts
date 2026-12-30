@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { foldVietnamese, paginate } from '@/lib/utils'
 import { useAccount } from '@/features/auth'
 import {
+  cancelScheduledLock,
   getOpenCases,
   getUsers,
   sendPasswordReset,
@@ -109,8 +110,13 @@ export function useUsers() {
     },
     prev: () => setPage((p) => p - 1),
     next: () => setPage((p) => p + 1),
-    setLocked: (id: string, locked: boolean, reason: string) =>
-      setUserLocked(id, locked, reason, me.name).then(refresh),
+    setLocked: (
+      id: string,
+      locked: boolean,
+      reason: string,
+      immediate: boolean
+    ) => setUserLocked(id, locked, reason, me.name, immediate).then(refresh),
+    cancelLock: (id: string) => cancelScheduledLock(id).then(refresh),
     sendReset: (id: string, reason: string) =>
       sendPasswordReset(id, reason, me.name).then(refresh),
   }

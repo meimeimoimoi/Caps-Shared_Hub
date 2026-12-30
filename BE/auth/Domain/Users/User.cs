@@ -186,22 +186,49 @@ public sealed class User
         LockoutEnd = null;
     }
 
+    /// <summary>Days between the notice email and the lock, unless an authority asked for it at once (2026-12-29).</summary>
+    public const int SuspensionNoticeDays = 5;
+
+    /// <summary>
+    /// When an announced lock takes effect; null when none is announced. Until then the account works as usual, and
+    /// SuspendedReason and SuspendedBy hold the announced reason and admin.
+    /// </summary>
+    public DateTimeOffset? SuspendScheduledAt { get; private set; }
+
+    /// <summary>
+    /// A System Admin announces a lock: the seller hears of it SuspensionNoticeDays before it takes effect (TMĐT law
+    /// art. 17.2(g)); the hourly job then locks the account.
+    /// </summary>
+    public void ScheduleSuspension(Guid adminUserId, string? reason, DateTimeOffset now)
+    {
+        if (SuspendScheduledAt is not null)
+            throw AuthErrors.SuspensionAlreadyScheduled();
+        SuspendedReason = CheckSuspension(adminUserId, reason);
+        SuspendedBy = adminUserId;
+        SuspendScheduledAt = now.AddDays(SuspensionNoticeDays);
+        UpdatedAt = now;
+    }
+
+    /// <summary>The admin takes back an announced lock before it takes effect.</summary>
+    public void CancelScheduledSuspension(DateTimeOffset now)
+    {
+        if (SuspendScheduledAt is null)
+            throw AuthErrors.SuspensionNotScheduled();
+        SuspendedReason = null;
+        SuspendedBy = null;
+        SuspendScheduledAt = null;
+        UpdatedAt = now;
+    }
+
     /// <summary>A System Admin locks the account, with the reason kept for the next admin who looks.</summary>
     public void Suspend(Guid adminUserId, string? reason, DateTimeOffset now)
     {
-        if (adminUserId == Id)
-            throw AuthErrors.CannotSuspendSelf();
-        if (IsSuspended)
-            throw AuthErrors.UserAlreadySuspended();
-        // A later reinstatement must never reopen an account in the closure workflow.
-        EnsureCanSignIn();
-        if (string.IsNullOrWhiteSpace(reason))
-            throw AuthErrors.SuspendReasonRequired();
-        var trimmed = AdminActionReason.Require(reason);
+        var trimmed = CheckSuspension(adminUserId, reason);
         Status = UserStatus.Suspended;
         SuspendedReason = trimmed;
         SuspendedAt = now;
         SuspendedBy = adminUserId;
+        SuspendScheduledAt = null;
         AppealText = null;
         AppealedAt = null;
         AppealReply = null;
@@ -229,6 +256,19 @@ public sealed class User
         AppealAnsweredBy = null;
         AppealAnsweredAt = null;
         UpdatedAt = now;
+    }
+
+    private string CheckSuspension(Guid adminUserId, string? reason)
+    {
+        if (adminUserId == Id)
+            throw AuthErrors.CannotSuspendSelf();
+        if (IsSuspended)
+            throw AuthErrors.UserAlreadySuspended();
+        // A later reinstatement must never reopen an account in the closure workflow.
+        EnsureCanSignIn();
+        if (string.IsNullOrWhiteSpace(reason))
+            throw AuthErrors.SuspendReasonRequired();
+        return AdminActionReason.Require(reason);
     }
 
     /// <summary>Invalidates every access token already issued (they carry the old version).</summary>

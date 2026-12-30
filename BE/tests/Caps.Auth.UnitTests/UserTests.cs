@@ -203,6 +203,35 @@ public sealed class UserTests
         Assert.Null(user.SuspendedReason);
     }
 
+    // 2026-12-29: a lock is announced 5 days ahead; the account works until the job applies it
+    [Fact]
+    public void An_announced_lock_waits_its_notice_and_can_be_taken_back()
+    {
+        var user = NewUser();
+        user.VerifyEmail(Now);
+        var admin = Guid.NewGuid();
+        user.ScheduleSuspension(admin, "  Asked a client to pay outside  ", Now);
+
+        Assert.False(user.IsSuspended);
+        Assert.Equal(Now.AddDays(User.SuspensionNoticeDays), user.SuspendScheduledAt);
+        Assert.Equal("Asked a client to pay outside", user.SuspendedReason);
+        Assert.Equal(
+            "SUSPENSION_ALREADY_SCHEDULED",
+            Assert
+                .Throws<AppException>(() => user.ScheduleSuspension(admin, "Another reason", Now))
+                .Code
+        );
+
+        user.CancelScheduledSuspension(Now);
+        Assert.Null(user.SuspendScheduledAt);
+        Assert.Null(user.SuspendedReason);
+
+        user.ScheduleSuspension(admin, "Asked a client to pay outside", Now);
+        user.Suspend(admin, user.SuspendedReason, Now.AddDays(5));
+        Assert.True(user.IsSuspended);
+        Assert.Null(user.SuspendScheduledAt);
+    }
+
     [Fact]
     public void A_suspended_owner_explains_once_per_suspension()
     {

@@ -1,4 +1,8 @@
-import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
+import {
+  ListSearchInput,
+  ListFilter,
+  ListToolbar,
+} from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useCallback, useState } from 'react'
 import { FilterX, ArrowRight, RefreshCw } from 'lucide-react'
@@ -41,7 +45,9 @@ export default function AdminUsersPage() {
     queryKey: adminKeys.experts(),
     queryFn: ({ signal }) => getExperts(signal),
   })
-  const expertNameByEmail = new Map(experts.map((e) => [e.email.toLowerCase(), e.name]))
+  const expertNameByEmail = new Map(
+    experts.map((e) => [e.email.toLowerCase(), e.name])
+  )
   const filtered = !!users.query || users.role !== ALL || users.status !== ALL
   const clearFilters = () => {
     users.setQuery('')
@@ -82,11 +88,13 @@ export default function AdminUsersPage() {
       ) : (
         <>
           <ListToolbar className="mt-6 mb-5">
-            <ListSearchInput label={t('listUi.searchUser')} className="min-w-56 flex-1"
-                value={users.query}
-                onChange={(event) => users.setQuery(event.target.value)}
-                placeholder={t('listUi.searchUser')}
-               />
+            <ListSearchInput
+              label={t('listUi.searchUser')}
+              className="min-w-56 flex-1"
+              value={users.query}
+              onChange={(event) => users.setQuery(event.target.value)}
+              placeholder={t('listUi.searchUser')}
+            />
             <ListFilter
               label={t('users.role.label')}
               value={users.role}
@@ -124,7 +132,8 @@ export default function AdminUsersPage() {
               </button>
             )}
           </ListToolbar>
-          {((users.isFetching && !users.isLoading) || (users.error && paged.rows.length > 0)) && (
+          {((users.isFetching && !users.isLoading) ||
+            (users.error && paged.rows.length > 0)) && (
             <div
               role="status"
               className="text-fg-muted mb-3 flex items-center gap-2 text-sm"
@@ -227,9 +236,14 @@ export default function AdminUsersPage() {
                           {u.name}
                         </button>
                         {(() => {
-                          const expertName = expertNameByEmail.get(u.email.toLowerCase())
+                          const expertName = expertNameByEmail.get(
+                            u.email.toLowerCase()
+                          )
                           return expertName && expertName !== u.name ? (
-                            <span className="text-fg-muted block truncate text-xs" title={expertName}>
+                            <span
+                              className="text-fg-muted block truncate text-xs"
+                              title={expertName}
+                            >
                               {t('users.expertName', { name: expertName })}
                             </span>
                           ) : null
@@ -246,7 +260,10 @@ export default function AdminUsersPage() {
                             (role) => (
                               <li
                                 key={role}
-                                className={cn('rounded-md border px-2 py-1 text-xs font-medium whitespace-nowrap', USER_ROLE_BADGE_CLASS[role])}
+                                className={cn(
+                                  'rounded-md border px-2 py-1 text-xs font-medium whitespace-nowrap',
+                                  USER_ROLE_BADGE_CLASS[role]
+                                )}
                               >
                                 {t(`users.role.${role}`)}
                               </li>
@@ -335,15 +352,35 @@ export default function AdminUsersPage() {
           key={selected.id}
           user={selected}
           isSelf={selected.email === users.myEmail}
+          canLock={
+            selected.role !== 'CLIENT' ||
+            expertNameByEmail.has(selected.email.toLowerCase())
+          }
           onClose={() => users.select(null)}
-          onLock={(locked, reason) =>
-            users.setLocked(selected.id, locked, reason).then(() =>
-              setToast(
-                t(locked ? 'users.action.locked' : 'users.action.unlocked', {
-                  name: selected.name,
-                })
+          onLock={(locked, reason, immediate) =>
+            users
+              .setLocked(selected.id, locked, reason, immediate)
+              .then(() =>
+                setToast(
+                  t(
+                    !locked
+                      ? 'users.action.unlocked'
+                      : immediate
+                        ? 'users.action.locked'
+                        : 'users.action.lockScheduled',
+                    { name: selected.name }
+                  )
+                )
               )
-            )
+          }
+          onCancelLock={() =>
+            users
+              .cancelLock(selected.id)
+              .then(() =>
+                setToast(
+                  t('users.action.lockCancelled', { name: selected.name })
+                )
+              )
           }
           onReset={(reason) =>
             users

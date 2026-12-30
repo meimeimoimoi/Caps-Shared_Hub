@@ -35,6 +35,7 @@ public static class DependencyInjection
         services.AddScoped<ISessionRevocationOutbox, SessionRevocationOutboxWriter>();
         services.AddScoped<SessionRevocationDispatcher>();
         services.AddHostedService<SessionRevocationPublisher>();
+        services.AddHostedService<Jobs.SuspensionScheduleJob>();
         services.AddScoped<IVerificationTokenRepository, VerificationTokenRepository>();
         services.AddScoped<IUserAvatarRepository, UserAvatarRepository>();
         services.AddScoped<IBusinessProfileRepository, BusinessProfileRepository>();
