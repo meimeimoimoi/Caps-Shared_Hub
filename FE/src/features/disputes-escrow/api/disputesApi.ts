@@ -104,7 +104,10 @@ interface AdminDisputeDto {
   }
 }
 
-/** Meeting of 2026-11-11: an upheld dispute refunds 50% and the platform keeps the rest; a rejected one splits as booked */
+/**
+ * An upheld dispute refunds 50% (at least the late refund); under contract 1.4 the platform takes its booked share
+ * of the rest and the expert the remainder (ReviewCase.UpheldSplit). A rejected one splits as booked.
+ */
 const REFUND_PCT = {
   RESOLVE_REFUND_USER: 50,
   RESOLVE_PAY_EXPERT: 0,

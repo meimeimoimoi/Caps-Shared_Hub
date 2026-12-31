@@ -152,6 +152,29 @@ public sealed class CompensationClaimTests
     }
 
     [Fact]
+    public void A_case_takes_at_most_three_refused_claims()
+    {
+        var (reviewCase, claim) = Claimed();
+        reviewCase.CheckClaim(claim, Admin, false, "Not the final decision", Later);
+        CompensationClaim Again(int refused) =>
+            reviewCase
+                .SubmitClaim(
+                    Client,
+                    "Fined again",
+                    Damage,
+                    "decision.pdf",
+                    Pdf,
+                    claim,
+                    Later,
+                    rejectedBefore: refused
+                )
+                .Claim;
+
+        Assert.Equal(CompensationClaim.Submitted, Again(2).Status);
+        Assert.Equal("CLAIM_LIMIT_REACHED", Errors.CodeOf(() => Again(3)));
+    }
+
+    [Fact]
     public void Accepting_needs_a_note_when_the_client_also_claims_on_another_case()
     {
         var (reviewCase, claim) = Claimed();

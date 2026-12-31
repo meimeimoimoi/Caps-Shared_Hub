@@ -140,9 +140,10 @@ public sealed class RequestReviewHandler(
         // The expert may not take this type, or price it on its own; the client must have seen that price
         offer = offer.ForDocumentType(template.Code);
         // BR-M35: book the price the client saw; one changed meanwhile is never booked silently
-        if (command.ExpectedFee is { } seen && seen != offer.Fee)
+        // A booking without the price seen gets the current one back to confirm, like a changed price
+        if (command.ExpectedFee != offer.Fee)
         {
-            throw WorkflowErrors.PriceChanged(seen, offer.Fee);
+            throw WorkflowErrors.PriceChanged(command.ExpectedFee, offer.Fee);
         }
         var now = clock.GetUtcNow();
         // The newest approved version of the document's tax year sets the papers it owes

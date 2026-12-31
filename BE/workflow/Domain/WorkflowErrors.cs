@@ -180,7 +180,7 @@ public static class WorkflowErrors
             "Agree to the current service contract to book; reload the page if it was just updated."
         );
 
-    public static AppException PriceChanged(long seen, long current) =>
+    public static AppException PriceChanged(long? seen, long current) =>
         new(
             ErrorType.Conflict,
             "PRICE_CHANGED",
@@ -502,6 +502,13 @@ public static class WorkflowErrors
 
     public static AppException ClaimNotFound() =>
         new(ErrorType.NotFound, "CLAIM_NOT_FOUND", "This case has no compensation claim.");
+
+    public static AppException ClaimLimitReached(int max) =>
+        new(
+            ErrorType.Conflict,
+            "CLAIM_LIMIT_REACHED",
+            $"This case already had {max} refused compensation claims."
+        );
 
     public static AppException ClaimExists() =>
         new(ErrorType.Conflict, "CLAIM_EXISTS", "This case already has a compensation claim.");

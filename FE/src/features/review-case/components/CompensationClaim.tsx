@@ -6,7 +6,11 @@ import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { FormField } from '@/components/ui/forms/form-field'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import type { Tone } from '@/lib/constants'
-import { claimActions, downloadCaseAttachment, getCaseClaim } from '../api/reviewCaseApi'
+import {
+  claimActions,
+  downloadCaseAttachment,
+  getCaseClaim,
+} from '../api/reviewCaseApi'
 import {
   reviewCaseKeys,
   useCaseError,
@@ -27,7 +31,11 @@ export const claimTone: Record<ClaimStatus, Tone> = {
   CLOSED: 'neutral',
 }
 type Role = 'client' | 'expert' | 'admin'
-const AMOUNTS = ['fineAmount', 'lateInterestAmount', 'fixingCostAmount'] as const
+const AMOUNTS = [
+  'fineAmount',
+  'lateInterestAmount',
+  'fixingCostAmount',
+] as const
 const totalOf = (claim: ClaimDto) =>
   AMOUNTS.reduce((sum, key) => sum + claim[key], 0)
 const FILE_TYPES = '.pdf,.jpg,.jpeg,.png,.webp,.docx,.xlsx'
@@ -73,8 +81,13 @@ export function CompensationClaim({
       </section>
     )
   if (!claim && role !== 'client') return null
+  // After the last allowed refusal the form would only be refused on sending: say so instead
+  const usedUp =
+    role === 'client' &&
+    claim?.status === 'REJECTED' &&
+    claim.canSendAgain === false
   const canClaim =
-    role === 'client' && (!claim || claim.status === 'REJECTED')
+    role === 'client' && (!claim || claim.status === 'REJECTED') && !usedUp
   return (
     <>
       <section
@@ -102,6 +115,9 @@ export function CompensationClaim({
           )}
         </div>
         {claim && <ClaimDetails caseId={caseId} role={role} claim={claim} />}
+        {usedUp && (
+          <p className="text-fg-strong">{t('errors.CLAIM_LIMIT_REACHED')}</p>
+        )}
         {canClaim &&
           (claiming ? (
             <ClaimForm caseId={caseId} onDone={() => setClaiming(false)} />

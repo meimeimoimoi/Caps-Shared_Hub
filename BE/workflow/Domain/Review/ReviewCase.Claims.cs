@@ -41,6 +41,7 @@ public sealed partial class ReviewCase
     /// <param name="latest">The case's latest claim; only a refused one lets the client send another.</param>
     /// <param name="endedAt">When the case ended; the client claims within <see cref="CompensationClaim.YearsToClaim"/>
     /// years of it.</param>
+    /// <param name="rejectedBefore">The case's refused claims; <see cref="CompensationClaim.MaxRejected"/> ends sending.</param>
     public (
         CompensationClaim Claim,
         ReviewAttachment Document,
@@ -53,7 +54,8 @@ public sealed partial class ReviewCase
         byte[] content,
         CompensationClaim? latest,
         DateTimeOffset now,
-        DateTimeOffset? endedAt = null
+        DateTimeOffset? endedAt = null,
+        int rejectedBefore = 0
     )
     {
         EnsureRequester(requesterUserId);
@@ -68,6 +70,10 @@ public sealed partial class ReviewCase
         if (latest is not null && latest.Status != CompensationClaim.Rejected)
         {
             throw WorkflowErrors.ClaimExists();
+        }
+        if (!CompensationClaim.CanSendAgain(rejectedBefore))
+        {
+            throw WorkflowErrors.ClaimLimitReached(CompensationClaim.MaxRejected);
         }
         var document = ReviewAttachment.Create(Id, requesterUserId, fileName, content, now);
         var claim = CompensationClaim.Create(

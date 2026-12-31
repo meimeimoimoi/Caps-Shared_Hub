@@ -47,13 +47,15 @@ public sealed class ReviewCaseResponseTests
     {
         var response = ReviewCaseResponse.From(InReview(), Expert);
 
-        // A late refund above the platform fee comes out of the expert's share: 1,000,000 - 300,000
+        // A late refund above the platform fee comes out of the expert's share: 1,000,000 - 300,000;
+        // an upheld dispute refunds 500,000 and the expert keeps 80% of the rest (contract 1.4)
         Assert.Equal(
-            (800_000L, 700_000L, 300_000L),
+            (800_000L, 700_000L, 300_000L, 400_000L),
             (
                 response.ExpertTerms!.Payout,
                 response.ExpertTerms.LatePayout,
-                response.ExpertTerms.NoResponsePayout
+                response.ExpertTerms.NoResponsePayout,
+                response.ExpertTerms.DisputePayout
             )
         );
         Assert.Null(response.ClientTerms);

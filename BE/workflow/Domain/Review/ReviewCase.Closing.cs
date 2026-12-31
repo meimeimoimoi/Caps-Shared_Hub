@@ -71,7 +71,8 @@ public sealed partial class ReviewCase
         : dispute.Reason == ReviewDispute.SeriousBreach ? UpheldSplit(100)
         : UpheldSplit(refundPct);
 
-    private ReviewSettlement UpheldSplit(short disputePct)
+    /// <summary>The split of an upheld dispute refunding disputePct (at least the late refund).</summary>
+    public ReviewSettlement UpheldSplit(short disputePct)
     {
         var refund = Fee * Math.Max(LateRefundPct, disputePct) / 100;
         // Contract 1.4 (Trí 26/12, option A): an upheld dispute is a price cut (BLDS art. 519(4)), so the

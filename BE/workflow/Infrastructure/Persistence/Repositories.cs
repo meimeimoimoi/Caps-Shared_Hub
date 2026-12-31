@@ -172,6 +172,12 @@ public sealed class CompensationClaimRepository(WorkflowDbContext db) : ICompens
         return rows.ConvertAll(x => (x.m, x.c));
     }
 
+    public Task<int> CountRejectedAsync(Guid reviewCaseId, CancellationToken ct) =>
+        db.CompensationClaims.CountAsync(
+            x => x.ReviewCaseId == reviewCaseId && x.Status == CompensationClaim.Rejected,
+            ct
+        );
+
     public void Add(CompensationClaim claim) => db.CompensationClaims.Add(claim);
 
     // ponytail: 200 rows, no paging; claims are rare, add a cursor if that ever changes

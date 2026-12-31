@@ -198,7 +198,8 @@ public sealed record ReviewCaseResponse(
                     c.NoResponseDays,
                     c.DeliveredSplit(0).ExpertAmount,
                     c.DeliveredSplit(c.LatePenaltyPct).ExpertAmount,
-                    c.ShareOf(c.NoResponseExpertPct)
+                    c.ShareOf(c.NoResponseExpertPct),
+                    c.UpheldSplit(ReviewCase.DisputeUpheldRefundPct).ExpertAmount
                 )
                 : null,
             c.UpdatedAt,
@@ -274,13 +275,15 @@ public sealed record ReviewCaseResponse(
     /// <param name="Payout">Paid on an on-time delivery the client accepts.</param>
     /// <param name="LatePayout">Paid on a delivery within LatePenaltyHours of the deadline.</param>
     /// <param name="NoResponsePayout">Paid if the client leaves a question unanswered for NoResponseDays.</param>
+    /// <param name="DisputePayout">Paid if the admin upholds the client's dispute (0 under contracts before 1.4).</param>
     public sealed record ExpertTermsResponse(
         int LatePenaltyHours,
         int LateCancelHours,
         int NoResponseDays,
         long Payout,
         long LatePayout,
-        long NoResponsePayout
+        long NoResponsePayout,
+        long DisputePayout
     );
 
     /// <summary>A question the expert asked, and the client's answer once given.</summary>

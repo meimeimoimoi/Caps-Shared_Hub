@@ -372,6 +372,8 @@ public sealed class RequestReviewTests
     [InlineData(null, true, null, "DOCUMENT_TYPE_NOT_TAKEN")]
     [InlineData(3_000_000L, true, 1_000_000L, "PRICE_CHANGED")]
     [InlineData(3_000_000L, false, null, "DOCUMENT_TYPE_NOT_TAKEN")]
+    // No price seen is never booked silently: the current price comes back to confirm
+    [InlineData(3_000_000L, true, null, "PRICE_CHANGED")]
     public async Task A_document_type_books_its_own_price_or_is_refused_when_not_taken(
         long? typeFee,
         bool accepting,
@@ -435,6 +437,7 @@ public sealed class RequestReviewTests
             "Check my CIT return",
             null,
             ReviewCase.ContractVersion,
+            ExpectedFee: 1_000_000,
             DocumentType: Listed.Code,
             SupplementNo: 0
         );

@@ -35,6 +35,18 @@ public sealed class GetClaimHandler(
             return null;
         }
         var response = ListClaimsHandler.ToResponse(claim, reviewCase, calendar);
+        // The client's page hides the form once the refusals are used up, instead of refusing it after typing
+        if (claim.Status == CompensationClaim.Rejected)
+        {
+            var refused = await claims.CountRejectedAsync(reviewCase.Id, ct);
+            response = response with
+            {
+                Claim = response.Claim with
+                {
+                    CanSendAgain = CompensationClaim.CanSendAgain(refused),
+                },
+            };
+        }
         if (query.UserId is not null)
         {
             return response;

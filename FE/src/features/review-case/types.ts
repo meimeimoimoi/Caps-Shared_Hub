@@ -74,6 +74,8 @@ export interface ExpertTerms {
   payout: number
   latePayout: number
   noResponsePayout: number
+  /** Paid if the admin upholds the client's dispute (0 under contracts before 1.4) */
+  disputePayout: number
 }
 
 export interface ReviewCase {
@@ -262,6 +264,8 @@ export interface ClaimDto {
   submittedAt: string
   /** While the papers wait: when the admin should have checked them (2 working days) */
   checkDueBy?: string | null
+  /** On a refused claim: false once the case used all its refusals */
+  canSendAgain?: boolean | null
   checkNote: string | null
   replyDueBy: string | null
   expertReply: string | null

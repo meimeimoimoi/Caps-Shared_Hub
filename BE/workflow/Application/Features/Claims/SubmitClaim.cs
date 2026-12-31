@@ -46,7 +46,8 @@ public sealed class SubmitClaimHandler(
             command.Content,
             await claims.FindLatestAsync(reviewCase.Id, ct),
             clock.GetUtcNow(),
-            await cases.FindLastStatusAtAsync(reviewCase.Id, ct)
+            await cases.FindLastStatusAtAsync(reviewCase.Id, ct),
+            await claims.CountRejectedAsync(reviewCase.Id, ct)
         );
         await storage.PutCheckedAsync(
             document.FileUrl,

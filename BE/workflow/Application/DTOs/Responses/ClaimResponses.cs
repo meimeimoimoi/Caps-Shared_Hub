@@ -8,6 +8,7 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// <param name="NegotiateBy">End of the 30 days the parties have to agree.</param>
 /// <param name="Agreed">Once closed: true when the parties settled, false when they go to mediation or court.</param>
 /// <param name="CheckDueBy">While the papers wait: when the admin should have checked them (2 working days).</param>
+/// <param name="CanSendAgain">On a refused claim: false once the case used all its refusals.</param>
 public sealed record ClaimResponse(
     string Id,
     string Status,
@@ -29,7 +30,8 @@ public sealed record ClaimResponse(
     bool? Agreed,
     string? OutcomeNote,
     DateTimeOffset? ClosedAt,
-    DateTimeOffset? CheckDueBy = null
+    DateTimeOffset? CheckDueBy = null,
+    bool? CanSendAgain = null
 )
 {
     public static ClaimResponse From(CompensationClaim c, WorkCalendar? calendar = null) =>

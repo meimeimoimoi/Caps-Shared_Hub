@@ -1437,6 +1437,11 @@ export function ExpertLiveCase({
                   <dd className="text-fg-strong mt-2 text-[24px] leading-tight font-semibold tabular-nums">
                     {f.money(dto.expertTerms.payout)}
                   </dd>
+                  <dd className="text-fg-strong mt-1 text-sm">
+                    {t('live.expert.disputePayout', {
+                      payout: f.money(dto.expertTerms.disputePayout),
+                    })}
+                  </dd>
                 </dl>
               )}
               <CaseStatusActions>
@@ -2710,7 +2715,11 @@ export function ExpertLiveCase({
                 version: contractVersion,
               })}{' '}
               <Link
-                to={import.meta.env.DEV ? '/contract?signed='+encodeURIComponent(contractVersion) : '/contract'}
+                to={
+                  import.meta.env.DEV
+                    ? '/contract?signed=' + encodeURIComponent(contractVersion)
+                    : '/contract'
+                }
                 target="_blank"
                 rel="noreferrer"
                 className="text-accent-text underline underline-offset-2"

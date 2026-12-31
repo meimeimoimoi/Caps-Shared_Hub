@@ -792,6 +792,10 @@ await using (var scope = services.CreateAsyncScope())
             && (await db.ReviewCases.SingleAsync(x => x.Id == settled.Id)).ClaimOpen,
         "a refused claim can be sent again and the accepted one opens the case's files"
     );
+    Check(
+        await claims.CountRejectedAsync(settled.Id, CancellationToken.None) == 1,
+        "only the refused claim counts toward the limit of refused claims"
+    );
     var elsewhere = await claims.ListOthersAsync(NewCase(), CancellationToken.None);
     var own = await claims.ListOthersAsync(settled, CancellationToken.None);
     Check(

@@ -111,7 +111,8 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// DOCUMENT_TYPE_NOT_OPEN: the type was never published, or no system administrator has named its expert fields yet;
     /// TAX_YEAR_NOT_OPEN: the form or its paper list is not published for the year the document's period starts in;
     /// EXPERT_FIELD_MISSING: the expert holds none of the fields the document type's template names;
-    /// DOCUMENT_TYPE_NOT_TAKEN: the expert turned this document type off.
+    /// DOCUMENT_TYPE_NOT_TAKEN: the expert turned this document type off;
+    /// PRICE_CHANGED: expectedFee is missing or no longer the expert's price (the message carries the current one).
     /// </response>
     /// <response code="503">SERVICE_LINK_UNAVAILABLE: the expert service cannot be reached.</response>
     [HttpPost]

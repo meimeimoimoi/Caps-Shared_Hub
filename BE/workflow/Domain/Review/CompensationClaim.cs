@@ -29,6 +29,15 @@ public sealed class CompensationClaim
     /// </summary>
     public const int YearsToClaim = 10;
 
+    /// <summary>
+    /// Refused claims a case may have (Trí 2026-12-31): after the third refusal the client takes it to mediation
+    /// or court instead of sending the same papers again.
+    /// </summary>
+    public const int MaxRejected = 3;
+
+    /// <summary>Whether a case whose claims were refused this many times may still send one.</summary>
+    public static bool CanSendAgain(int rejected) => rejected < MaxRejected;
+
     /// <summary>Working days the expert has to answer once the papers are checked.</summary>
     public const int WorkingDaysToReply = 5;
 
