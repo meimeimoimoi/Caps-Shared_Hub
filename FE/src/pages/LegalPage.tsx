@@ -15,6 +15,7 @@ import {
   legalPath,
 } from '@/features/legal/api/legal'
 import { LegalPaper } from '@/features/legal/LegalPaper'
+import { SERVICE_CONTRACT_VERSION } from '@/features/review-case/api/reviewCaseApi'
 import { useState } from 'react'
 
 export default function LegalPage({ kind }: { kind: Kind }) {
@@ -26,8 +27,9 @@ export default function LegalPage({ kind }: { kind: Kind }) {
   const [params] = useSearchParams()
   const pinned =
     import.meta.env.DEV && kind === 'contract' ? params.get('signed') : null
-  const base = pinned === '1.3'
-  const archive = pinned?.match(/^1\.3\.([1-9]\d*)$/)?.[1]
+  // Only the current version's text ships with the app; an older base version (1.3) has no copy to show
+  const base = pinned === SERVICE_CONTRACT_VERSION
+  const archive = pinned?.match(/^\d+\.\d+\.([1-9]\d*)$/)?.[1]
   const [selected, select] = useState(params.get('revision') ?? '')
   const query = useQuery({
     queryKey: ['legal', kind, scope, signedIn, pinned],

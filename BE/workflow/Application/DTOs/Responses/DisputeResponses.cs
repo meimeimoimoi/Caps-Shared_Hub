@@ -58,5 +58,8 @@ public sealed record AdminDisputeResponse(
     bool Overdue,
     DisputeResponse Dispute,
     string? SourceFileName = null,
-    bool AssignedToMe = false
+    bool AssignedToMe = false,
+    // What each decision would pay, by the rules frozen at booking; only for the assigned admin of an open dispute
+    ReviewSettlement? IfUpheld = null,
+    ReviewSettlement? IfRejected = null
 );

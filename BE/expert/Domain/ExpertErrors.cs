@@ -214,6 +214,14 @@ public static class ExpertErrors
             "Reviewers cannot decide their own application."
         );
 
+    // Same code as the workflow service: the one dispute admin never takes part in a case (document 09)
+    public static AppException DisputeAdminCannotTakePart() =>
+        new(
+            ErrorType.Forbidden,
+            "DISPUTE_ADMIN_CANNOT_TAKE_PART",
+            "An account that settles disputes cannot become an expert."
+        );
+
     public static AppException InvalidEligibilityCriteria() =>
         new(
             ErrorType.Validation,
@@ -518,6 +526,9 @@ public static class ExpertErrors
             "POLICY_SETTING_OUT_OF_RANGE",
             $"{key} must be a whole number between {min} and {max}."
         );
+
+    public static AppException PolicySettingStep(string key, int step) =>
+        new(ErrorType.Validation, "POLICY_SETTING_STEP", $"{key} must be a multiple of {step}.");
 
     public static AppException PolicyReasonRequired() =>
         new(ErrorType.Validation, "POLICY_REASON_REQUIRED", "Give the reason for the change.");

@@ -43,6 +43,29 @@ public sealed class PricingTests
         Assert.False(Policy.Allows(1_005_000));
     }
 
+    // An admin's price bounds must be prices an expert can set: inside the technical bounds and on the step
+    [Fact]
+    public void Price_range_bounds_must_be_on_the_fee_step()
+    {
+        PolicySettingKeys.Validate(PolicySettingKeys.PricingMinFee, 500_000);
+        Assert.Equal(
+            "POLICY_SETTING_STEP",
+            Assert
+                .Throws<AppException>(() =>
+                    PolicySettingKeys.Validate(PolicySettingKeys.PricingMinFee, 505_000)
+                )
+                .Code
+        );
+        Assert.Equal(
+            "POLICY_SETTING_OUT_OF_RANGE",
+            Assert
+                .Throws<AppException>(() =>
+                    PolicySettingKeys.Validate(PolicySettingKeys.PricingMaxFee, 5_000)
+                )
+                .Code
+        );
+    }
+
     // A type is taken only when it is open for review and the expert holds one of its fields
     [Fact]
     public void A_type_is_taken_only_when_open_and_one_of_its_fields_is_held()

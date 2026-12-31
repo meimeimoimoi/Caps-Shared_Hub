@@ -259,11 +259,11 @@ public sealed class DisputeTests
         Assert.Null(dispute.OverdueAlertedAt);
     }
 
-    // Upheld: the client gets 50%, the platform keeps the rest; rejected: the fee splits as booked
+    // Contract 1.4: upheld, the client gets 50% and the rest splits as booked (20% platform); rejected: all as booked
     [Theory]
-    [InlineData(50, 500_000, 500_000, 0)]
+    [InlineData(50, 500_000, 100_000, 400_000)]
     [InlineData(0, 0, 200_000, 800_000)]
-    public void An_upheld_dispute_refunds_half_and_the_platform_keeps_the_rest(
+    public void An_upheld_dispute_refunds_half_and_the_rest_splits_as_booked(
         short pct,
         long refund,
         long platform,
@@ -294,12 +294,12 @@ public sealed class DisputeTests
     }
 
     [Fact]
-    public void From_contract_1_4_the_rest_of_an_upheld_dispute_splits_as_booked()
+    public void A_case_booked_on_contract_1_3_leaves_the_rest_of_an_upheld_dispute_to_the_platform()
     {
         var (reviewCase, dispute) = Disputed(Ordinary);
         typeof(ReviewCase)
             .GetProperty(nameof(ReviewCase.AgreedContractVersion))!
-            .SetValue(reviewCase, "1.4");
+            .SetValue(reviewCase, "1.3.2");
         reviewCase.AddExpertStatement(dispute, Expert, "VAT was out of scope", Now.AddHours(2));
 
         reviewCase.ResolveDispute(
@@ -310,8 +310,8 @@ public sealed class DisputeTests
             Now.AddHours(5)
         );
 
-        // Half back to the client; the platform takes its 20% of the other half, the expert the rest
-        Assert.Equal(new ReviewSettlement(500_000, 100_000, 400_000), reviewCase.Settle());
+        // Half back to the client; the platform keeps the other half, the expert gets nothing
+        Assert.Equal(new ReviewSettlement(500_000, 500_000, 0), reviewCase.Settle());
     }
 
     [Fact]
@@ -336,6 +336,30 @@ public sealed class DisputeTests
 
         Assert.Equal((short)100, dispute.RefundPct);
         Assert.Equal(new ReviewSettlement(reviewCase.Fee, 0, 0), reviewCase.Settle());
+    }
+
+    // The amounts the admin sees before deciding are the ones the decision then pays
+    [Theory]
+    [InlineData(Ordinary, "1.4", 50)]
+    [InlineData(Ordinary, "1.4", 0)]
+    [InlineData(Ordinary, "1.3.2", 50)]
+    [InlineData(ReviewDispute.SeriousBreach, "1.4", 50)]
+    public void The_admin_preview_matches_the_settled_split(
+        string reason,
+        string version,
+        short pct
+    )
+    {
+        var (reviewCase, dispute) = Disputed(reason);
+        typeof(ReviewCase)
+            .GetProperty(nameof(ReviewCase.AgreedContractVersion))!
+            .SetValue(reviewCase, version);
+        reviewCase.AddExpertStatement(dispute, Expert, "VAT was out of scope", Now.AddHours(2));
+
+        var preview = reviewCase.DisputeSplit(dispute, pct);
+        reviewCase.ResolveDispute(dispute, Admin, pct, "Decided on the evidence", Now.AddHours(5));
+
+        Assert.Equal(reviewCase.Settle(), preview);
     }
 
     [Theory]
@@ -378,7 +402,7 @@ public sealed class DisputeTests
     // Fee 1,000,000, 20% platform fee, late rule 24h / 30%: delivered 10h late, so accepting refunds 300,000
     [Theory]
     [InlineData(0, 300_000, 0, 700_000)]
-    [InlineData(50, 500_000, 500_000, 0)]
+    [InlineData(50, 500_000, 100_000, 400_000)]
     public void A_decision_on_a_late_delivery_keeps_the_larger_refund(
         short pct,
         long refund,

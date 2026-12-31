@@ -1189,6 +1189,7 @@
     "ATTACHMENTS_CLOSED": "Files cannot be added at this step.",
     "ATTACHMENT_LIMIT": "Each party adds at most 10 files during the case; in a dispute the client may add 10 more.",
     "ADMIN_IS_PARTY": "You are a party of this case; another admin must handle it.",
+    "DISPUTE_ADMIN_CANNOT_TAKE_PART": "An account that settles disputes cannot book or accept a case.",
     "ATTACHMENT_NOT_FOUND": "File not found.",
     "CHAT_CLOSED": "Messages cannot be sent at this step.",
     "MESSAGE_EMPTY": "Please enter a message.",

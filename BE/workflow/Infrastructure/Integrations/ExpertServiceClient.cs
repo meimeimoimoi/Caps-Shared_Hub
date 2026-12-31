@@ -62,8 +62,8 @@ public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceCl
             offer.NoResponseDays,
             (short)offer.NoResponseRefundPercent,
             (short)offer.NoResponseExpertPercent,
-            // An older expert service sends none: the agreed default
-            (short)(offer.NoDeliveryRefundPercent ?? 50),
+            // An older expert service sends none: the agreed default (advisor 2026-11-20: nothing delivered = 100%)
+            (short)(offer.NoDeliveryRefundPercent ?? 100),
             offer.ExpertEmail,
             offer.Fields ?? [],
             offer

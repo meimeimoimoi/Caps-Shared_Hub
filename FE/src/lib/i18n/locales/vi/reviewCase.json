@@ -1188,6 +1188,7 @@
     "ATTACHMENTS_CLOSED": "Hồ sơ ở trạng thái này không thêm được tệp.",
     "ATTACHMENT_LIMIT": "Mỗi bên tải lên tối đa 10 tệp khi làm hồ sơ; khi khiếu nại, khách hàng được gửi thêm tối đa 10 tệp.",
     "ADMIN_IS_PARTY": "Bạn là một bên của hồ sơ này; quản trị viên khác phải xử lý.",
+    "DISPUTE_ADMIN_CANNOT_TAKE_PART": "Tài khoản quản trị xử lý khiếu nại không được đặt hoặc nhận hồ sơ.",
     "ATTACHMENT_NOT_FOUND": "Không tìm thấy tệp.",
     "CHAT_CLOSED": "Hồ sơ ở trạng thái này không nhắn tin được.",
     "MESSAGE_EMPTY": "Vui lòng nhập tin nhắn.",

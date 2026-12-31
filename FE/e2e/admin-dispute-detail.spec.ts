@@ -102,7 +102,9 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
             version('FIXED', '10%'),
           ],
           fix: {
-            items: [{ error: 'Sai thuế suất', fixed: true, reply: 'Đã sửa 10%' }],
+            items: [
+              { error: 'Sai thuế suất', fixed: true, reply: 'Đã sửa 10%' },
+            ],
             requestedAt: stamp(-40),
             dueAt: stamp(-20),
             answeredAt: stamp(-30),
@@ -139,6 +141,17 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
                 expertProfileId: 'expert',
                 fee: 2500000,
                 platformFeePct: 40,
+                // Contract 1.4: an upheld dispute refunds half and the rest splits as booked
+                ifUpheld: {
+                  clientRefund: 1250000,
+                  platformFee: 500000,
+                  expertAmount: 750000,
+                },
+                ifRejected: {
+                  clientRefund: 0,
+                  platformFee: 1000000,
+                  expertAmount: 1500000,
+                },
                 assignedToMe: state !== 'resolved',
                 sourceFileName: 'Ho-so-thue-2026.pdf',
                 result: 'VERIFIED',
@@ -172,50 +185,61 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
       },
     })
   })
-  await page.route(`**/api/v1/admin/review-cases/${id}/attachments`, (route) => {
-    legacyAttachmentReads++
-    return route.fulfill({
-      json: {
-        success: true,
-        data: [
-          {
-            id: 'paper-1',
-            fileName: 'so-doanh-thu.pdf',
-            contentType: 'application/pdf',
-            sizeBytes: 2048,
-            uploadedBy: 'client',
-            uploadedAt: '2026-01-01T00:00:00Z',
-            paperName: 'Sổ doanh thu, chi phí',
-          },
-        ],
-      },
-    })
-  })
+  await page.route(
+    `**/api/v1/admin/review-cases/${id}/attachments`,
+    (route) => {
+      legacyAttachmentReads++
+      return route.fulfill({
+        json: {
+          success: true,
+          data: [
+            {
+              id: 'paper-1',
+              fileName: 'so-doanh-thu.pdf',
+              contentType: 'application/pdf',
+              sizeBytes: 2048,
+              uploadedBy: 'client',
+              uploadedAt: '2026-01-01T00:00:00Z',
+              paperName: 'Sổ doanh thu, chi phí',
+            },
+          ],
+        },
+      })
+    }
+  )
   await page.route(`**/api/v1/admin/review-cases/${id}/dispute/**`, (route) => {
     writes++
     return route.fulfill({ status: 400, json: {} })
   })
-  await page.route(`**/api/v1/admin/review-cases/${id}/dispute/files`, (route) =>
-    route.fulfill({
-      json: {
-        success: true,
-        data: {
-          assignedToMe: true,
-          canClaim: false,
-          originalsUnlockedUntil: null,
-          files: [],
+  await page.route(
+    `**/api/v1/admin/review-cases/${id}/dispute/files`,
+    (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: {
+            assignedToMe: true,
+            canClaim: false,
+            originalsUnlockedUntil: null,
+            files: [],
+          },
         },
-      },
-    })
+      })
   )
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.goto(`/admin/disputes/${id}`)
   await expect(page.getByText('Nguyễn Minh Anh', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Mở tài liệu gốc của vụ' })).toBeVisible()
-  await expect(page.getByText('Sổ doanh thu, chi phí', { exact: true })).toHaveCount(0)
+  await expect(
+    page.getByRole('button', { name: 'Mở tài liệu gốc của vụ' })
+  ).toBeVisible()
+  await expect(
+    page.getByText('Sổ doanh thu, chi phí', { exact: true })
+  ).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Tải bản gốc' })).toHaveCount(0)
   // The three locked versions, each compared with the one before it
-  await expect(page.getByText('Bản gốc của khách hàng', { exact: true })).toBeVisible()
+  await expect(
+    page.getByText('Bản gốc của khách hàng', { exact: true })
+  ).toBeVisible()
   await expect(page.getByText('Nội dung còn nguyên')).toHaveCount(2)
   await page.getByText('So sánh với: Bản chuyên gia bàn giao lần đầu').click()
   await expect(page.getByText(/→\s*10%/)).toBeVisible()
@@ -275,7 +299,10 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
   ).toBeVisible()
   await expect(
     confirmation.getByText('1.250.000 ₫', { exact: true })
-  ).toHaveCount(2)
+  ).toHaveCount(1)
+  await expect(
+    confirmation.getByText('750.000 ₫', { exact: true })
+  ).toBeVisible()
   await page.screenshot({
     path: 'test-results/dispute-decision-modal.png',
     fullPage: true,

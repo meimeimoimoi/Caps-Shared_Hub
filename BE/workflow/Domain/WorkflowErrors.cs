@@ -485,6 +485,14 @@ public static class WorkflowErrors
     public static AppException ExpertReportNotFound() =>
         new(ErrorType.NotFound, "EXPERT_REPORT_NOT_FOUND", "This case has no report.");
 
+    /// <summary>The one admin who settles disputes may not book or take a case, or nobody could decide it.</summary>
+    public static AppException DisputeAdminCannotTakePart() =>
+        new(
+            ErrorType.Forbidden,
+            "DISPUTE_ADMIN_CANNOT_TAKE_PART",
+            "An account that settles disputes cannot book or accept a review case."
+        );
+
     public static AppException AdminIsParty() =>
         new(
             ErrorType.Forbidden,

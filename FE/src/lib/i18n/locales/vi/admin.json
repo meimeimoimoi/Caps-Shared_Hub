@@ -1227,7 +1227,7 @@
       "failed": "Chưa gửi được quyết định; quyết định chưa được ghi. Hãy thử lại.",
       "reasonMissing": "Nhập lý do quyết định.",
       "reasonMin": "Nhập lý do ít nhất {{count}} ký tự.",
-      "amountsNoLate": "Chưa tính phần hoàn do giao muộn (nếu có); khi có, khách nhận nhiều hơn và hệ thống chia lại khi chốt.",
+      "amountsAsBooked": "Tính theo hợp đồng và mức phí đã chốt khi đặt, đã gồm phần hoàn do giao muộn (nếu có).",
       "awaitingStatement": "Chuyên gia còn hạn giải trình tới {{time}}. Bạn ra quyết định được sau thời điểm đó, hoặc ngay khi chuyên gia đã giải trình."
     },
     "escalation": {
@@ -2438,6 +2438,7 @@
       "POLICY_RANGE_INVERTED": "Giá trị tối thiểu không được lớn hơn giá trị tối đa (Giá).",
       "POLICY_EXPECTED_VALUE_REQUIRED": "Thiếu giá trị đang áp dụng. Tải lại trang rồi thử lại.",
       "POLICY_SETTING_OUT_OF_RANGE": "Có giá trị nằm ngoài khoảng cho phép.",
+      "POLICY_SETTING_STEP": "Giá tối thiểu và tối đa phải chia hết cho 10.000 đồng.",
       "POLICY_REASON_REQUIRED": "Ghi lý do thay đổi.",
       "POLICY_REASON_TOO_LONG": "Lý do tối đa 1000 ký tự.",
       "UNKNOWN_POLICY_SETTING": "Tham số không hợp lệ. Tải lại trang rồi thử lại.",

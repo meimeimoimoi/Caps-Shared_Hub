@@ -370,35 +370,39 @@ export default function AdminDisputeDetailPage() {
           </div>
 
           <div className="min-w-0 xl:sticky xl:top-24">
-            {(dispute.assignedToMe || dispute.resolvedAt || !dispute.decideBy) && (
-            <DisputeDecision
-              hoursLeft={hoursLeft}
-              slaHours={disputeSlaHours(dispute)}
-              decided={!!dispute.resolvedAt}
-              escalated={!!dispute.escalatedAt}
-              awaitingStatementUntil={
-                !dispute.expertStatement &&
-                dispute.statementDueBy &&
-                new Date(dispute.statementDueBy).getTime() > now
-                  ? dispute.statementDueBy
-                  : undefined
-              }
-              fee={dispute.fee}
-              platformFeePct={dispute.platformFeePct}
-              onEscalate={(reason) =>
-                escalate(reason).then(() =>
-                  setToast(t('disputes.escalation.toast'))
-                )
-              }
-              onDecide={(outcome, reason) =>
-                // A decided dispute leaves the open queue this page reads, so go back to the list and say so there
-                decide({ outcome, reason }).then(() =>
-                  navigate('/admin/disputes', {
-                    state: { toast: t('disputes.decided') },
-                  })
-                )
-              }
-            />
+            {(dispute.assignedToMe ||
+              dispute.resolvedAt ||
+              !dispute.decideBy) && (
+              <DisputeDecision
+                hoursLeft={hoursLeft}
+                slaHours={disputeSlaHours(dispute)}
+                decided={!!dispute.resolvedAt}
+                escalated={!!dispute.escalatedAt}
+                awaitingStatementUntil={
+                  !dispute.expertStatement &&
+                  dispute.statementDueBy &&
+                  new Date(dispute.statementDueBy).getTime() > now
+                    ? dispute.statementDueBy
+                    : undefined
+                }
+                fee={dispute.fee}
+                platformFeePct={dispute.platformFeePct}
+                ifUpheld={dispute.ifUpheld}
+                ifRejected={dispute.ifRejected}
+                onEscalate={(reason) =>
+                  escalate(reason).then(() =>
+                    setToast(t('disputes.escalation.toast'))
+                  )
+                }
+                onDecide={(outcome, reason) =>
+                  // A decided dispute leaves the open queue this page reads, so go back to the list and say so there
+                  decide({ outcome, reason }).then(() =>
+                    navigate('/admin/disputes', {
+                      state: { toast: t('disputes.decided') },
+                    })
+                  )
+                }
+              />
             )}
           </div>
         </div>

@@ -1236,7 +1236,7 @@
       "failed": "The decision wasn't sent and nothing was recorded. Try again.",
       "reasonMissing": "Enter a reason for the decision.",
       "reasonMin": "Enter a reason of at least {{count}} characters.",
-      "amountsNoLate": "Excludes any late-delivery refund; if the case was late, the client gets more and the final split is set at settlement.",
+      "amountsAsBooked": "Computed from the contract and fees frozen at booking, including any late-delivery refund.",
       "awaitingStatement": "The expert can still explain until {{time}}. You can decide after that, or as soon as they have explained."
     },
     "escalation": {
@@ -2448,6 +2448,7 @@
       "POLICY_RANGE_INVERTED": "A minimum may not be greater than its maximum (price).",
       "POLICY_EXPECTED_VALUE_REQUIRED": "The current value is missing. Reload the page and try again.",
       "POLICY_SETTING_OUT_OF_RANGE": "A value is outside its allowed range.",
+      "POLICY_SETTING_STEP": "The minimum and maximum price must be multiples of 10,000 VND.",
       "POLICY_REASON_REQUIRED": "Give the reason for the change.",
       "POLICY_REASON_TOO_LONG": "The reason can be at most 1000 characters.",
       "UNKNOWN_POLICY_SETTING": "Unknown setting. Reload the page and try again.",

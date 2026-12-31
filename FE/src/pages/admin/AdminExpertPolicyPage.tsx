@@ -51,6 +51,7 @@ const SAVE_ERRORS = [
   'POLICY_EXPECTED_VALUE_REQUIRED',
   'POLICY_CHANGED',
   'POLICY_RANGE_INVERTED',
+  'POLICY_SETTING_STEP',
 ] as const
 type SaveError = (typeof SAVE_ERRORS)[number]
 const isSaveError = (code?: string): code is SaveError =>
@@ -713,11 +714,22 @@ export default function AdminExpertPolicyPage() {
                   </tbody>
                 </table>
               ) : history.isLoading ? (
-                <p role="status" className="text-fg-muted px-5 py-8 text-center text-sm">{t('common:loading')}</p>
+                <p
+                  role="status"
+                  className="text-fg-muted px-5 py-8 text-center text-sm"
+                >
+                  {t('common:loading')}
+                </p>
               ) : history.error ? (
-                <EmptyState tone="error" title={t('common:states.loadFailed')} />
+                <EmptyState
+                  tone="error"
+                  title={t('common:states.loadFailed')}
+                />
               ) : (
-                <EmptyState appearance="accent" title={t('admin:expertPolicy.history.empty')} />
+                <EmptyState
+                  appearance="accent"
+                  title={t('admin:expertPolicy.history.empty')}
+                />
               )}
             </div>
             {!history.isLoading && !history.error && historyPaged.total > 0 && (

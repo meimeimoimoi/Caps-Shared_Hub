@@ -4,7 +4,12 @@ import { CURRENT_ADMIN } from '@/features/expert-vetting/constants'
 import { i18n } from '@/lib/i18n'
 import { DISPUTE_OUTCOME } from '../constants'
 import { getPublicExpert } from '@/features/marketplace/api/marketplaceApi'
-import type { Dispute, DisputeDecisionInput, Escrow } from '../types'
+import type {
+  Dispute,
+  DisputeDecisionInput,
+  DisputeSplit,
+  Escrow,
+} from '../types'
 import { toEscrow, type EscrowDto } from './escrowMappers'
 import { caseCode } from '@/features/review-case/mapper'
 
@@ -48,6 +53,21 @@ async function settle(call: Promise<unknown>) {
 const notConnected = () =>
   new Error(String(i18n.t('escrow.notConnected', { ns: 'admin' })))
 
+interface SettlementDto {
+  clientRefund: number
+  platformFee: number
+  expertAmount: number
+}
+
+const toSplit = (s?: SettlementDto | null): DisputeSplit | undefined =>
+  s
+    ? {
+        client: s.clientRefund,
+        expert: s.expertAmount,
+        platform: s.platformFee,
+      }
+    : undefined
+
 /** AdminDisputeResponse of the workflow service */
 interface AdminDisputeDto {
   reviewCaseId: string
@@ -57,6 +77,9 @@ interface AdminDisputeDto {
   expertProfileId: string
   fee: number
   platformFeePct: number
+  /** ReviewSettlement for each decision; only for the assigned admin of an open dispute */
+  ifUpheld?: SettlementDto | null
+  ifRejected?: SettlementDto | null
   result: string | null
   reviewSummary: string | null
   overdue: boolean
@@ -120,6 +143,8 @@ function toDispute(x: AdminDisputeDto, expert: string): Dispute {
     escalatedAt: d.extended ? d.decideBy : undefined,
     fee: x.fee,
     platformFeePct: x.platformFeePct,
+    ifUpheld: toSplit(x.ifUpheld),
+    ifRejected: toSplit(x.ifRejected),
     expertStatement: d.expertStatement ?? undefined,
     statementDueBy: d.statementDueBy,
     reviewSummary: x.reviewSummary ?? undefined,

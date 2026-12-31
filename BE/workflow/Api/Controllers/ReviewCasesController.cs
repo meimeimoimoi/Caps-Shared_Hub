@@ -5,6 +5,7 @@ using Caps.Workflow.Api.DTOs.Requests;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.Attachments;
 using Caps.Workflow.Application.Features.ReviewCases;
+using Caps.Workflow.Domain;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -18,6 +19,13 @@ namespace Caps.Workflow.Api.Controllers;
 public sealed class ReviewCasesController(ICurrentUser currentUser) : ControllerBase
 {
     private Guid UserId => currentUser.RequireUserId();
+
+    /// <summary>The one admin who settles disputes cannot be a party, or EnsureNeutral would leave nobody to decide.</summary>
+    private void EnsureNotDisputeAdmin()
+    {
+        if (User.HasClaim("permission", nameof(Permission.DisputeResolve)))
+            throw WorkflowErrors.DisputeAdminCannotTakePart();
+    }
 
     /// <summary>Returns the caller's cases as client or expert, newest first.</summary>
     /// <response code="200">The cases (may be empty).</response>
@@ -96,6 +104,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// contract version the client agreed to, stored on the case.</remarks>
     /// <response code="200">The case, AWAITING_PAYMENT.</response>
     /// <response code="400">TEXT_REQUIRED, TEXT_TOO_LONG, or CONTRACT_NOT_AGREED: no agreement to the current contract version.</response>
+    /// <response code="403">DISPUTE_ADMIN_CANNOT_TAKE_PART: the caller settles disputes.</response>
     /// <response code="404">DOCUMENT_NOT_FOUND or EXPERT_SERVICE_UNAVAILABLE.</response>
     /// <response code="409">
     /// REVIEW_CASE_ALREADY_OPEN: the document already has an open case, whatever the version or the expert;
@@ -112,6 +121,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         CancellationToken ct
     )
     {
+        EnsureNotDisputeAdmin();
         var reviewCase = await handler.HandleAsync(r.ToCommand(UserId, currentUser.Email), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }
@@ -156,6 +166,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
     /// <remarks>`contractVersion` must be the version the client agreed to at booking (agreedContractVersion, or the current one for older cases); it is stored as expertContractVersion and AcceptedAt is the signing time.</remarks>
     /// <response code="200">The case, IN_REVIEW.</response>
     /// <response code="400">CONTRACT_NOT_AGREED.</response>
+    /// <response code="403">DISPUTE_ADMIN_CANNOT_TAKE_PART: the caller settles disputes.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not the case's expert).</response>
     /// <response code="409">CASE_STATUS_INVALID or CASE_DEADLINE_PASSED.</response>
     [HttpPost("{caseId:guid}/accept"), RequireSessionCheck]
@@ -166,6 +177,7 @@ public sealed class ReviewCasesController(ICurrentUser currentUser) : Controller
         CancellationToken ct
     )
     {
+        EnsureNotDisputeAdmin();
         var reviewCase = await handler.HandleAsync(new(UserId, caseId, r.ContractVersion), ct);
         return Ok(ApiResponse<ReviewCaseResponse>.Ok(reviewCase));
     }

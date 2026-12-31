@@ -13,6 +13,7 @@ import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { cn } from '@/lib/utils'
 import { formatVnd } from '@/lib/format-money'
 import { StatusBadge } from '@/components/ui/display/status-badge'
+import type { DisputeSplit } from '../types'
 import {
   DISPUTE_ESCALATION_DAYS,
   DISPUTE_OUTCOME,
@@ -21,24 +22,6 @@ import {
 
 // Same minimum as other audited admin decisions; the reason goes to both parties
 const MIN_REASON_LENGTH = 10
-
-/**
- * VND each party receives, mirroring ReviewCase.Settle on the workflow service with integer (floor) division.
- * The late-delivery refund is not sent to this page, so the amounts assume an on-time delivery; the dialog
- * says so. Upheld: the client gets 50%, the platform the rest. Rejected: the platform fee as booked.
- */
-function outcomeSplit(
-  outcome: DisputeOutcome,
-  fee: number,
-  platformFeePct: number
-) {
-  if (outcome === 'RESOLVE_REFUND_USER') {
-    const client = Math.floor((fee * 50) / 100)
-    return { client, expert: 0, platform: fee - client }
-  }
-  const platform = Math.floor((fee * platformFeePct) / 100)
-  return { client: 0, expert: fee - platform, platform }
-}
 
 interface DisputeDecisionProps {
   hoursLeft: number
@@ -51,6 +34,9 @@ interface DisputeDecisionProps {
   /** Fee held for the case (VND) and the platform fee frozen at booking; shown as amounts when known */
   fee?: number
   platformFeePct?: number
+  /** What each decision pays, from the server (ReviewCase.DisputeSplit); no amounts are shown without them */
+  ifUpheld?: DisputeSplit
+  ifRejected?: DisputeSplit
   /** Rejects when the server refuses; the error stays on the card */
   onDecide: (outcome: DisputeOutcome, reason: string) => Promise<unknown>
   /** Extends the decision deadline once; the reason is stored with who and when */
@@ -67,6 +53,8 @@ export function DisputeDecision({
   awaitingStatementUntil,
   fee,
   platformFeePct,
+  ifUpheld,
+  ifRejected,
   onDecide,
   onEscalate,
 }: DisputeDecisionProps) {
@@ -464,9 +452,11 @@ export function DisputeDecision({
                 </p>
               </div>
               {fee != null &&
-              (outcome === 'RESOLVE_REFUND_USER' || platformFeePct != null) ? (
+              (outcome === 'RESOLVE_REFUND_USER' ? ifUpheld : ifRejected) ? (
                 (() => {
-                  const split = outcomeSplit(outcome, fee, platformFeePct ?? 0)
+                  const split = (
+                    outcome === 'RESOLVE_REFUND_USER' ? ifUpheld : ifRejected
+                  )!
                   return (
                     <section aria-label={t('disputes.ui.previewAllocation')}>
                       <h3 className="text-fg-strong text-sm font-semibold">
@@ -511,7 +501,7 @@ export function DisputeDecision({
                           aria-hidden="true"
                           className="text-fg-muted mt-0.5 shrink-0"
                         />
-                        {t('disputes.decision.amountsNoLate')}
+                        {t('disputes.decision.amountsAsBooked')}
                       </p>
                     </section>
                   )

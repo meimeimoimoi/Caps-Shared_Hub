@@ -25,7 +25,7 @@ const act = (id: string, path: string, body?: unknown) =>
  * Version of the service contract shown at /contract. Bump it with ReviewCase.ContractVersion in the backend
  * whenever the contract text changes; a booking with any other version is refused with CONTRACT_NOT_AGREED.
  */
-export const SERVICE_CONTRACT_VERSION = '1.3'
+export const SERVICE_CONTRACT_VERSION = '1.4'
 
 export interface NewReviewCase {
   documentId: string
