@@ -107,6 +107,7 @@ const SAVE_ERRORS = [
   'POLICY_REASON_REQUIRED',
   'POLICY_REASON_TOO_LONG',
   'NO_DELIVERY_RULE_INVALID',
+  'LATE_REFUND_ABOVE_HALF_FEE',
 ] as const
 type SaveError = (typeof SAVE_ERRORS)[number]
 const isSaveError = (code?: string): code is SaveError =>
@@ -492,6 +493,7 @@ export default function AdminPlatformFeesPage() {
           max: maxPercent,
           maxHours: MAX_LATE_HOURS,
           maxDays: MAX_NO_RESPONSE_DAYS,
+          half: Math.floor(Number(percent) / 2),
         })
       : t('admin:platformFees.errors.failed')
   const failed = (e: unknown) => setToast(errorToast(errorText(e)))
@@ -876,7 +878,10 @@ export default function AdminPlatformFeesPage() {
             {query.error ? (
               <LoadError error={query.error} />
             ) : (
-              <EmptyState appearance="accent" title={t('admin:platformFees.empty')} />
+              <EmptyState
+                appearance="accent"
+                title={t('admin:platformFees.empty')}
+              />
             )}
           </div>
         )}

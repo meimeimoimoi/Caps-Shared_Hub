@@ -114,6 +114,12 @@ public sealed class PlatformFee
         {
             throw ExpertErrors.LateRuleInvalid(MaxLateHours);
         }
+        // An upheld dispute leaves the platform P% of the half not refunded; a late refund above P/2 would let it
+        // earn more by upholding than by rejecting, and the platform's own admin decides (Trí 2026-12-31, option A)
+        if (latePenaltyPercent * 2 > percent)
+        {
+            throw ExpertErrors.LateRefundAboveHalfFee(percent / 2);
+        }
         // Admins set the client's and the expert's shares; the platform keeps the rest, so the parts always add up
         if (
             noResponseDays is < 1 or > MaxNoResponseDays

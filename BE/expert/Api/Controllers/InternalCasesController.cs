@@ -49,7 +49,8 @@ public sealed class InternalCasesController : ControllerBase
     /// <summary>The expert accepted the case: it takes one slot. Safe to repeat for the same case.</summary>
     /// <response code="200">The case holds a slot; freeSlots is what the expert has left.</response>
     /// <response code="401">INTERNAL_KEY_INVALID.</response>
-    /// <response code="409">EXPERT_FULL: no free slot; CASE_SLOT_CONFLICT: the case holds another expert's slot.</response>
+    /// <response code="409">EXPERT_FULL: no free slot; CASE_SLOT_CONFLICT: the case holds another expert's slot;
+    /// EXPERT_ACCOUNT_NOT_ACTIVE: the account is locked or a lock is announced.</response>
     [HttpPut("slots/{reviewCaseId:guid}")]
     public async Task<IActionResult> TakeSlot(
         Guid profileId,

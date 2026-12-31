@@ -389,6 +389,13 @@ public static class ExpertErrors
             $"Platform fee must be between 0 and {max} percent."
         );
 
+    public static AppException LateRefundAboveHalfFee(int maxPercent) =>
+        new(
+            ErrorType.Validation,
+            "LATE_REFUND_ABOVE_HALF_FEE",
+            $"The late delivery refund may be at most half the platform fee ({maxPercent} percent)."
+        );
+
     public static AppException LateRuleInvalid(int maxHours) =>
         new(
             ErrorType.Validation,
@@ -456,6 +463,13 @@ public static class ExpertErrors
             ErrorType.NotFound,
             "EXPERT_NOT_BOOKABLE",
             "The expert does not offer this service right now."
+        );
+
+    public static AppException ExpertAccountNotActive() =>
+        new(
+            ErrorType.Conflict,
+            "EXPERT_ACCOUNT_NOT_ACTIVE",
+            "The expert's account is locked or about to be locked, so it cannot take new cases."
         );
 
     public static AppException ExpertFull() =>

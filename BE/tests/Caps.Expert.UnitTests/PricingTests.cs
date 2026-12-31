@@ -93,7 +93,7 @@ public sealed class PricingTests
             Service,
             percent,
             24,
-            30,
+            0,
             72,
             3,
             50,
@@ -251,7 +251,7 @@ public sealed class PricingTests
             Service,
             40,
             24,
-            50,
+            20,
             24,
             3,
             0,
@@ -317,6 +317,42 @@ public sealed class PricingTests
         Assert.Equal("LATE_RULE_INVALID", e.Code);
     }
 
+    // Above half the fee the platform would keep more when its admin upholds a late case's dispute (2026-12-31)
+    [Theory]
+    [InlineData(40, 20, true)]
+    [InlineData(40, 21, false)]
+    [InlineData(45, 22, true)]
+    [InlineData(0, 1, false)]
+    public void The_late_refund_is_at_most_half_the_platform_fee(int percent, int late, bool ok)
+    {
+        PlatformFee Set() =>
+            PlatformFee.Set(
+                Service,
+                percent,
+                24,
+                late,
+                24,
+                3,
+                0,
+                60,
+                100,
+                null,
+                false,
+                Policy.FeeNoticeDays,
+                "Agreed with the advisor",
+                Admin,
+                Now
+            );
+        if (ok)
+        {
+            Assert.Equal(late, Set().LatePenaltyPercent);
+        }
+        else
+        {
+            Assert.Equal("LATE_REFUND_ABOVE_HALF_FEE", Errors.CodeOf(() => Set()));
+        }
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(101)]
@@ -339,7 +375,7 @@ public sealed class PricingTests
                 Service,
                 20,
                 24,
-                30,
+                10,
                 72,
                 days,
                 refund,
@@ -445,7 +481,7 @@ public sealed class PricingTests
             Service,
             25,
             24,
-            30,
+            10,
             72,
             3,
             50,

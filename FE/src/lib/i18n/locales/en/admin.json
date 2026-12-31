@@ -2216,7 +2216,8 @@
       "NO_RESPONSE_RULE_INVALID": "Invalid client silence rule: working days must be 1 to {{maxDays}}, and refund plus expert at most 100%.",
       "POLICY_REASON_REQUIRED": "Enter the reason for the change.",
       "POLICY_REASON_TOO_LONG": "The reason can be at most 1000 characters.",
-      "NO_DELIVERY_RULE_INVALID": "The refund when the expert never delivers must be 0 to 100."
+      "NO_DELIVERY_RULE_INVALID": "The refund when the expert never delivers must be 0 to 100.",
+      "LATE_REFUND_ABOVE_HALF_FEE": "The late delivery refund may be at most half the platform fee ({{half}}% at most)."
     },
     "helpLabel": "About platform fees",
     "pending": "Pending change",

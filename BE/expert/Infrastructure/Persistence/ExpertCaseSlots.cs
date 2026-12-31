@@ -1,5 +1,6 @@
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Domain;
+using Caps.Expert.Domain.Profiles;
 using Microsoft.EntityFrameworkCore;
 
 namespace Caps.Expert.Infrastructure.Persistence;
@@ -38,6 +39,14 @@ public sealed class ExpertCaseSlots(ExpertDbContext db, IExpertAgreements agreem
                 : throw ExpertErrors.CaseSlotConflict();
         }
         // The caller rolls back the new slot on failure. Preserve retries of existing slots.
+        // An announced or applied lock stops new work even before workflow refunds the waiting requests; a profile
+        // never synced from auth (null) is let through as before
+        var status = await db
+            .ExpertProfiles.Where(x => x.Id == profileId)
+            .Select(x => x.AccountStatus)
+            .SingleOrDefaultAsync(ct);
+        if (status is not null && status != ExpertProfile.ActiveAccountStatus)
+            throw ExpertErrors.ExpertAccountNotActive();
         if (agreements.Enabled && (await agreements.FindAsync(profileId, ct))?.SignedAt == null)
             throw ExpertErrors.AgreementRequired();
         var counted = await db.Database.ExecuteSqlInterpolatedAsync(

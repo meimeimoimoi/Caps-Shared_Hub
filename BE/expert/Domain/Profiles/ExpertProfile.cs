@@ -44,7 +44,7 @@ public sealed class ExpertProfile
 
     public bool IsAccountActive => AccountStatus == ActiveAccountStatus;
 
-    private const string ActiveAccountStatus = "ACTIVE";
+    public const string ActiveAccountStatus = "ACTIVE";
     public int? YearsExperience { get; private set; }
     public string? Bio { get; private set; }
     public string? Title { get; private set; }
