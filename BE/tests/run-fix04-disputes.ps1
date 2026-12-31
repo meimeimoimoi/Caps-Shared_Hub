@@ -168,6 +168,29 @@ COMMIT;
     $null = Docker-Checked exec $dbName psql -X -qAt -U postgres -d $fixture -v 'ON_ERROR_STOP=1' -c $sql
 }
 
+function Assert-Fix04LockedExpertSlot {
+    # An expert whose lock is announced takes no new case, even before workflow hears of the lock
+    $expertProfile = [Guid]::NewGuid()
+    $psql = @('exec', $dbName, 'psql', '-X', '-qAt', '-U', 'postgres', '-d', $fixture, '-v', 'ON_ERROR_STOP=1', '-c')
+    $null = Docker-Checked @psql @"
+INSERT INTO expert.expert_profile (id, user_id, status, capacity, active_cases, account_status, created_at, updated_at)
+VALUES ('$expertProfile', gen_random_uuid(), 'APPROVED', 3, 0, 'LOCK_SCHEDULED', now(), now());
+"@
+    $take = @{
+        Method = 'Put'
+        Uri = "http://127.0.0.1:$expertPort/internal/experts/$expertProfile/slots/$([Guid]::NewGuid())"
+        Headers = @{ 'X-Internal-Key' = $env:Expert__InternalKey }
+        SkipHttpErrorCheck = $true
+        TimeoutSec = 20
+    }
+    $reply = Invoke-WebRequest @take
+    $held = Docker-Checked @psql "SELECT active_cases || '/' || (SELECT count(*) FROM expert.expert_case_slot WHERE expert_profile_id = '$expertProfile') FROM expert.expert_profile WHERE id = '$expertProfile';"
+    Check ($reply.StatusCode -eq 409 -and ($reply.Content | ConvertFrom-Json).code -eq 'EXPERT_ACCOUNT_NOT_ACTIVE' -and $held -eq '0/0') 'an expert whose lock is announced cannot take a new case and holds no slot'
+    $null = Docker-Checked @psql "UPDATE expert.expert_profile SET account_status = 'ACTIVE' WHERE id = '$expertProfile';"
+    $reply = Invoke-WebRequest @take
+    Check (($reply.Content | ConvertFrom-Json).code -ne 'EXPERT_ACCOUNT_NOT_ACTIVE') 'the same expert, active again, passes the lock check'
+}
+
 function Assert-Fix04SettledCases {
     $owner = [Guid]$env:FIX04_FIXTURE_OWNER
     $cases = @(
@@ -346,6 +369,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'FIX-04 fixture seed failed.' }
     $seed, $otherSeed = $result | Select-Object -Last 1 | ConvertFrom-Json
     Initialize-Fix04SettlementCases
+    Assert-Fix04LockedExpertSlot
     $env:FIX04_BROWSER_URL = "http://localhost:$gatewayPort"
     $env:FIX04_BROWSER_SETTLEMENT_CASES = @($seed.CaseId, $otherSeed.CaseId) | ConvertTo-Json -Compress
     & node (Join-Path $PSScriptRoot 'fix04-dispute-settlement.mjs')
