@@ -123,6 +123,19 @@ internal static class DisputeSettlementSeed
                 true,
                 now.AddMinutes(-5)
             );
+            // A complaint other than a serious breach needs the one fix round used first
+            review.RequestFix(owner, ["Synthetic error"], now.AddMinutes(-4));
+            review.Deliver(
+                profile,
+                expert,
+                ReviewCase.Verified,
+                "Synthetic review",
+                null,
+                ["Synthetic citation"],
+                true,
+                now.AddMinutes(-3),
+                fixReplies: [new(false, "The result stands")]
+            );
             var (dispute, _) = review.OpenDispute(
                 owner,
                 "DELIVERABLE_INCOMPLETE",

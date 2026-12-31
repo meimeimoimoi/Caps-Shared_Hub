@@ -100,12 +100,24 @@ try {
     for (let count = 0; count < 2; count++) {
       assert.equal(await post(Assignee, original, { method: 'GET' }), '%PDF-1.7\nSynthetic FIX-04 original')
     }
-    await post(Reviewer, original, { method: 'GET', status: 403, code: expectedDenied })
+    // Staff without DisputeResolve is stopped at the endpoint's permission check
+    await post(Reviewer, original, { method: 'GET', status: 403 })
     await post(Assignee, close, { body: { refundPct: 0, note: 'Synthetic dispute decision' }, status: 403, code: actionRequired })
     await post(Assignee, base + '/assignment', { body: { release: true }, status: 204 })
     await post(Assignee, base + '/assignment', { body: { release: false }, status: 204 })
     await post(Assignee, original, { method: 'GET', status: 403, code: expectedDenied })
     console.log('PASS: one WebAuthn proof unlocks dispute originals for 15 minutes; closure requires a separate proof and reassigning invalidates access.')
+    // The account that settles disputes may not take part in a case
+    await post(Assignee, `/api/v1/review-cases/${settlementCases[0]}/accept`, { body: { contractVersion: '1.4' }, status: 403, code: 'DISPUTE_ADMIN_CANNOT_TAKE_PART' })
+    await post(Assignee, '/api/v1/experts/me/application/submit', { body: {}, status: 403, code: 'DISPUTE_ADMIN_CANNOT_TAKE_PART' })
+    console.log('PASS: the dispute admin cannot accept a review case or apply as an expert')
+
+    // The amounts the admin sees before deciding are the ones the decision pays (contract 1.4)
+    const { data: queue } = await post(Assignee, '/api/v1/admin/review-cases/disputes', { method: 'GET' })
+    const row = (id) => queue.find((x) => x.reviewCaseId === id)
+    assert.deepEqual(row(settlementCases[0]).ifUpheld, { clientRefund: 500000, platformFee: 100000, expertAmount: 400000 })
+    assert.deepEqual(row(settlementCases[1]).ifRejected, { clientRefund: 0, platformFee: 200000, expertAmount: 800000 })
+    console.log('PASS: the decision preview matches the split each decision pays')
 
     for (const [index, caseId] of settlementCases.entries()) {
       const file = `/api/v1/admin/review-cases/${caseId}/source-file`

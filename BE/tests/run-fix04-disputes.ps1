@@ -171,8 +171,8 @@ COMMIT;
 function Assert-Fix04SettledCases {
     $owner = [Guid]$env:FIX04_FIXTURE_OWNER
     $cases = @(
-        @{ Id = [Guid]$seed.CaseId; RefundPct = 50; Refund = 500000; Expert = 0; Platform = 500000; Type = 'USER_REFUND' }
-        @{ Id = [Guid]$otherSeed.CaseId; RefundPct = 0; Refund = 0; Expert = 800000; Platform = 200000; Type = 'EXPERT_PAYOUT' }
+        @{ Id = [Guid]$seed.CaseId; RefundPct = 50; Refund = 500000; Expert = 400000; Platform = 100000 }
+        @{ Id = [Guid]$otherSeed.CaseId; RefundPct = 0; Refund = 0; Expert = 800000; Platform = 200000 }
     )
     foreach ($case in $cases) {
         $id = $case.Id
@@ -198,8 +198,11 @@ WHERE c.id = '$id';
         Check ($row.caseStatus -eq 'RESOLVED' -and $row.disputeStatus -eq 'RESOLVED' -and $row.refundPct -eq $pct) "Workflow and dispute are resolved at $pct% refund"
         Check ($row.escrowStatus -eq 'RELEASED' -and $row.walletHeld -eq 0 -and $row.walletBalance -eq 0) 'Billing released escrow without crediting the wallet'
         Check ($row.fee -eq 1000000 -and $row.refund -eq $case.Refund -and $row.expert -eq $case.Expert -and $row.platform -eq $case.Platform) "Expected split at $pct% refund: client $($row.refund), expert $($row.expert), platform $($row.platform)"
-        $payout = $row.payouts | Select-Object -First 1
-        Check (@($row.payouts).Count -eq 1 -and $payout.type -eq $case.Type -and $payout.status -eq 'PENDING' -and $payout.amount -eq ($case.Refund + $case.Expert) -and $payout.recipientMatches -and !$payout.submittedToBank) 'Billing recorded exactly one pending payout for the correct recipient'
+        # One pending payout per non-zero share (contract 1.4: an upheld dispute pays the client and the expert)
+        $owed = @{ USER_REFUND = $case.Refund; EXPERT_PAYOUT = $case.Expert }.GetEnumerator() | Where-Object Value -gt 0
+        $payouts = @($row.payouts)
+        $matched = @($owed | Where-Object { $o = $_; $payouts | Where-Object { $_.type -eq $o.Key -and $_.amount -eq $o.Value -and $_.status -eq 'PENDING' -and $_.recipientMatches -and !$_.submittedToBank } })
+        Check ($payouts.Count -eq @($owed).Count -and $matched.Count -eq @($owed).Count) "Billing recorded one pending payout per share for the correct recipient ($($payouts.Count))"
     }
 }
 
@@ -305,7 +308,8 @@ try {
         $users[$role] = $id
         $null = Docker-Checked exec $dbName psql -U postgres -d $fixture -v 'ON_ERROR_STOP=1' -c "UPDATE identity.users SET status='ACTIVE', email_verified_at=now() WHERE id='$id';"
         if ($role -in 'Assignee','Reviewer') {
-            $roleCodes = "'SYSTEM_ADMIN'"
+            # Only one system admin may exist (ux_single_system_admin); the reviewer is staff without dispute rights
+            $roleCodes = if ($role -eq 'Assignee') { "'SYSTEM_ADMIN'" } else { "'AUTHOR_REVIEWER'" }
             $null = Docker-Checked exec $dbName psql -U postgres -d $fixture -v 'ON_ERROR_STOP=1' -c "INSERT INTO identity.user_roles (user_id, role_id) SELECT '$id', id FROM identity.roles WHERE code IN ($roleCodes) ON CONFLICT DO NOTHING;"
             $bootstrap = [Convert]::ToHexString([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
             [Environment]::SetEnvironmentVariable("FIX04_BOOTSTRAP_$role", $bootstrap)
