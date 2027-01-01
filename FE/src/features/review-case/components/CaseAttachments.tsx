@@ -33,7 +33,6 @@ const sizeLabel = (bytes: number) =>
 
 // Files can be saved or viewed in the page: the server keeps only PDF, JPEG, PNG, WebP, .docx and .xlsx, checked by their bytes
 // Same window as the server (ReviewCase.AttachmentRemoveMinutes)
-const REMOVE_MINUTES = 15
 // Files shown in a review list before the rest fold behind a toggle
 const FOLDED_COUNT = 4
 
@@ -112,7 +111,8 @@ export function CaseAttachments({
     // A paper sent with the booking stays with the case
     !a.paperName &&
     a.uploadedBy === me &&
-    Date.now() - new Date(a.uploadedAt).getTime() < REMOVE_MINUTES * 60_000
+    // Only until the answer is sent; after that the expert has it and it stays
+    a.draft === true
   const remove = (a: AttachmentDto) => {
     setError(null)
     run(() =>
@@ -398,6 +398,11 @@ export function CaseAttachments({
                 >
                   {breakable(a.fileName)}
                 </span>
+                {a.draft && (
+                  <span className="text-caption text-warning block font-semibold">
+                    {t('live.files.draft')}
+                  </span>
+                )}
                 {dispute && a.uploadedAt >= dispute.openedAt && (
                   <span className="text-caption text-warning block font-semibold">
                     {t('live.files.evidence.duringDispute')}
@@ -424,9 +429,7 @@ export function CaseAttachments({
                   disabled={busy}
                   onClick={() => remove(a)}
                   aria-label={t('live.files.remove', { name: a.fileName })}
-                  title={t('live.files.removeHint', {
-                    minutes: REMOVE_MINUTES,
-                  })}
+                  title={t('live.files.removeHint')}
                   className="btn btn-ghost hover:text-danger !min-h-0 shrink-0 !p-1.5"
                 >
                   <Trash2 size={15} aria-hidden="true" />

@@ -20,6 +20,7 @@ public sealed class AddAttachmentHandler(
     IReviewCaseRepository cases,
     IReviewAttachmentRepository attchments,
     IReviewDisputeRepository disputes,
+    IInfoRequestRepository questions,
     IObjectStorage storage,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -41,13 +42,19 @@ public sealed class AddAttachmentHandler(
             reviewCase.Status == ReviewCaseStatus.Disputed
                 ? await disputes.FindByCaseAsync(reviewCase.Id, ct)
                 : null;
+        // A file sent while the expert waits on a question is a draft of the answer until the client sends it
+        var question =
+            reviewCase.Status == ReviewCaseStatus.AwaitingUserInformation
+                ? await questions.FindOpenForUpdateAsync(reviewCase.Id, ct)
+                : null;
         var attachment = reviewCase.AddAttachment(
             command.UserId,
             command.FileName,
             command.Content,
             existing,
             clock.GetUtcNow(),
-            dispute
+            dispute,
+            question
         );
 
         await storage.PutCheckedAsync(

@@ -6,6 +6,7 @@ namespace Caps.Workflow.Application.DTOs.Responses;
 /// A file of a review case. PaperName is the checklist paper it was sent as with the booking; null for a file added later.
 /// </summary>
 /// <param name="UploadedBy">The account that added it: the case's client or expert.</param>
+/// <param name="Draft">The client's answer file not sent yet: removable by them, hidden from the expert.</param>
 public sealed record AttachmentResponse(
     string Id,
     string FileName,
@@ -13,7 +14,8 @@ public sealed record AttachmentResponse(
     long SizeBytes,
     string UploadedBy,
     DateTimeOffset UploadedAt,
-    string? PaperName = null
+    string? PaperName = null,
+    bool Draft = false
 )
 {
     public static AttachmentResponse From(ReviewAttachment a) =>
@@ -23,7 +25,8 @@ public sealed record AttachmentResponse(
             a.ContentType,
             a.SizeBytes,
             a.UploadedBy.ToString(),
-            a.UploadedAt
+            a.UploadedAt,
+            Draft: a.IsDraft
         );
 }
 

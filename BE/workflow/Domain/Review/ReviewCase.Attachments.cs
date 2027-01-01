@@ -71,13 +71,15 @@ public sealed partial class ReviewCase
 
     /// <summary>
     /// The paper of a claim that no admin accepted: hidden from the expert like the claim itself. Only a claim
-    /// adds files after the case ended.
+    /// adds files after the case ended. The client's unsent answer files (drafts) are hidden from the expert too,
+    /// also after a case ended unanswered.
     /// </summary>
     public bool HidesFrom(Guid userId, ReviewAttachment attachment) =>
         userId == ExpertUserId
-        && !OpenStatuses.Contains(Status)
-        && !ClaimOpen
-        && attachment.UploadedAt > UpdatedAt;
+        && (
+            attachment.IsDraft
+            || (!OpenStatuses.Contains(Status) && !ClaimOpen && attachment.UploadedAt > UpdatedAt)
+        );
 
     /// <summary>
     /// A party adds a file while the review runs or a dispute is open (the client, outside a dispute, only while
@@ -86,13 +88,15 @@ public sealed partial class ReviewCase
     /// refused, so a double click or a second drop does not fill the uploader's limit.
     /// </summary>
     /// <param name="existing">The files the case already holds.</param>
+    /// <param name="question">The open question; the client's file then stays a draft until the answer is sent.</param>
     public ReviewAttachment AddAttachment(
         Guid userId,
         string? fileName,
         byte[] content,
         IReadOnlyCollection<ReviewAttachment> existing,
         DateTimeOffset now,
-        ReviewDispute? dispute = null
+        ReviewDispute? dispute = null,
+        InfoRequest? question = null
     )
     {
         var role = ParticipantRoleOf(userId);
@@ -119,7 +123,13 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.AttachmentLimit(ReviewAttachment.MaxPerParty);
         }
-        var attachment = ReviewAttachment.Create(Id, userId, fileName, content, now);
+        var answering =
+            Status == ReviewCaseStatus.AwaitingUserInformation
+            && question is { Status: InfoRequest.Open }
+            && question.ReviewCaseId == Id
+                ? question
+                : null;
+        var attachment = ReviewAttachment.Create(Id, userId, fileName, content, now, answering);
         // Files sent before the hash was stored are compared by name and size
         if (
             existing.Any(x =>
@@ -134,29 +144,20 @@ public sealed partial class ReviewCase
         return attachment;
     }
 
-    /// <summary>Minutes after upload during which the uploader can take a file back.</summary>
-    public const int AttachmentRemoveMinutes = 15;
-
     /// <summary>
-    /// The client takes back a file sent by mistake within AttachmentRemoveMinutes of uploading. Never another
-    /// party's file, an expert's older file (it is evidence), during a dispute or once the case is closed.
+    /// The client removes their own draft while the question is open. Once the answer is sent the file stays
+    /// (the expert saw it and the log recorded it); dispute evidence and claim papers are never drafts.
     /// </summary>
-    public void EnsureAttachmentRemovable(
-        Guid userId,
-        ReviewAttachment attachment,
-        DateTimeOffset now
-    )
+    public void EnsureAttachmentRemovable(Guid userId, ReviewAttachment attachment)
     {
-        var removable =
-            ParticipantRoleOf(userId) == CaseParticipant.Client
-            && Status
-                is ReviewCaseStatus.InReview
-                    or ReviewCaseStatus.AwaitingUserInformation
-                    or ReviewCaseStatus.AwaitingAcceptance
-            && now <= attachment.UploadedAt.AddMinutes(AttachmentRemoveMinutes);
-        if (attachment.UploadedBy != userId || !removable)
+        if (
+            attachment.UploadedBy != userId
+            || ParticipantRoleOf(userId) != CaseParticipant.Client
+            || Status != ReviewCaseStatus.AwaitingUserInformation
+            || !attachment.IsDraft
+        )
         {
-            throw WorkflowErrors.AttachmentNotRemovable(AttachmentRemoveMinutes);
+            throw WorkflowErrors.AttachmentNotRemovable();
         }
     }
 }

@@ -1202,7 +1202,7 @@
     "DISPUTE_AWAITING_STATEMENT": "The expert can still explain; the dispute cannot be decided yet.",
     "DISPUTE_STATEMENT_CLOSED": "The statement window for this dispute has ended.",
     "DISPUTE_EVIDENCE_CLOSED": "The time to add evidence to this dispute has ended.",
-    "ATTACHMENT_NOT_REMOVABLE": "You can only remove your own file: the expert before delivery, otherwise within 15 minutes of uploading; never during a dispute.",
+    "ATTACHMENT_NOT_REMOVABLE": "You can only remove your own file before you send your answer. Once sent, the file stays.",
     "DOSSIER_INVALID": "The supporting documents are incomplete, or the document type does not match the chosen document. Check them, then send again.",
     "CHECKLIST_CHANGED": "The document list was just updated. Check the items, then send again.",
     "FILING_INVALID": "Choose whether this return is filed the first time or which supplement it is, then send again.",
@@ -1348,7 +1348,8 @@
         "dropTitle": "Drag and drop supporting documents here"
       },
       "remove": "Remove {{name}}",
-      "removeHint": "You can remove it within {{minutes}} minutes of uploading, before any dispute."
+      "removeHint": "You can remove it until you send your answer.",
+      "draft": "Not sent · the expert cannot see this file yet"
     },
     "revised": {
       "title": "Expert's edited version",
@@ -1655,7 +1656,7 @@
   },
   "claim": {
     "title": "Compensation claim",
-    "help": "For when a tax authority document shows you lost money because the result was wrong, late or never delivered, or the expert reported they could not complete it. Fines, late-payment interest and reasonable fixing costs count, including the extra fee of hiring another expert; the original tax does not. For a missed deadline, state the tax deadline and when you told the expert about it. Once the papers are enough, the expert can open the case's files again to answer. The platform keeps the evidence and the deadlines and does not decide the amount.",
+    "help": "For when a tax authority document shows you lost money because the result was wrong, late or never delivered, or the expert reported they could not complete it. Fines, late-payment interest and reasonable fixing costs count, including the extra fee of hiring another expert; the original tax does not. Compensation is at most the case fee, unless the expert committed fraud, an intentional or serious professional breach, a breach of confidentiality or forged credentials. For a missed deadline, state the tax deadline and when you told the expert about it. Once the papers are enough, the expert can open the case's files again to answer. The platform keeps the evidence and the deadlines and does not decide the amount.",
     "start": "Send a compensation claim",
     "again": "Send the claim again",
     "submit": "Send claim",
@@ -1668,13 +1669,27 @@
       "CLOSED": "Closed"
     },
     "submittedAt": "Sent at",
-    "fineAmount": "Fine (VND)",
-    "lateInterestAmount": "Late-payment interest (VND)",
-    "fixingCostAmount": "Fixing cost (VND)",
+    "fineAmount": "Fine",
+    "lateInterestAmount": "Late-payment interest",
+    "fixingCostAmount": "Fixing cost",
     "total": "Total damage",
     "description": "The error and the damage",
     "document": "Tax authority's document",
-    "documentHelp": "A penalty decision, a late-payment notice or an inspection conclusion. PDF, image, Word or Excel, up to 50 MB.",
+    "documentHelp": "A penalty decision, a late-payment notice or an inspection conclusion.",
+    "drop": "Drop the file here",
+    "fileHint": "PDF, image, Word or Excel, up to 50 MB",
+    "changeFile": "Change file",
+    "amounts": "How much you lost",
+    "amountsHelp": "Leave a line empty if it does not apply. The original tax does not count.",
+    "fixingCostHelp": "Reasonable costs of putting it right, including the extra fee of hiring another expert.",
+    "what": "What happened?",
+    "whatHelp": "State the error and the damage. For a missed deadline, give the tax deadline and when you told the expert about it.",
+    "whatPlaceholder": "For example: the return used a 15% rate instead of 20%, and the tax authority charged a fine and late-payment interest from 31/03/2026",
+    "missing": {
+      "file": "the tax authority's document",
+      "amount": "the amount",
+      "description": "what happened"
+    },
     "amountRequired": "Enter at least one amount above 0.",
     "descriptionRequired": "Describe the error and the damage.",
     "documentRequired": "Choose the tax authority's document.",

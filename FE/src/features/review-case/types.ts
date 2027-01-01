@@ -334,6 +334,8 @@ export interface AttachmentDto {
   uploadedAt: string
   /** The checklist paper this file was sent as with the booking; null for a file added later */
   paperName?: string | null
+  /** The client's answer file not sent yet: they may remove it, the expert does not see it */
+  draft?: boolean
 }
 
 /** A review case as the workflow API returns it (ReviewCaseResponse). */

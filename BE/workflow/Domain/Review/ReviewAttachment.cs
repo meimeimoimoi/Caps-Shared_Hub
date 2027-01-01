@@ -25,9 +25,16 @@ public sealed class ReviewAttachment
     public Guid ReviewCaseId { get; private set; }
     public ReviewCase ReviewCase { get; } = default!;
 
-    /// <summary>Unused until answers to a question carry files; kept because the column exists.</summary>
-    public Guid? InfoRequestId { get; }
-    public InfoRequest? InfoRequest { get; }
+    /// <summary>The expert's question this file answers; null for dispute evidence, claim papers and older files.</summary>
+    public Guid? InfoRequestId { get; private set; }
+    public InfoRequest? InfoRequest { get; private set; }
+
+    /// <summary>
+    /// A file sent to answer a question is a draft until the client presses send: the expert does not see it
+    /// and the client may remove it; once the answer is sent it stays (2027-01-01). False when the question was
+    /// not loaded, so a missing load never lets a file be removed.
+    /// </summary>
+    public bool IsDraft => InfoRequest is { } question && question.Status != InfoRequest.Answered;
 
     /// <summary>The object storage key; files are served only through an API that checks access.</summary>
     public string FileUrl { get; private set; } = default!;
@@ -46,12 +53,15 @@ public sealed class ReviewAttachment
         Guid uploadedBy,
         string? fileName,
         byte[] content,
-        DateTimeOffset now
+        DateTimeOffset now,
+        InfoRequest? question = null
     )
     {
         var attachment = new ReviewAttachment
         {
             ReviewCaseId = reviewCaseId,
+            InfoRequestId = question?.Id,
+            InfoRequest = question,
             UploadedBy = uploadedBy,
             ContentType = DetectType(content, allowExcel: true),
             // A file name is shown to the other party too, so it is no way around the contact check (2026-12-23)

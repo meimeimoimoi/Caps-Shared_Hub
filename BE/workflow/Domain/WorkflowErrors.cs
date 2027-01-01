@@ -364,11 +364,11 @@ public static class WorkflowErrors
     public static AppException AttachmentNotFound() =>
         new(ErrorType.NotFound, "ATTACHMENT_NOT_FOUND", "File not found.");
 
-    public static AppException AttachmentNotRemovable(int minutes) =>
+    public static AppException AttachmentNotRemovable() =>
         new(
             ErrorType.Conflict,
             "ATTACHMENT_NOT_REMOVABLE",
-            $"Only your own file can be removed: the expert's before delivery, otherwise within {minutes} minutes of uploading, never during a dispute."
+            "Only your own file that is not sent yet can be removed; once the answer is sent the file stays."
         );
 
     public static AppException RatingClosed(string status) =>

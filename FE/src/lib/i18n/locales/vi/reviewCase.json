@@ -1201,7 +1201,7 @@
     "DISPUTE_AWAITING_STATEMENT": "Chuyên gia còn trong hạn giải trình, chưa ra quyết định được.",
     "DISPUTE_STATEMENT_CLOSED": "Đã hết hạn giải trình cho khiếu nại này.",
     "DISPUTE_EVIDENCE_CLOSED": "Đã hết hạn nộp bằng chứng cho khiếu nại này.",
-    "ATTACHMENT_NOT_REMOVABLE": "Chỉ gỡ được tệp của chính bạn: chuyên gia gỡ được trước khi bàn giao, còn lại trong 15 phút sau khi tải lên; không gỡ được khi đang có khiếu nại.",
+    "ATTACHMENT_NOT_REMOVABLE": "Chỉ gỡ được tệp của bạn khi chưa gửi trả lời. Đã gửi thì tệp được giữ lại.",
     "DOSSIER_INVALID": "Giấy tờ kèm theo chưa đủ, hoặc loại tài liệu không khớp với tài liệu đã chọn. Kiểm tra lại rồi gửi lại.",
     "CHECKLIST_CHANGED": "Danh mục giấy tờ vừa được cập nhật. Kiểm tra lại các mục rồi gửi lại.",
     "FILING_INVALID": "Chọn tờ khai nộp lần đầu hay bổ sung lần thứ mấy rồi gửi lại.",
@@ -1347,7 +1347,8 @@
         "dropTitle": "Kéo thả chứng từ vào đây"
       },
       "remove": "Gỡ {{name}}",
-      "removeHint": "Gỡ được trong {{minutes}} phút sau khi tải lên, trước khi có khiếu nại."
+      "removeHint": "Gỡ được cho đến khi bạn bấm gửi trả lời.",
+      "draft": "Chưa gửi · chuyên gia chưa thấy tệp này"
     },
     "revised": {
       "title": "Bản chuyên gia đã chỉnh sửa",
@@ -1654,7 +1655,7 @@
   },
   "claim": {
     "title": "Yêu cầu bồi thường thiệt hại",
-    "help": "Dùng khi cơ quan thuế ra văn bản cho thấy bạn bị thiệt hại vì kết quả sai, giao trễ, không giao hoặc chuyên gia báo không thể hoàn thành. Tính tiền phạt, tiền chậm nộp và chi phí khắc phục hợp lý, kể cả phần phí chênh lệch khi thuê chuyên gia khác; không tính số thuế gốc. Nếu do trễ hạn, ghi hạn nộp thuế và lúc bạn báo hạn này cho chuyên gia. Khi giấy tờ đủ, chuyên gia được mở lại tệp của hồ sơ để trả lời. Nền tảng giữ bằng chứng và thời hạn, không quyết định mức bồi thường.",
+    "help": "Dùng khi cơ quan thuế ra văn bản cho thấy bạn bị thiệt hại vì kết quả sai, giao trễ, không giao hoặc chuyên gia báo không thể hoàn thành. Tính tiền phạt, tiền chậm nộp và chi phí khắc phục hợp lý, kể cả phần phí chênh lệch khi thuê chuyên gia khác; không tính số thuế gốc. Mức bồi thường tối đa bằng phí hồ sơ, trừ khi chuyên gia gian lận, cố ý vi phạm, vi phạm nghiêm trọng nghĩa vụ chuyên môn, vi phạm bảo mật hoặc giả mạo chứng chỉ. Nếu do trễ hạn, ghi hạn nộp thuế và lúc bạn báo hạn này cho chuyên gia. Khi giấy tờ đủ, chuyên gia được mở lại tệp của hồ sơ để trả lời. Nền tảng giữ bằng chứng và thời hạn, không quyết định mức bồi thường.",
     "start": "Gửi yêu cầu bồi thường",
     "again": "Gửi lại yêu cầu",
     "submit": "Gửi yêu cầu",
@@ -1667,13 +1668,27 @@
       "CLOSED": "Đã kết thúc"
     },
     "submittedAt": "Gửi lúc",
-    "fineAmount": "Tiền phạt (đồng)",
-    "lateInterestAmount": "Tiền chậm nộp (đồng)",
-    "fixingCostAmount": "Chi phí khắc phục (đồng)",
+    "fineAmount": "Tiền phạt",
+    "lateInterestAmount": "Tiền chậm nộp",
+    "fixingCostAmount": "Chi phí khắc phục",
     "total": "Tổng thiệt hại",
     "description": "Lỗi và thiệt hại",
     "document": "Văn bản của cơ quan thuế",
-    "documentHelp": "Quyết định xử phạt, thông báo tiền chậm nộp hoặc kết luận kiểm tra. PDF, ảnh, Word hoặc Excel, tối đa 50 MB.",
+    "documentHelp": "Quyết định xử phạt, thông báo tiền chậm nộp hoặc kết luận kiểm tra.",
+    "drop": "Kéo tệp vào đây",
+    "fileHint": "PDF, ảnh, Word hoặc Excel, tối đa 50 MB",
+    "changeFile": "Đổi tệp",
+    "amounts": "Số tiền bị thiệt hại",
+    "amountsHelp": "Khoản nào không có thì để trống. Không tính số thuế gốc.",
+    "fixingCostHelp": "Chi phí hợp lý để sửa lại, gồm cả phần phí chênh lệch khi thuê chuyên gia khác.",
+    "what": "Chuyện gì đã xảy ra?",
+    "whatHelp": "Nêu lỗi và thiệt hại. Nếu do trễ hạn, ghi hạn nộp thuế và lúc bạn báo hạn này cho chuyên gia.",
+    "whatPlaceholder": "Ví dụ: tờ khai áp sai thuế suất 15% thay vì 20%, cơ quan thuế phạt và tính tiền chậm nộp từ 31/03/2026",
+    "missing": {
+      "file": "văn bản của cơ quan thuế",
+      "amount": "số tiền",
+      "description": "mô tả chuyện đã xảy ra"
+    },
     "amountRequired": "Nhập ít nhất một khoản lớn hơn 0.",
     "descriptionRequired": "Mô tả lỗi và thiệt hại.",
     "documentRequired": "Chọn văn bản của cơ quan thuế.",

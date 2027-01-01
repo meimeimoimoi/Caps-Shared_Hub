@@ -380,7 +380,7 @@ public sealed class CaseDetailsTests
         ) => Task.FromResult<IReadOnlyList<InfoRequest>>(question is null ? [] : [question]);
 
         public Task<InfoRequest?> FindOpenForUpdateAsync(Guid reviewCaseId, CancellationToken ct) =>
-            throw new NotSupportedException();
+            Task.FromResult(question is { Status: InfoRequest.Open } ? question : null);
 
         public void Add(InfoRequest request) => throw new NotSupportedException();
     }

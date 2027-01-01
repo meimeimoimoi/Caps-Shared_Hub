@@ -481,6 +481,8 @@ public sealed class ReviewAttachmentRepository(WorkflowDbContext db) : IReviewAt
     ) =>
         await db
             .ReviewAttachments.AsNoTracking()
+            // The question decides whether a file is still a draft
+            .Include(x => x.InfoRequest)
             .Where(x => x.ReviewCaseId == reviewCaseId)
             .OrderBy(x => x.UploadedAt)
             .ToListAsync(ct);
@@ -492,6 +494,7 @@ public sealed class ReviewAttachmentRepository(WorkflowDbContext db) : IReviewAt
     ) =>
         db
             .ReviewAttachments.AsNoTracking()
+            .Include(x => x.InfoRequest)
             .SingleOrDefaultAsync(x => x.Id == attachmentId && x.ReviewCaseId == reviewCaseId, ct);
 
     public void Add(ReviewAttachment attachment) => db.ReviewAttachments.Add(attachment);

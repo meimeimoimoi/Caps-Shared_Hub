@@ -170,18 +170,44 @@ public sealed class AttachmentTests
     }
 
     [Fact]
-    public void The_uploader_takes_a_file_back_within_15_minutes()
+    public void The_client_removes_a_draft_until_the_answer_is_sent()
     {
         var reviewCase = AwaitingInfo();
-        var attachment = reviewCase.AddAttachment(Client, "wrong.pdf", Pdf, [], Now);
+        var question = reviewCase.InfoRequests.Single();
+        var attachment = reviewCase.AddAttachment(
+            Client,
+            "wrong.pdf",
+            Pdf,
+            [],
+            Now,
+            null,
+            question
+        );
 
-        reviewCase.EnsureAttachmentRemovable(Client, attachment, Now.AddMinutes(15));
+        // A draft: hidden from the expert, removable by the client at any time before sending
+        Assert.True(attachment.IsDraft);
+        Assert.True(reviewCase.HidesFrom(Expert, attachment));
+        reviewCase.EnsureAttachmentRemovable(Client, attachment);
 
+        reviewCase.ProvideInformation(question, Client, "Here it is", Now.AddHours(1));
+
+        Assert.False(reviewCase.HidesFrom(Expert, attachment));
         Assert.Equal(
             "ATTACHMENT_NOT_REMOVABLE",
-            Errors.CodeOf(() =>
-                reviewCase.EnsureAttachmentRemovable(Client, attachment, Now.AddMinutes(16))
-            )
+            Errors.CodeOf(() => reviewCase.EnsureAttachmentRemovable(Client, attachment))
+        );
+    }
+
+    [Fact]
+    public void A_file_not_tied_to_the_question_is_not_a_draft()
+    {
+        var reviewCase = AwaitingInfo();
+        var attachment = reviewCase.AddAttachment(Client, "ledger.pdf", Pdf, [], Now);
+
+        Assert.False(reviewCase.HidesFrom(Expert, attachment));
+        Assert.Equal(
+            "ATTACHMENT_NOT_REMOVABLE",
+            Errors.CodeOf(() => reviewCase.EnsureAttachmentRemovable(Client, attachment))
         );
     }
 
@@ -189,11 +215,20 @@ public sealed class AttachmentTests
     public void The_expert_cannot_take_back_the_clients_file()
     {
         var reviewCase = AwaitingInfo();
-        var attachment = reviewCase.AddAttachment(Client, "ledger.pdf", Pdf, [], Now);
+        var question = reviewCase.InfoRequests.Single();
+        var attachment = reviewCase.AddAttachment(
+            Client,
+            "ledger.pdf",
+            Pdf,
+            [],
+            Now,
+            null,
+            question
+        );
 
         Assert.Equal(
             "ATTACHMENT_NOT_REMOVABLE",
-            Errors.CodeOf(() => reviewCase.EnsureAttachmentRemovable(Expert, attachment, Now))
+            Errors.CodeOf(() => reviewCase.EnsureAttachmentRemovable(Expert, attachment))
         );
     }
 
@@ -216,7 +251,7 @@ public sealed class AttachmentTests
 
         Assert.Equal(
             "ATTACHMENT_NOT_REMOVABLE",
-            Errors.CodeOf(() => reviewCase.EnsureAttachmentRemovable(Client, attachment, Now))
+            Errors.CodeOf(() => reviewCase.EnsureAttachmentRemovable(Client, attachment))
         );
     }
 

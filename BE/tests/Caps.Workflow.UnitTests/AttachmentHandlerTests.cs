@@ -82,6 +82,9 @@ public sealed class AttachmentHandlerTests
         await run.Upload(Client);
         var handler = new ListAttachmentsHandler(run.Cases, run.Attachments);
 
+        // Until the client sends the answer the file is a draft the expert does not see
+        Assert.Empty(await handler.HandleAsync(new(Expert, run.Case.Id), default));
+        run.SendAnswer();
         var forClient = await handler.HandleAsync(new(Expert, run.Case.Id), default);
         var e = await Assert.ThrowsAsync<AppException>(() =>
             handler.HandleAsync(new(Guid.NewGuid(), run.Case.Id), default)
@@ -96,6 +99,7 @@ public sealed class AttachmentHandlerTests
     {
         var run = new Run();
         var uploaded = await run.Upload(Client);
+        run.SendAnswer();
 
         var file = await new OpenAttachmentHandler(
             run.Cases,
@@ -144,6 +148,7 @@ public sealed class AttachmentHandlerTests
         run.Attachments.Versions.Add(version);
         run.Storage.Files["documents/ledger"] = Pdf;
         await run.Upload(Client);
+        run.SendAnswer();
         var open = new OpenAttachmentHandler(
             run.Cases,
             run.Attachments,
@@ -460,11 +465,21 @@ public sealed class AttachmentHandlerTests
         public FakeEvidence Evidence { get; } = new();
         public FakeUnitOfWork UnitOfWork { get; }
 
+        /// <summary>The client presses send, so the answer's files stop being drafts.</summary>
+        public void SendAnswer() =>
+            Case.ProvideInformation(
+                Case.InfoRequests.Single(x => x.Status == InfoRequest.Open),
+                Client,
+                "Sent",
+                DateTimeOffset.UtcNow
+            );
+
         public Task<AttachmentResponse> Upload(Guid userId) =>
             new AddAttachmentHandler(
                 Cases,
                 Attachments,
                 new FakeDisputes(Dispute),
+                new CaseDetailsTests.FakeInfoRequests(Case.InfoRequests.LastOrDefault()),
                 Storage,
                 UnitOfWork,
                 TimeProvider.System
