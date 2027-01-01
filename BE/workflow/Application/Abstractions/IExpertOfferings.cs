@@ -9,5 +9,14 @@ public interface IExpertOfferings
     /// The active offering of the expert for the service with the current platform fee,
     /// or null when the expert does not sell it (not approved, suspended or not priced).
     /// </summary>
-    Task<ReviewOffer?> FindAsync(Guid expertProfileId, string serviceCode, CancellationToken ct);
+    /// <param name="requesterUserId">
+    /// Set only for a new booking: the expert service refuses an account that is an expert or has applied
+    /// to be one (EXPERT_ACCOUNT_CANNOT_BOOK). Paying a case booked earlier leaves it null.
+    /// </param>
+    Task<ReviewOffer?> FindAsync(
+        Guid expertProfileId,
+        string serviceCode,
+        CancellationToken ct,
+        Guid? requesterUserId = null
+    );
 }

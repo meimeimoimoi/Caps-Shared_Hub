@@ -18,6 +18,7 @@ public sealed class SubmitQualificationHandler(
     IReviewClaimEventRepository claimEvents,
     ICompetencyEvidenceRepository competencyEvidence,
     IQualificationDescriber describer,
+    IClientCases clientCases,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
     IRealtimeNotifier realtime
@@ -30,6 +31,10 @@ public sealed class SubmitQualificationHandler(
     {
         var applicant = command.Applicant;
         applicant.EnsureVerified();
+        // Sending Gate 2 closes booking (ExpertServiceQualification.KeepsFromBooking), so no booked case may be open
+        var openCases = await clientCases.CountOpenAsync(applicant.UserId, ct);
+        if (openCases > 0)
+            throw ExpertErrors.ApplicantHasOpenCases(openCases);
         await using var tx = await unitOfWork.BeginTransactionAsync(ct);
         await locks.AcquireAsync(applicant.UserId, ct);
         var qualification =

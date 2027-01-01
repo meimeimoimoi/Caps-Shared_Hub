@@ -198,6 +198,39 @@ public sealed class ScreeningEvaluatorTests
         );
     }
 
+    [Theory]
+    [InlineData(10, true)] // 26 years old on 2026-11-17: at most 8 years since 18
+    [InlineData(8, false)]
+    public void System_checks_flag_more_experience_than_the_age_allows(int years, bool flagged)
+    {
+        var app = MakeApplication();
+        var run = ScreeningRun.Start(
+            app.Id,
+            Guid.NewGuid(),
+            1,
+            1,
+            ApplicantId,
+            Now,
+            TimeSpan.FromMinutes(10)
+        );
+
+        var points = ScreeningEvaluator.EvaluateSystemChecks(
+            run,
+            MakeSnapshot(years: years) with
+            {
+                BirthDate = new DateOnly(2000, 6, 1),
+            },
+            [],
+            new Dictionary<Guid, EvidenceExtraction>(),
+            new HashSet<Guid>(),
+            minYearsExperience: 5,
+            new ScreeningPolicy(1, TimeSpan.FromMinutes(10), true),
+            Now
+        );
+
+        Assert.Equal(flagged, points.Any(p => p.Code == ScreeningPointCodes.SysExperienceOverAge));
+    }
+
     [Fact]
     public void System_checks_flag_cv_images_links_near_threshold_and_unclassified_supplements()
     {

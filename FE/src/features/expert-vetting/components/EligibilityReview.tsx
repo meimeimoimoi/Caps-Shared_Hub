@@ -13,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { useFormatters } from '@/hooks/useFormatters'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import {
   ELIGIBILITY_RESULTS,
@@ -183,6 +184,7 @@ export function EligibilityReview({
 }: EligibilityReviewProps) {
   const { t } = useTranslation('admin')
   const label = useEligibilityLabel()
+  const format = useFormatters()
   // EV-04/EV-05 pass on the agreed statement; the reviewer only reads them, so they are listed apart
   const byDeclaration = (code: string) =>
     (detail.declarationPassedCriteria ?? []).includes(code)
@@ -244,6 +246,10 @@ export function EligibilityReview({
   // NOT_APPLICABLE is offered only where the server's policy allows it
   // M4: on the last allowed round the reviewer passes or fails; a result already chosen stays visible
   const lastRound = !!detail.rounds && !detail.rounds.canRequestMore
+  const dueAt = detail.rounds?.supplementDueAt
+  const due = dueAt ? format.timestamp(dueAt, 'Asia/Ho_Chi_Minh') : null
+  // While information is awaited the server allows a decision only once the deadline has passed
+  const overdue = !!dueAt && detail.canDecide
   const results = ELIGIBILITY_RESULTS.filter(
     (result) =>
       (result !== 'NOT_APPLICABLE' ||
@@ -305,6 +311,11 @@ export function EligibilityReview({
             <HelpTip label={t('rounds.last')}>
               {t('rounds.lastHelp', { max: detail.rounds?.max })}
             </HelpTip>
+          </p>
+        )}
+        {due && (
+          <p role="note" className={cn('mt-2 text-sm', overdue ? 'text-warning' : 'text-text-muted')}>
+            {t(overdue ? 'rounds.overdue' : 'rounds.due', { date: due })}
           </p>
         )}
         <progress
