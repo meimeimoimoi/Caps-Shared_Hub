@@ -22,6 +22,11 @@ import { fieldClass, useCaseFormat } from '../ui'
 import { save } from './CaseAttachments'
 import { CaseEvidence } from './CaseEvidence'
 import { FilePreview } from './FilePreview'
+import { useFileDrop } from '../hooks/useFileDrop'
+import { cn } from '@/lib/utils'
+import { CircleCheck, Clock, Upload } from 'lucide-react'
+import { useFormatters } from '@/hooks/useFormatters'
+import { caretAfterDigits } from '@/features/drafting/utils/moneyInput'
 
 export const claimTone: Record<ClaimStatus, Tone> = {
   SUBMITTED: 'info',
@@ -292,31 +297,76 @@ function ClaimDetails({
   )
 }
 
+/** One question of the claim form, in the order the client can answer it. */
+function ClaimSection({
+  title,
+  htmlFor,
+  help,
+  error,
+  children,
+}: {
+  title: string
+  /** The one field the title names; left out when the fields have their own labels */
+  htmlFor?: string
+  help: string
+  error?: string | false
+  children: ReactNode
+}) {
+  const Title = htmlFor ? 'label' : 'h3'
+  return (
+    <div className="border-border-subtle space-y-3 border-t pt-5">
+      <div className="flex items-center gap-2">
+        <Title
+          htmlFor={htmlFor}
+          className="text-fg-strong text-lg font-semibold"
+        >
+          {title}
+        </Title>
+        <HelpTip label={title}>{help}</HelpTip>
+      </div>
+      {children}
+      {error && (
+        <p role="alert" className="text-danger">
+          {error}
+        </p>
+      )}
+    </div>
+  )
+}
+
+const linkButton = 'btn-ghost !px-2 underline underline-offset-4'
+
 function ClaimForm({ caseId, onDone }: { caseId: string; onDone: () => void }) {
   const { t } = useTranslation(['reviewCase', 'common'])
   const f = useCaseFormat()
+  const { number } = useFormatters()
   const id = useId()
   const { run, busy } = useCaseRun()
   const toMessage = useCaseError()
   const [amounts, setAmounts] = useState<Record<string, string>>({})
   const [description, setDescription] = useState('')
   const [file, setFile] = useState<File | null>(null)
+  const drop = useFileDrop((files) => files[0] && setFile(files[0]))
   const [submitted, setSubmitted] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const total = AMOUNTS.reduce((sum, key) => sum + Number(amounts[key] || 0), 0)
-  const errors = submitted && {
+  const missing = {
+    file: !file,
     amount: total <= 0,
     description: !description.trim(),
-    file: !file,
   }
+  const missingKeys = (['file', 'amount', 'description'] as const).filter(
+    (key) => missing[key]
+  )
+  const errors = submitted && missing
   return (
     <form
       noValidate
-      className="border-border-subtle space-y-4 border-t pt-4"
+      className="space-y-6"
       onSubmit={(e) => {
         e.preventDefault()
         setSubmitted(true)
-        if (busy || total <= 0 || !description.trim() || !file) return
+        if (busy || missingKeys.length || !file) return
         setError(null)
         const form = new FormData()
         for (const key of AMOUNTS) form.append(key, amounts[key] || '0')
@@ -328,70 +378,155 @@ function ClaimForm({ caseId, onDone }: { caseId: string; onDone: () => void }) {
         })
       }}
     >
-      <div className="grid gap-4 sm:grid-cols-3">
+      <ClaimSection
+        title={t('claim.document')}
+        htmlFor={`${id}-file`}
+        help={t('claim.documentHelp')}
+        error={errors && errors.file && t('claim.documentRequired')}
+      >
+        <div
+          {...drop.props}
+          className={cn(
+            'border-border-control flex flex-wrap items-center justify-between gap-x-5 gap-y-3 rounded-xl border px-4 py-3',
+            !file && 'border-dashed',
+            drop.over && 'bg-accent-soft',
+            errors && errors.file && 'border-danger'
+          )}
+        >
+          <span className="flex min-w-0 flex-[1_1_15rem] items-center gap-3">
+            {file ? (
+              <CircleCheck
+                size={22}
+                className="text-success shrink-0"
+                aria-hidden="true"
+              />
+            ) : (
+              <Upload
+                size={22}
+                className="text-accent-text shrink-0"
+                aria-hidden="true"
+              />
+            )}
+            <span className="min-w-0">
+              <span className="text-fg-strong block text-base font-semibold break-words">
+                {drop.over
+                  ? t('live.files.dropHere')
+                  : (file?.name ?? t('claim.drop'))}
+              </span>
+              {!file && t('claim.fileHint')}
+            </span>
+          </span>
+          <span className="flex gap-2">
+            <label
+              className={cn(
+                'btn focus-within:outline-accent cursor-pointer focus-within:outline-2 focus-within:outline-offset-2',
+                file ? linkButton : 'btn-secondary'
+              )}
+            >
+              {t(file ? 'claim.changeFile' : 'request.upload.pickShort')}
+              <input
+                id={`${id}-file`}
+                type="file"
+                accept={FILE_TYPES}
+                aria-invalid={Boolean(errors && errors.file)}
+                onChange={(e) => {
+                  // Cancelling the picker keeps the file already chosen
+                  if (e.target.files?.[0]) setFile(e.target.files[0])
+                  e.target.value = ''
+                }}
+                className="sr-only"
+              />
+            </label>
+            {file && (
+              <button
+                type="button"
+                onClick={() => setFile(null)}
+                aria-label={t('live.files.remove', { name: file.name })}
+                className={cn('btn', linkButton)}
+              >
+                {t('request.dossier.remove')}
+              </button>
+            )}
+          </span>
+        </div>
+      </ClaimSection>
+      <ClaimSection
+        title={t('claim.amounts')}
+        help={t('claim.amountsHelp')}
+        error={errors && errors.amount && t('claim.amountRequired')}
+      >
         {AMOUNTS.map((key) => (
-          <FormField key={key} label={t(`claim.${key}`)} htmlFor={id + key}>
-            <input
-              id={id + key}
-              // Digits only: a decimal point or a minus sign is never part of an amount in VND
-              inputMode="numeric"
-              maxLength={12}
-              value={amounts[key] ?? ''}
-              aria-invalid={Boolean(errors && errors.amount)}
-              onChange={(e) =>
-                setAmounts({
-                  ...amounts,
-                  [key]: e.target.value.replace(/\D/g, ''),
-                })
-              }
-              className={`${fieldClass} num`}
-            />
-          </FormField>
+          <div key={key} className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-1.5">
+              <label htmlFor={id + key} className="text-fg-strong text-base">
+                {t(`claim.${key}`)}
+              </label>
+              {key === 'fixingCostAmount' && (
+                <HelpTip label={t('claim.fixingCostAmount')}>
+                  {t('claim.fixingCostHelp')}
+                </HelpTip>
+              )}
+            </span>
+            <span className="relative w-[46%] max-w-56 shrink-0">
+              <input
+                id={id + key}
+                // Digits only: a decimal point or a minus sign is never part of an amount in VND
+                inputMode="numeric"
+                placeholder="0"
+                value={amounts[key] ? number(Number(amounts[key])) : ''}
+                aria-invalid={Boolean(errors && errors.amount)}
+                onChange={(e) => {
+                  const input = e.target
+                  const digits = input.value
+                    .slice(0, input.selectionStart ?? input.value.length)
+                    .replace(/\D/g, '').length
+                  setAmounts({
+                    ...amounts,
+                    [key]: input.value.replace(/\D/g, '').slice(0, 12),
+                  })
+                  // Runs after React re-renders the regrouped value
+                  requestAnimationFrame(() => {
+                    const caret = caretAfterDigits(input.value, digits)
+                    input.setSelectionRange(caret, caret)
+                  })
+                }}
+                className={cn(fieldClass, 'num pr-9 text-right')}
+              />
+              <span
+                aria-hidden="true"
+                className="text-fg-muted absolute inset-y-0 right-3 flex items-center text-base"
+              >
+                đ
+              </span>
+            </span>
+          </div>
         ))}
-      </div>
-      <p className="text-fg-strong num font-semibold" aria-live="polite">
-        {t('claim.total')}: {f.money(total)}
-      </p>
-      {errors && errors.amount && (
-        <p role="alert" className="text-danger">
-          {t('claim.amountRequired')}
+        <p
+          className="border-fg-strong text-fg-strong num flex flex-wrap items-baseline justify-between gap-x-4 border-t-2 pt-3 pr-3 text-base font-semibold"
+          aria-live="polite"
+        >
+          {t('claim.total')} <span className="text-2xl">{f.money(total)}</span>
         </p>
-      )}
-      <FormField
-        label={t('claim.description')}
+      </ClaimSection>
+      <ClaimSection
+        title={t('claim.what')}
         htmlFor={`${id}-description`}
-        error={
-          errors && errors.description
-            ? t('claim.descriptionRequired')
-            : undefined
-        }
+        help={t('claim.whatHelp')}
+        error={errors && errors.description && t('claim.descriptionRequired')}
       >
         <textarea
           id={`${id}-description`}
           rows={4}
           maxLength={4000}
+          placeholder={t('claim.whatPlaceholder')}
           value={description}
           aria-invalid={Boolean(errors && errors.description)}
           onChange={(e) => setDescription(e.target.value)}
           className={fieldClass}
         />
-      </FormField>
-      <FormField
-        label={t('claim.document')}
-        htmlFor={`${id}-file`}
-        help={t('claim.documentHelp')}
-        error={errors && errors.file ? t('claim.documentRequired') : undefined}
-      >
-        <input
-          id={`${id}-file`}
-          type="file"
-          accept={FILE_TYPES}
-          aria-invalid={Boolean(errors && errors.file)}
-          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-          className={fieldClass}
-        />
-      </FormField>
-      <p className="bg-warning-soft text-warning rounded-lg p-3">
+      </ClaimSection>
+      <p className="bg-warning-soft text-warning flex gap-3 rounded-lg p-3">
+        <Clock size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
         {t('claim.limitation')}
       </p>
       {error && (
@@ -399,7 +534,16 @@ function ClaimForm({ caseId, onDone }: { caseId: string; onDone: () => void }) {
           {error}
         </p>
       )}
-      <div className="flex flex-wrap justify-end gap-3">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {/* An untouched form needs no list of what is missing */}
+        {missingKeys.length > 0 && missingKeys.length < 3 && (
+          <p className="mr-auto">
+            {t('request.missing')}{' '}
+            <strong className="text-fg-strong font-semibold">
+              {missingKeys.map((key) => t(`claim.missing.${key}`)).join(', ')}
+            </strong>
+          </p>
+        )}
         <button
           type="button"
           disabled={busy}

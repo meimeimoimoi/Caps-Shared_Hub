@@ -194,9 +194,22 @@ test('the client claims damage with the tax authority document', async ({
   expect(sent).toHaveLength(0)
 
   // Pasted with separators: only the digits count
-  await page.getByLabel('Tiền phạt (đồng)').fill('5.000.000')
-  await page.getByLabel('Tiền chậm nộp (đồng)').fill('320000')
-  await page.getByLabel('Lỗi và thiệt hại').fill('Áp sai thuế suất nên bị phạt')
+  await page.getByLabel('Tiền phạt').fill('5.000.000')
+  await page.getByLabel('Tiền chậm nộp').fill('320000')
+  await page
+    .getByRole('textbox', { name: 'Chuyện gì đã xảy ra?' })
+    .fill('Áp sai thuế suất nên bị phạt')
+  // Editing in the middle regroups the digits and keeps the caret in place
+  const interest = page.getByLabel('Tiền chậm nộp')
+  await expect(interest).toHaveValue('320.000')
+  await interest.press('Home')
+  await interest.press('ArrowRight')
+  await page.keyboard.type('15', { delay: 50 })
+  await expect(interest).toHaveValue('31.520.000')
+  await interest.fill('320000')
+  await expect(
+    page.getByText('Còn thiếu: văn bản của cơ quan thuế')
+  ).toBeVisible()
   await page.locator('#case-claim input[type=file]').setInputFiles({
     name: 'quyet-dinh-xu-phat.pdf',
     mimeType: 'application/pdf',
