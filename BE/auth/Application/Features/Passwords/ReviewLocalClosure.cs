@@ -12,8 +12,10 @@ public sealed record ReviewLocalClosureCommand(
 );
 
 /// <summary>Delegates one authenticated local case to its paired review journal.</summary>
-public sealed class ReviewLocalClosureHandler(IEnumerable<ILocalClosureJournal> journals)
-    : ICommandHandler<ReviewLocalClosureCommand, ClosureWork?>
+public sealed class ReviewLocalClosureHandler(
+    IEnumerable<ILocalClosureJournal> journals,
+    IRealtimeNotifier? realtime = null
+) : ICommandHandler<ReviewLocalClosureCommand, ClosureWork?>
 {
     public async Task<ClosureWork?> HandleAsync(
         ReviewLocalClosureCommand command,
@@ -24,6 +26,15 @@ public sealed class ReviewLocalClosureHandler(IEnumerable<ILocalClosureJournal> 
         if (command.Ticket is { } ticket && command.Action is { } action)
         {
             await journal.ReviewAsync(command.Actor, ticket, action, command.Approve, ct);
+            if (realtime != null)
+            {
+                await realtime.ChangedAsync(
+                    "accounts.closure",
+                    [],
+                    [Permission.UserManage, Permission.AccountClosureApprove],
+                    CancellationToken.None
+                );
+            }
         }
         return await journal.WorkAsync(command.Actor, ct);
     }

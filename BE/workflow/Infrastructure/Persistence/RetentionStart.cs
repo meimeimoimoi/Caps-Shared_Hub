@@ -16,6 +16,9 @@ public sealed record RetentionStart(DateTimeOffset? ConfiguredAt)
     public bool Demo { get; private init; }
     public int NoticeDays { get; private init; }
 
+    public static RetentionStart ForSharedLocal(DateTimeOffset start) =>
+        new(start.ToUniversalTime()) { Automatic = true };
+
     /// <summary>Only called after the development database and storage guards have passed.</summary>
     public static RetentionStart ForFixture(IConfiguration config)
     {

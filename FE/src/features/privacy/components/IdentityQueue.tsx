@@ -125,10 +125,9 @@ export function IdentityQueue({ actor }: { actor: string }) {
     queryFn: ({ signal }) => readIdentityQueue(signal),
     gcTime: 0,
     retry: false,
-    refetchInterval: 30000,
   })
   return (
-    <section className="rounded-xl border px-4 pt-4">
+    <section className="rounded-2xl border px-4 pt-4">
       <h2 className="font-semibold">Hạn xử lý giấy tờ định danh</h2>
       {result.isError ? (
         <p className="py-4" role="alert">

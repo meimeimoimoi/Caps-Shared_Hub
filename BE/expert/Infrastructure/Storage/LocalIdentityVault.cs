@@ -19,9 +19,18 @@ public sealed class LocalIdentityVault(
     LocalFixturePolicy settings,
     ExpertEvidenceProtection protection,
     IOptions<StorageOptions> options,
-    TimeProvider clock
+    TimeProvider clock,
+    IRealtimeNotifier? realtime = null
 ) : ILocalIdentityVault
 {
+    private Task NotifyAsync() =>
+        realtime?.ChangedAsync(
+            "expert.identity",
+            [],
+            [Permission.ExpertApprove],
+            CancellationToken.None
+        ) ?? Task.CompletedTask;
+
     private static readonly SemaphoreSlim Gate = new(1, 1);
     private const string Area = "fix06-identity";
     private string Folder =>
@@ -189,6 +198,7 @@ public sealed class LocalIdentityVault(
                 Erase(Read(application, kind), "replaced");
             }
             Save(new(application, kind, version, clock.GetUtcNow(), encrypted));
+            await NotifyAsync();
             return version;
         }
         finally
@@ -255,6 +265,7 @@ public sealed class LocalIdentityVault(
         {
             Owner(await Load(application, ct), owner);
             Erase(Read(application, kind), "withdrawn");
+            await NotifyAsync();
         }
         finally
         {
@@ -288,6 +299,7 @@ public sealed class LocalIdentityVault(
                 throw CommonErrors.Forbidden();
             }
             Erase(Log(proof, reviewer, "verified"), "verified", reviewer);
+            await NotifyAsync();
         }
         finally
         {
@@ -345,6 +357,7 @@ public sealed class LocalIdentityVault(
             Save(changed);
             if (holds.Count == 0 && Due(changed, app))
                 Erase(changed, "hold-ended");
+            await NotifyAsync();
         }
         finally
         {
@@ -497,6 +510,7 @@ public sealed class LocalIdentityVault(
             if (changed.Holds is not { Length: > 0 } && Due(changed, app))
                 Erase(changed, "response-ended");
             await transaction.CommitAsync(ct);
+            await NotifyAsync();
         }
         finally
         {
@@ -522,6 +536,7 @@ public sealed class LocalIdentityVault(
                 {
                     continue;
                 }
+                var changedQueue = false;
                 await using var tx = await db.Database.BeginTransactionAsync(ct);
                 await db.Database.ExecuteSqlInterpolatedAsync(
                     $"SELECT id FROM expert.expert_application WHERE id={row.Application} FOR UPDATE",
@@ -532,6 +547,7 @@ public sealed class LocalIdentityVault(
                 {
                     Erase(row, "purpose-ended");
                     await tx.CommitAsync(ct);
+                    await NotifyAsync();
                     continue;
                 }
                 if (
@@ -543,6 +559,7 @@ public sealed class LocalIdentityVault(
                     if (row.Stage != stage || row.ReviewAt != review)
                     {
                         Save(row with { Stage = stage, ReviewAt = review });
+                        changedQueue = true;
                     }
                 }
                 else if (NeedsResponse(app))
@@ -550,9 +567,12 @@ public sealed class LocalIdentityVault(
                     if (row.DecisionAnchor != app.UpdatedAt || row.DecisionStatus != app.Status)
                     {
                         Save(row with { Stage = "response-required", ReviewAt = null });
+                        changedQueue = true;
                     }
                 }
                 await tx.CommitAsync(ct);
+                if (changedQueue)
+                    await NotifyAsync();
             }
         }
         finally

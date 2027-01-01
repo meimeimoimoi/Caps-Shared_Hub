@@ -23,7 +23,6 @@ export function ClosureQueue({ actor }: { actor: string }) {
     queryFn: ({ signal }) => closureQueue(signal),
     retry: false,
     gcTime: 0,
-    refetchInterval: 30000,
   })
   const [service, select] = useState('Extension')
   const [reason, pick] = useState('ComplexReview')
@@ -71,7 +70,7 @@ export function ClosureQueue({ actor }: { actor: string }) {
         : 'RestoreVerified'
   const remaining = Date.parse(completeBy) - Date.now()
   return (
-    <section className="space-y-3 rounded-xl border p-4">
+    <section className="space-y-3 rounded-2xl border p-4">
       <h2 className="font-semibold">Đóng tài khoản · {ticket.slice(0, 12)}</h2>
       <p>
         Hạn phản hồi {date(progress.acknowledgeBy)} · Hạn xử lý{' '}

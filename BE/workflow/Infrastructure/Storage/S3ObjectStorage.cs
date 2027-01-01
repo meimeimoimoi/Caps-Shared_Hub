@@ -253,7 +253,7 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         }
     }
 
-    /// <summary>Deletes an object and verifies its absence through the bucket's listing.</summary>
+    /// <summary>Deletes an object and checks its absence without requiring local bucket listing rights.</summary>
     public async Task<bool> EraseAndConfirmAsync(string key, CancellationToken ct)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -261,6 +261,20 @@ public sealed class S3ObjectStorage : IObjectStorage, IDisposable
         try
         {
             await client.DeleteObjectAsync(o.Bucket, key, timeout.Token);
+            if (Uri.TryCreate(o.ServiceUrl, UriKind.Absolute, out var endpoint) && endpoint.IsLoopback)
+            {
+                try
+                {
+                    await client.GetObjectMetadataAsync(o.Bucket, key, timeout.Token);
+                    return false;
+                }
+                catch (AmazonS3Exception error)
+                    when (error.StatusCode == System.Net.HttpStatusCode.NotFound
+                        && error.ErrorCode is "NotFound" or "NoSuchKey")
+                {
+                    return true;
+                }
+            }
             var result = await client.ListObjectsV2Async(
                 new ListObjectsV2Request
                 {

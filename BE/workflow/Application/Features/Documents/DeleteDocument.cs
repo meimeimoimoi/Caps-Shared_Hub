@@ -29,11 +29,12 @@ public static class DeleteDocument
             var document =
                 await documents.GetByIdAsync(command.DocumentId, ct)
                 ?? throw WorkflowErrors.DocumentNotFound(command.DocumentId);
-            if (erasureRequests?.Any() == true)
+            if (erasureRequests?.SingleOrDefault() is { } erasure)
             {
                 if (document.OwnerUserId != command.UserId)
                     throw WorkflowErrors.DocumentAccessDenied();
-                throw WorkflowErrors.DocumentErasureRequired();
+                await erasure.DeletePersonalAsync(document.Id, command.UserId, ct);
+                return;
             }
 
             var hasReviewCase = await deletion.HasReviewCaseAsync(document.Id, ct);

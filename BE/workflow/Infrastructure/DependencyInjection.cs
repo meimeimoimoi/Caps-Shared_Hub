@@ -1,7 +1,10 @@
+using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Common.Persistence;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
+using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Clients;
 using Caps.Workflow.Infrastructure.Documents;
 using Caps.Workflow.Infrastructure.Integrations;
@@ -31,6 +34,29 @@ public static class DependencyInjection
             "Workflow",
             "workspace",
             "review"
+        );
+        services.AddRealtimeChanges<WorkflowDbContext>(
+            (entity, send) =>
+            {
+                if (entity is ReviewDispute or DisputeFileAccess)
+                    send("workflow.disputes", Permission.DisputeResolve);
+                if (entity is CompensationClaim)
+                    send("workflow.claims", Permission.DisputeResolve);
+                if (entity is ExpertReport)
+                    send("workflow.reports", Permission.DisputeResolve);
+                if (entity is ChatAnswerReport)
+                    send("workflow.chat-reports", Permission.DisputeResolve);
+            },
+            (entity, send) =>
+            {
+                if (entity is CaseReadMarker marker)
+                    send("workflow.unread", marker.UserId);
+                if (entity is ReviewCase review)
+                {
+                    send("workflow.case", review.RequesterUserId);
+                    send("workflow.case", review.ExpertUserId);
+                }
+            }
         );
 
         // Repositories

@@ -6,10 +6,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace Caps.Workflow.Api.Controllers;
 
-/// <summary>Read-only retention decisions and reviewer attestations in the local D03 environment.</summary>
+/// <summary>Admin previews for document retention and verification of erasure across storage locations.</summary>
 [ApiController, Route("api/v1/admin/review-cases/d03")]
 [RequirePermission(Permission.DisputeResolve), RequireSessionCheck]
-public sealed class D03ReviewController(
+public sealed class AdminErasureController(
     ICurrentUser currentUser,
     IEnumerable<IBusinessErasure> services,
     IEnumerable<ID03SourcePreview> sources
@@ -21,7 +21,7 @@ public sealed class D03ReviewController(
     /// <summary>Calculates retention on classified metadata without changing records or files.</summary>
     /// <response code="200">A date and whether the item may be reviewed.</response>
     [HttpPost("retention-preview")]
-    public async Task<IActionResult> Preview(RetentionInput input, CancellationToken ct)
+    public async Task<IActionResult> PreviewDocumentRetention(RetentionInput input, CancellationToken ct)
     {
         if (
             input.Bases is null
@@ -43,17 +43,23 @@ public sealed class D03ReviewController(
         return Ok(new { Status = result.Status.ToString(), result.RetainUntil });
     }
 
-    /// <summary>Records the reviewer’s evidence status for each external location.</summary>
-    /// <response code="204">The attestation was appended to the request journal.</response>
-    [HttpPut("documents/{documentId:guid}/external-scope"), RequireStaffAction]
-    public async Task<IActionResult> RecordExternalScope(
-        Guid documentId,
-        DocumentErasure.ExternalCopy[] copies,
-        CancellationToken ct
-    )
+    /// <summary>Returns the latest evidence for an independent reviewer.</summary>
+    /// <remarks>Only delegated reviewers can access the references.</remarks>
+    /// <response code="200">Current review and inventory revisions.</response>
+    [HttpGet("documents/{documentId:guid}/external-scope")]
+    public async Task<IActionResult> GetExternalErasureReview(Guid documentId, CancellationToken ct)
     {
-        await Erasure.RecordExternalScopeAsync(documentId, UserId, copies, ct);
-        return NoContent();
+        var (request, absent, caseFileOpened) = await Erasure.ReadExternalScopeAsync(documentId, UserId, ct);
+        Response.Headers.CacheControl = "private, no-store";
+        return Ok(new
+        {
+            Review = request.ExternalReviews.Length,
+            Absent = absent,
+            CaseFileOpened = caseFileOpened,
+            request.InventoryRevision,
+            request.IsFullyComplete,
+            Copies = request.ExternalReviews.LastOrDefault()?.Copies ?? [],
+        });
     }
 
     public sealed record RetentionInput(
@@ -65,7 +71,7 @@ public sealed class D03ReviewController(
     /// <summary>Reads Billing, Chatbox and FIX-07 metadata for an explicitly scoped document review.</summary>
     /// <response code="200">Source availability, retention decisions and copy reconciliation.</response>
     [HttpPost("documents/{documentId:guid}/source-preview")]
-    public async Task<IActionResult> SourcePreview(
+    public async Task<IActionResult> PreviewDocumentSources(
         Guid documentId,
         D03SourceEvidence.Selection selection,
         CancellationToken ct
