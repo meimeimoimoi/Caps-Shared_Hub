@@ -1,8 +1,8 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
-  AlertTriangle,
   Info,
   LoaderCircle,
   CircleCheck,
@@ -70,6 +70,7 @@ export function DisputeDecision({
     null
   )
   const [pending, setPending] = useState(false)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   const run = async () => {
@@ -80,7 +81,7 @@ export function DisputeDecision({
       if (confirming === 'decide' && outcome) await onDecide(outcome, reason)
       else if (confirming === 'escalate') await onEscalate(extendReason.trim())
     } catch {
-      setError(
+      setActionError(
         confirming === 'decide'
           ? t('disputes.decision.failed')
           : t('disputes.escalation.failed')
@@ -277,11 +278,13 @@ export function DisputeDecision({
             rows={3}
             maxLength={4000}
             value={reason}
-            aria-describedby="dispute-reason-hint"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? 'dispute-reason-error' : 'dispute-reason-hint'}
             placeholder={t('disputes.decision.placeholder')}
-            onChange={(e) => setReason(e.target.value)}
+            onChange={(e) => { setReason(e.target.value); setError(null) }}
             className="border-border focus:border-accent focus:ring-accent/15 bg-paper placeholder:text-fg-muted mt-2 block w-full resize-y rounded-xl border p-3 text-sm outline-none! focus:ring-2"
           />
+          {error && <p id="dispute-reason-error" role="alert" className="text-danger text-sm">{error}</p>}
           <div
             id="dispute-reason-hint"
             className="text-fg-muted mt-2 flex flex-wrap justify-between gap-1 text-xs"
@@ -304,19 +307,7 @@ export function DisputeDecision({
         </fieldset>
       )}
 
-      {error && (
-        <p
-          role="alert"
-          className="text-danger mt-4 flex items-start gap-2 text-sm font-semibold"
-        >
-          <AlertTriangle
-            size={16}
-            aria-hidden="true"
-            className="mt-0.5 shrink-0"
-          />
-          {error}
-        </p>
-      )}
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
 
       {/* One more decision window, once, with a reason; it hands the dispute to no one.
           Kept below the decision so the card has one primary path */}

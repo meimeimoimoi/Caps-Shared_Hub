@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useState, type ReactNode } from 'react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -177,11 +178,7 @@ export function SourceDialog({
             )}
           </div>
         </fieldset>
-        {error && (
-          <p role="alert" className="text-danger text-sm">
-            {error}
-          </p>
-        )}
+        {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
       </div>
     </Modal>
   )

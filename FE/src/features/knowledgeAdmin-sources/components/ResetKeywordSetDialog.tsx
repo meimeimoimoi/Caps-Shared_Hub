@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useState } from 'react'
 import { Modal } from '@/components/ui/feedback/modal'
 
@@ -47,11 +48,7 @@ export function ResetKeywordSetDialog({
         </>
       }
     >
-      {error && (
-        <p role="alert" className="text-danger mt-4 text-sm">
-          {error}
-        </p>
-      )}
+      {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
     </Modal>
   )
 }

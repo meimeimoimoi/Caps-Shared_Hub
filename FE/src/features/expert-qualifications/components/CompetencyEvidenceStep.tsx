@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Check, CircleAlert, FileText, LockKeyhole, Save, Loader2 } from 'lucide-react'
@@ -65,7 +66,8 @@ export function CompetencyEvidenceStep({
   const operationLock = useRef(false)
   const [operating, setOperating] = useState(false)
   const [pendingFiles, setPendingFiles] = useState<EvidenceFile[]>([])
-  const [localError, setLocalError] = useState('')
+  const [fileError, setFileError] = useState('')
+  const [actionError, setActionError] = useState('')
   const [savedCodes, setSavedCodes] = useState<Partial<Record<CompetencyCode, boolean>>>({})
   const [drafts, setDrafts] = useState<Partial<Record<CompetencyCode, string>>>({})
   const name = (c: string) => t(`qualifications.competencies.${c as CompetencyCode}`)
@@ -106,12 +108,13 @@ export function CompetencyEvidenceStep({
     if (operationLock.current) return false
     operationLock.current = true
     setOperating(true)
-    setLocalError('')
+    setFileError('')
+    setActionError('')
     try {
       await m.mutateAsync(input)
       return true
     } catch (error) {
-      setLocalError(t('gate2Ux.actionFailed'))
+      setActionError(t('gate2Ux.actionFailed'))
       onError(error)
       return false
     } finally {
@@ -147,6 +150,7 @@ export function CompetencyEvidenceStep({
   )
 
   const uploader = data.canUpload && !isLocked(code) && (
+    <>
     <FileUploader
       id={`competency-${code}`}
       centered
@@ -161,7 +165,7 @@ export function CompetencyEvidenceStep({
         const selectedCode = code
         const selected = Array.from(list ?? [])
         if (selected.some((file) => !/\.(pdf|jpe?g|png)$/i.test(file.name) || file.size > 10 * 1024 * 1024)) {
-          setLocalError(t('gate2Ux.invalidFile'))
+          setFileError(t('gate2Ux.invalidFile'))
           return
         }
         void (async () => {
@@ -183,6 +187,8 @@ export function CompetencyEvidenceStep({
       }}
       onRemoveFile={() => undefined}
     />
+    {fileError && <p role="alert" className="text-danger text-sm">{fileError}</p>}
+    </>
   )
 
   return (
@@ -191,7 +197,7 @@ export function CompetencyEvidenceStep({
         <h2 className="font-semibold text-[var(--ep-ink)]">{t('qualifications.evidence.title')}</h2>
         <HelpTip label={t('qualifications.evidence.title')}>{t('qualifications.evidence.help')} {t('qualifications.evidence.mask')}</HelpTip>
       </div>
-      {localError && <p role="alert" className="mx-5 mt-4 rounded-lg bg-danger-soft p-3 text-sm text-danger">{localError}</p>}
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError('')} />}
       {data.newEvidenceRequiredFor.length > 0 && (
         <p role="alert" className="mx-5 mt-3 flex items-start gap-2 rounded-lg bg-[var(--ep-danger-bg)] p-3 text-sm text-[var(--ep-danger)]">
           <CircleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
@@ -377,7 +383,6 @@ export function CompetencyEvidenceStep({
           {t(submit.isPending ? 'qualificationFlow.sending' : 'qualificationFlow.confirmSend')}
         </button>}
       >
-        {localError && <p role="alert" className="rounded-lg bg-danger-soft p-3 text-sm text-danger">{localError}</p>}
         <dl className="mt-5 divide-y divide-border-subtle text-sm">
           <div className="flex items-center justify-between gap-4 py-3"><dt className="flex items-center gap-2 text-fg-muted"><FileText size={16} aria-hidden="true" />{t('qualificationFlow.evidenceCount')}</dt><dd className="font-semibold text-fg-strong tabular-nums">{new Set(data.submitted.flatMap((entry) => entry.evidenceIds)).size}</dd></div>
           <div className="flex items-center justify-between gap-4 py-3"><dt className="flex items-center gap-2 text-fg-muted"><Check size={16} aria-hidden="true" />{t('qualifications.evidence.competencies')}</dt><dd className="font-semibold text-fg-strong tabular-nums">{covered}/{COMPETENCY_CODES.length}</dd></div>

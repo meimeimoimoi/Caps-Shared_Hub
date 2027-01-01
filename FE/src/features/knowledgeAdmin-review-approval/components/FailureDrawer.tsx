@@ -1,6 +1,7 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useState } from 'react'
 import { CircleX, RotateCcw } from 'lucide-react'
-import { formatDateTime, revealOnMount } from '@/lib/utils'
+import { formatDateTime } from '@/lib/utils'
 import { DOCUMENT_STATUS } from '@/lib/constants'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -152,15 +153,7 @@ export function FailureDrawer({ doc, onClose, onRetry }: FailureDrawerProps) {
             )}
           </ol>
         </section>
-        {error && (
-          <p
-            ref={revealOnMount}
-            role="alert"
-            className="text-danger bg-danger-soft rounded-control p-3 text-sm break-words"
-          >
-            {error}
-          </p>
-        )}
+        {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
       </div>
     </Modal>
   )

@@ -462,11 +462,7 @@ export function BankAccountReviewTable({
                 </p>
               </div>
             )}
-            {actionError && (
-              <p role="alert" className="text-danger text-sm">
-                {actionError}
-              </p>
-            )}
+            {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
           </div>
         </Modal>
       )}

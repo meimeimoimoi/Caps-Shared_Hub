@@ -437,14 +437,7 @@ function Editor({
       </section>
 
       <div className="paper mt-5 flex flex-wrap items-center justify-end gap-2 p-3 sm:gap-3 sm:p-4 [&_.btn]:h-10! [&_.btn]:rounded-lg [&_.btn]:text-sm [&_.btn]:shadow-none!">
-        {error && (
-          <p
-            role="alert"
-            className="text-danger max-h-16 w-full overflow-auto text-sm"
-          >
-            {error}
-          </p>
-        )}
+        {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
         <button
           type="button"
           disabled={busy}

@@ -27,7 +27,6 @@ interface Props {
   enabled: boolean
   initial: boolean
   saving: boolean
-  error?: string
   onConfirm: (enabled: boolean, reason: string) => void
 }
 
@@ -35,7 +34,6 @@ export function StaffPasskeyPolicy({
   enabled,
   initial,
   saving,
-  error,
   onConfirm,
 }: Props) {
   const { t } = useTranslation('admin', { keyPrefix: 'passkeyPolicy' })
@@ -246,11 +244,6 @@ export function StaffPasskeyPolicy({
               className="border-border focus:border-accent mt-2 block min-h-24 w-full resize-y rounded-xl border p-3 leading-relaxed font-normal transition-colors focus:outline-none! focus:shadow-none!"
             />
           </label>
-          {error && (
-            <p role="alert" className="mt-3 text-sm text-red-700">
-              {error}
-            </p>
-          )}
         </Modal>
       )}
     </section>

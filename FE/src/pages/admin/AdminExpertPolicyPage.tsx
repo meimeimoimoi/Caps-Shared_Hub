@@ -851,11 +851,7 @@ export default function AdminExpertPolicyPage() {
               className="border-border-control rounded-control bg-paper focus:border-accent focus:ring-accent-soft w-full resize-none border px-3 py-2 outline-none focus:ring-2"
             />
           </FormField>
-          {saveError && (
-            <p role="alert" className="text-danger mt-3 text-sm">
-              {saveError}
-            </p>
-          )}
+          {saveError && <Toast message={{ tone: 'error', text: saveError }} onDone={() => setSaveError(null)} />}
         </Modal>
       )}
 

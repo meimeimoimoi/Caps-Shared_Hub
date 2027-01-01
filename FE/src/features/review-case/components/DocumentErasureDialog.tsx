@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -320,13 +321,9 @@ export function DocumentErasureDialog({
               )}
           </div>
         )}
-        {action.isError && (
-          <p role="alert" className="text-danger text-sm">
-            {t(action.error instanceof ApiError && action.error.status === 409
+        {action.isError && <Toast message={{ tone: 'error', text: t(action.error instanceof ApiError && action.error.status === 409
               ? 'request.erasure.conflict'
-              : 'request.erasure.actionError')}
-          </p>
-        )}
+              : 'request.erasure.actionError') }} onDone={() => action.reset()} />}
       </div>
     </Modal>
   )

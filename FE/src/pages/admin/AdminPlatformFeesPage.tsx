@@ -1074,14 +1074,7 @@ export default function AdminPlatformFeesPage() {
             </table>
           ) : (
             <>
-              {saveError && (
-                <p
-                  role="alert"
-                  className="bg-danger-soft text-danger rounded-control mt-4 px-3 py-2 text-sm font-semibold"
-                >
-                  {saveError}
-                </p>
-              )}
+              {saveError && <Toast message={{ tone: 'error', text: saveError }} onDone={() => setSaveError(null)} />}
               {shows('percent') && (
                 <div className="bg-accent-soft mt-4 flex flex-col gap-3 rounded-xl p-4 text-sm font-semibold">
                   <label

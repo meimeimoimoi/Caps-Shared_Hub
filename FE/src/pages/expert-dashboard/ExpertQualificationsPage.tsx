@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
@@ -115,14 +116,7 @@ export default function ExpertQualificationsPage() {
         </div>
       )}
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-6 rounded-lg bg-[var(--ep-danger-bg)] p-3 text-sm text-[var(--ep-danger)]"
-        >
-          {error}
-        </p>
-      )}
+      {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
 
       {data && (
         <ul className="mt-6 space-y-3">

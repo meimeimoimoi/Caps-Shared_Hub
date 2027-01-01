@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { USER_ROLE_BADGE_CLASS } from '../constants'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -73,6 +74,7 @@ export function UserDrawer({
   const [immediate, setImmediate] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const initials = user.name
     .trim()
     .split(/\s+/)
@@ -104,7 +106,7 @@ export function UserDrawer({
         setAction(null)
         setReason('')
       })
-      .catch(() => setError(t('common:states.actionFailed')))
+      .catch(() => setActionError(t('common:states.actionFailed')))
       .finally(() => setBusy(false))
   }
 
@@ -119,7 +121,7 @@ export function UserDrawer({
     setBusy(true)
     setError(null)
     onCancelLock()
-      .catch(() => setError(t('common:states.actionFailed')))
+      .catch(() => setActionError(t('common:states.actionFailed')))
       .finally(() => setBusy(false))
   }
 
@@ -254,6 +256,7 @@ export function UserDrawer({
           <span>{t('users.action.reasonMinimum', { count: MIN_REASON_LENGTH })}</span>
           <span className="tabular-nums">{reason.length}/500</span>
         </div>
+        {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
         {error && (
           <p
             id="user-action-error"
@@ -408,14 +411,8 @@ export function UserDrawer({
           </dl>
         </div>
       )}
-      {error && (
-        <p
-          role="alert"
-          className="bg-danger-soft text-danger mt-3 rounded-lg px-3 py-2 text-sm"
-        >
-          {error}
-        </p>
-      )}
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
+
       {isSelf && (
         <p className="text-fg-muted mt-3 text-sm">{t('users.drawer.self')}</p>
       )}

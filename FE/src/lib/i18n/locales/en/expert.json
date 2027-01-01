@@ -1064,6 +1064,8 @@
     "add": "Add account",
     "addTitle": "Add a payout account",
     "bank": "Bank",
+    "invalidNumber": "Enter an account number with 6 to 19 digits.",
+    "missingHolder": "Enter the account holder’s name.",
     "pickBank": "Choose a bank",
     "accountNumber": "Account number",
     "holder": "Account holder",

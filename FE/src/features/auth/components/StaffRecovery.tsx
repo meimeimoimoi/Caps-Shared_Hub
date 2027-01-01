@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -207,7 +208,7 @@ export function StaffRecovery() {
           {t(review.variables.approve ? 'submitted' : 'declined')}
         </div>
       )}
-      {review.isError && <p role="alert">{t('actionFailed')}</p>}
+      {review.isError && <Toast message={{ tone: 'error', text: t('actionFailed') }} onDone={() => review.reset()} />}
       {list.isError ? (
         <button
           type="button"

@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useId, useState } from 'react'
 import { FileText, LoaderCircle, Trash2 } from 'lucide-react'
@@ -21,6 +22,7 @@ export function DeleteDocumentDialog({
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const confirm = async () => {
     if (busy) return
     if (!reason.trim()) {
@@ -32,7 +34,7 @@ export function DeleteDocumentDialog({
     try {
       await onConfirm(reason.trim())
     } catch (error) {
-      setError(
+      setActionError(
         error instanceof Error
           ? error.message
           : 'Không thể xóa văn bản. Vui lòng thử lại.'
@@ -124,6 +126,7 @@ export function DeleteDocumentDialog({
           className="bg-sunken text-fg-strong placeholder:text-fg-muted focus:bg-paper focus:border-border focus-visible:ring-fg-muted/20 block min-h-28 w-full resize-y rounded-lg border border-transparent px-3 py-3 text-sm leading-relaxed transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:opacity-60"
         />
       </div>
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
       {error && (
         <p
           id={errorId}

@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useState } from 'react'
 import { FileText, Upload, X } from 'lucide-react'
 import { cn, revealOnMount } from '@/lib/utils'
@@ -34,6 +35,8 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
   const [meta, setMeta] = useState(emptyMeta)
   const [progress, setProgress] = useState<number | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [attempted, setAttempted] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
   const [dragging, setDragging] = useState(false)
   const uploading = progress !== null
 
@@ -65,17 +68,19 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
       noValidate
       onSubmit={() => {
         if (uploading) return
+        setAttempted(true)
+        setUploadError(null)
         if (!file) return setError('Chọn một tài liệu để tải lên.')
         if (Object.values(meta).some((value) => !value?.trim()))
-          return setError('Vui lòng điền đủ thông tin văn bản.')
+          return
         if (meta.effectiveAt < meta.issuedAt)
-          return setError('Ngày hiệu lực không được trước ngày ban hành.')
+          return
         setProgress(0)
         onUpload(file, meta, setProgress)
           .then(onClose)
           .catch((e: Error) => {
             setProgress(null)
-            setError(e.message)
+            setUploadError(e.message)
           })
       }}
       footer={
@@ -177,7 +182,8 @@ export function UploadDialog({ onClose, onUpload }: UploadDialogProps) {
           </p>
         )}
 
-        <MetaFields value={meta} onChange={setMeta} />
+        {uploadError && <Toast message={{ tone: 'error', text: uploadError }} onDone={() => setUploadError(null)} />}
+        <MetaFields showErrors={attempted} value={meta} onChange={setMeta} />
       </fieldset>
     </Modal>
   )

@@ -1,3 +1,4 @@
+import { errorToast, type ToastContent } from '@/components/ui/feedback/toast-content'
 import { CaseDisclosure } from './CaseDisclosure'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -111,7 +112,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
     | 'stopFieldRevoked'
     | null
   >(openPay ? 'pay' : null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<ToastContent | null>(null)
   const [focusedField, setFocusedField] = useState<string | undefined>()
   const changedIds = new Set(
     dto?.sourceContent && dto?.revisedContent
@@ -210,7 +211,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
       },
       onError: (e) => {
         setDialog(null)
-        setToast(toMessage(e))
+        setToast(errorToast(toMessage(e)))
       },
     })
 
@@ -666,7 +667,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
                               `${(dto.sourceFileName ?? c.title).replace(/\.[^.]+$/, '')} (${t('live.delivery.revisedSuffix')}).docx`
                             )
                           )
-                          .catch((e: unknown) => setToast(toMessage(e)))
+                          .catch((e: unknown) => setToast(errorToast(toMessage(e))))
                     : null
               }
             />

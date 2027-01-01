@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import type { ExpertBio, ExpertBioInput } from '@/features/expert-bio/types'
 import { useDeferredValue, useMemo, useState, type InputHTMLAttributes } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -201,7 +202,7 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
           </div>
           <div className="min-h-9 pt-2 text-sm" aria-live="polite">
             {mutation.isSuccess && <p className="m-0! text-sm text-success!">{t('bio.saved')}</p>}
-            {mutation.isError && <p role="alert" className="m-0! text-sm text-danger!">{t('bio.saveFailed')}</p>}
+            {mutation.isError && <Toast message={{ tone: 'error', text: t('bio.saveFailed') }} onDone={() => mutation.reset()} />}
           </div>
         </form>
         <MyFieldsSection expertId={saved.expertId} />

@@ -1,3 +1,4 @@
+import { errorToast, type ToastContent } from '@/components/ui/feedback/toast-content'
 import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { RowAction } from '@/components/ui/actions/row-action'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
@@ -60,7 +61,7 @@ export function BankAccountsSection({
   const [form, setForm] = pageForm ?? ownForm
   const [removing, setRemoving] = useState<BankAccount | null>(null)
   const [busy, setBusy] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<ToastContent | null>(null)
   const clearToast = useCallback(() => setToast(null), [])
   const full = accounts.length >= MAX_ACCOUNTS
 
@@ -68,7 +69,7 @@ export function BankAccountsSection({
     setBusy(true)
     remove(account.id)
       .then(() => setToast(t('bankAccounts.removed')))
-      .catch((e: Error) => setToast(e.message))
+      .catch((e: Error) => setToast(errorToast(e.message)))
       .finally(() => {
         setBusy(false)
         setRemoving(null)
@@ -319,14 +320,16 @@ function AddBankAccountDialog({
   const [isDefault, setIsDefault] = useState(editing?.isDefault ?? false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [attempted, setAttempted] = useState(false)
+  const invalidNumber = !/^[0-9]{6,19}$/.test(accountNumber.replace(/\D/g, ''))
   // Money goes to this number: show it back once before saving, like a bank app does
   const [checking, setChecking] = useState(false)
 
   const submit = () => {
     if (busy || composingNumber.current) return
     const bank = BANKS.find((b) => b.bin === bankBin)
-    if (!bank) return setError(t('bankAccounts.pickBank'))
-    if (!/^[0-9]{6,19}$/.test(accountNumber.replace(/\D/g, '')) || !holder.trim()) return setError(t('bankAccounts.invalid'))
+    setAttempted(true)
+    if (!bank || invalidNumber || !holder.trim()) return
     if (!checking) return setChecking(true)
     setBusy(true)
     setError(null)
@@ -400,14 +403,7 @@ function AddBankAccountDialog({
             <dt className="text-fg-muted">{t('bankAccounts.holder')}</dt>
             <dd className="text-fg-strong font-semibold">{holder.trim()}</dd>
           </dl>
-          {error && (
-            <p
-              role="alert"
-              className="bg-danger-soft text-danger rounded-lg px-3 py-2 text-sm"
-            >
-              {error}
-            </p>
-          )}
+          {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
         </div>
       ) : (
         <div className="mt-5 space-y-4">
@@ -444,12 +440,14 @@ function AddBankAccountDialog({
               placeholder={t('bankUi.numberPlaceholder')}
               inputMode="numeric"
               pattern="[0-9]{6,19}"
+              aria-invalid={attempted && invalidNumber}
               value={accountNumber}
               onCompositionStart={() => { composingNumber.current = true }}
               onCompositionEnd={(e) => { composingNumber.current = false; updateNumber(e.currentTarget) }}
               onChange={(e) => updateNumber(e.currentTarget)}
               className={`${inputCls} num`}
             />
+            {attempted && invalidNumber && <span role="alert" className="text-danger text-sm">{t('bankAccounts.invalidNumber')}</span>}
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             <span className="flex items-center gap-1.5">{t('bankAccounts.holder')}<RequiredMark /><HelpTip label={t('bankAccounts.holder')}>{t('bankUi.holderHelp')}</HelpTip></span>
@@ -459,10 +457,12 @@ function AddBankAccountDialog({
               autoComplete="off"
               placeholder={t('bankUi.holderPlaceholder')}
               maxLength={128}
+              aria-invalid={attempted && !holder.trim()}
               value={holder}
               onChange={(e) => setHolder(e.target.value)}
               className={inputCls}
             />
+            {attempted && !holder.trim() && <span role="alert" className="text-danger text-sm">{t('bankAccounts.missingHolder')}</span>}
           </label>
           {!first && (
             <label className="flex items-center gap-2.5 rounded-lg bg-sunken px-3 py-3 text-sm">
@@ -476,14 +476,7 @@ function AddBankAccountDialog({
               {t('bankAccounts.makeDefault')}
             </label>
           )}
-          {error && (
-            <p
-              role="alert"
-              className="bg-danger-soft text-danger rounded-lg px-3 py-2 text-sm"
-            >
-              {error}
-            </p>
-          )}
+
         </div>
       )}
     </Modal>

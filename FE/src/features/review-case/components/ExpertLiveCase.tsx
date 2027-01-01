@@ -1344,27 +1344,7 @@ export function ExpertLiveCase({
           </div>
         </div>
       </header>
-      {actionError && (
-        <div
-          role="alert"
-          // Sticky: the forms that can fail sit far below the top of the page
-          className="border-danger bg-danger-soft text-danger sticky top-20 z-10 mb-6 flex items-start justify-between gap-4 rounded border px-4 py-3 text-sm"
-        >
-          <p>
-            <span className="font-semibold">
-              {t('live.expert.actionFailed')}
-            </span>{' '}
-            {actionError}
-          </p>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            className="shrink-0 font-semibold underline underline-offset-2"
-          >
-            {t('live.expert.dismissError')}
-          </button>
-        </div>
-      )}
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">

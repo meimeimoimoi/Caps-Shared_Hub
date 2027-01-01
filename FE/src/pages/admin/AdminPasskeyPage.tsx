@@ -56,11 +56,6 @@ export default function AdminPasskeyPage() {
           enabled={data.enabled}
           initial={!data.enabled && data.version === 0}
           saving={update.isPending}
-          error={
-            update.isError && !conflict
-              ? t(setup ? 'setup' : 'failed')
-              : undefined
-          }
           onConfirm={(enabled, reason) =>
             update.mutate({ enabled, version: data.version, reason })
           }
@@ -68,9 +63,9 @@ export default function AdminPasskeyPage() {
       ) : (
         <div className="bg-sunken h-36 animate-pulse rounded-2xl" aria-busy />
       )}
-      {conflict && (
+      {update.isError && (
         <Toast
-          message={{ tone: 'error', text: t('conflict') }}
+          message={{ tone: 'error', text: t(conflict ? 'conflict' : setup ? 'setup' : 'failed') }}
           onDone={update.reset}
         />
       )}

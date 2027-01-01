@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import {
   useCallback,
   useEffect,
@@ -373,11 +374,7 @@ function CaseChat({
               )}
             </button>
           </div>
-          {error && (
-            <p role="alert" className="text-danger text-sm">
-              {error}
-            </p>
-          )}
+          {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
         </form>
       )}
     </section>

@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
@@ -173,9 +174,13 @@ function Editor({ entry, version, initial, close, saved }: {
             </dl>
           </div>
         )}
-        {(preview.isError || submit.isError) && <p className="bg-danger-soft text-danger rounded-lg p-3" role="alert">
-          Hãy kiểm tra giới hạn, ngày hiệu lực và đề xuất đang chờ. Xem lại tác động nếu số liệu đã đổi hoặc đã quá 15 phút.
-        </p>}
+        {(preview.isError || submit.isError) && <Toast
+          message={{ tone: 'error', text: 'Hãy kiểm tra giới hạn, ngày hiệu lực và đề xuất đang chờ. Xem lại tác động nếu số liệu đã đổi hoặc đã quá 15 phút.' }}
+          onDone={() => {
+            if (preview.isError) preview.reset()
+            if (submit.isError) submit.reset()
+          }}
+        />}
       </fieldset>
     </Modal>
   )
@@ -437,7 +442,7 @@ function PolicyPanel({ query, reviewer }: { query: ReturnType<typeof usePolicy>;
                 <p className="mt-2 text-sm"><strong className="text-accent-text">{inventory.dueAtEffective.toLocaleString('vi-VN')}</strong> bản ghi mới đủ hạn vào ngày hiệu lực.</p>
               </section>}
               {!change.reviewer && change.author === data.actor && <p className="bg-warning-soft text-warning rounded-lg p-3">Đề xuất của bạn cần người khác phê duyệt.</p>}
-              {review.isError && <p role="alert" className="bg-danger-soft text-danger rounded-lg p-3">Không thể xét duyệt. Hãy kiểm tra quyền, phiên bản và thời gian báo trước. Nếu số liệu đã đổi, hãy từ chối đề xuất và kiểm kê lại.</p>}
+              {review.isError && <Toast message={{ tone: 'error', text: 'Không thể xét duyệt. Hãy kiểm tra quyền, phiên bản và thời gian báo trước. Nếu số liệu đã đổi, hãy từ chối đề xuất và kiểm kê lại.' }} onDone={() => review.reset()} />}
             </div>
           </Modal>
         })()}

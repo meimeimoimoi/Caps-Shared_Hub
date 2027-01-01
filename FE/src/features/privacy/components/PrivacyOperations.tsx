@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useSortState } from '@/hooks/useTableSort'
 import { sortRows } from '@/lib/table-sort'
@@ -173,7 +174,7 @@ export function PrivacyOperations({ queue, canOperate, actor }: {
           if (window.confirm('Dọn các bản ghi thử nghiệm đã hết hạn? Thao tác này không có thùng rác.')) sweep.mutate()
         }}>{sweep.isPending ? 'Đang dọn…' : 'Dọn dữ liệu mẫu hết hạn'}</button>}
     </div>
-    {sweep.isError && <p role="alert">Lượt dọn chưa hoàn tất. Kiểm tra kho lưu trữ và bản ghi lỗi.</p>}
+    {sweep.isError && <Toast message={{ tone: 'error', text: 'Lượt dọn chưa hoàn tất. Kiểm tra kho lưu trữ và bản ghi lỗi.' }} onDone={() => sweep.reset()} />}
     <ul className="divide-y rounded-xl border">{events.map(row =>
       <li key={row.id + row.kind} className="flex flex-wrap items-center justify-between gap-3 p-3 text-sm">
         <span className={row.kind === 'sweep-failed' || row.kind === 'archive-review' ? 'text-danger' : ''}>{names[row.kind] ?? row.kind}</span>

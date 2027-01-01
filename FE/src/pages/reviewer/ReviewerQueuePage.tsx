@@ -373,7 +373,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
           </div>
         )}
       </section>
-      {toast && <Toast message={toast} onDone={clearToast} />}
+      {toast && <Toast message={{ tone: 'error', text: toast }} onDone={clearToast} />}
     </div>
   )
 }

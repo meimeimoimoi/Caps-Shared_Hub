@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -67,13 +68,14 @@ export function EscrowDrawer({
   const [ref, setRef] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const confirmRefund = () => {
     if (!ref.trim()) return setError(t('escrow.refund.missingRef'))
     setBusy(true)
     setError(null)
     onMarkRefunded(ref.trim())
       .then(() => setConfirming(false))
-      .catch(() => setError(t('common:states.actionFailed')))
+      .catch(() => setActionError(t('common:states.actionFailed')))
       .finally(() => setBusy(false))
   }
 
@@ -404,7 +406,8 @@ export function EscrowDrawer({
               className="border-border-control rounded-control shadow-control bg-paper h-control num aria-[invalid=true]:border-danger border px-3 text-base font-normal"
             />
           </label>
-          {error && (
+          {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
+      {error && (
             <p
               id="refund-ref-error"
               role="alert"

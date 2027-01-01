@@ -668,6 +668,7 @@ function MetadataEditor({
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   const statusChanged = status !== doc.status
   const input: MetadataInput = {
@@ -691,7 +692,7 @@ function MetadataEditor({
         setError(null)
         onSave(input)
           .then(() => onSaved(`Đã cập nhật ${doc.number}`))
-          .catch((err: Error) => setError(err.message))
+          .catch((err: Error) => setActionError(err.message))
           .finally(() => setBusy(false))
       }}
     >
@@ -745,6 +746,7 @@ function MetadataEditor({
           />
         </label>
       )}
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
       {error && (
         <p role="alert" className="text-danger text-sm">
           {error}

@@ -1062,6 +1062,8 @@
     "add": "Thêm tài khoản",
     "addTitle": "Thêm tài khoản nhận tiền",
     "bank": "Ngân hàng",
+    "invalidNumber": "Nhập số tài khoản từ 6 đến 19 chữ số.",
+    "missingHolder": "Nhập tên chủ tài khoản.",
     "pickBank": "Chọn ngân hàng",
     "accountNumber": "Số tài khoản",
     "holder": "Chủ tài khoản",

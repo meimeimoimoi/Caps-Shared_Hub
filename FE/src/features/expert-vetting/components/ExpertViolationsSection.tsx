@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -302,11 +303,7 @@ export function ExcuseDialog({
           </span>
         )}
       </label>
-      {error && (
-        <p role="alert" className="text-danger mt-3 text-sm">
-          {error}
-        </p>
-      )}
+      {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
     </Modal>
   )
 }
