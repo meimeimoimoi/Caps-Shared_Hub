@@ -94,7 +94,7 @@ export function ArticleContent({
             <button
               type="button"
               onClick={() => onMarkReviewed(u.id)}
-              className="text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control mt-3 inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="text-accent-text action-hover focus-visible:outline-accent rounded-control mt-3 inline-flex min-h-11 items-center gap-1.5 px-2 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <Check size={15} aria-hidden="true" />
               {u.status === 'WARNING'

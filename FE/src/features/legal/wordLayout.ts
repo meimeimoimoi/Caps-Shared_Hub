@@ -125,19 +125,31 @@ async function image(
   }
 }
 
-function format(block: HTMLElement, p: Element) {
+function format(block: HTMLElement, p: Element, styles: Map<string, Element>) {
   const props = one(p, 'pPr')
-  const run = one(props, 'rPr') ?? one(p, 'rPr')
+  const firstText = all(p, 'r').find((r) => text(r).trim())
+  const runs = [one(firstText ?? null, 'rPr'), one(props, 'rPr')]
+  const seen = new Set<string>()
+  for (let id = value(props, 'pStyle'); id && !seen.has(id);) {
+    seen.add(id)
+    const entry = styles.get(id)
+    if (!entry) break
+    runs.push(one(entry, 'rPr'))
+    id = value(entry, 'basedOn')
+  }
   const spacing = one(props, 'spacing'),
     ind = one(props, 'ind')
   const style = block.style
   const align = value(props, 'jc')
   if (align) style.textAlign = align === 'both' ? 'justify' : align
-  const size = Number(value(run, 'sz')) / 2
+  const size = Number(runs.map((run) => value(run, 'sz')).find(Boolean)) / 2
   if (size) style.fontSize = size + 'pt'
-  const font = attr(one(run, 'rFonts'), 'ascii')
+  const font = runs.map((run) => {
+    const fonts = one(run, 'rFonts')
+    return attr(fonts, 'ascii') ?? attr(fonts, 'hAnsi')
+  }).find(Boolean)
   if (font) style.fontFamily = font
-  const color = value(run, 'color')
+  const color = value(one(props, 'rPr') ?? one(p, 'rPr'), 'color')
   if (color && /^[0-9a-f]{6}$/i.test(color)) style.color = '#' + color
   if (spacing) {
     style.marginTop = Number(attr(spacing, 'before') ?? 0) / 20 + 'pt'
@@ -167,6 +179,11 @@ export async function applyWordLayout(bytes: ArrayBuffer, root: HTMLElement) {
   const { default: Zip } = await import('jszip')
   const zip = await Zip.loadAsync(bytes)
   const doc = await xml(zip, 'word/document.xml')
+  const styles = new Map<string, Element>()
+  for (const entry of all(await xml(zip, 'word/styles.xml'), 'style')) {
+    const id = attr(entry, 'styleId')
+    if (id) styles.set(id, entry)
+  }
   const section = one(doc, 'sectPr')
   const paragraphs = new Map<string, Element[]>()
   const key = (s: string) => s.replace(/\s+/g, '')
@@ -181,7 +198,7 @@ export async function applyWordLayout(bytes: ArrayBuffer, root: HTMLElement) {
   )) {
     if (el.querySelector('p,li')) continue
     const p = paragraphs.get(key(el.textContent ?? ''))?.shift()
-    if (p) format(el, p)
+    if (p) format(el, p, styles)
   }
   if (!section) return ''
   const rels = await xml(zip, 'word/_rels/document.xml.rels')

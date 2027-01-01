@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Pause, Play, X } from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -406,11 +407,7 @@ function RevokeFieldDialog({
           </span>
         )}
       </label>
-      {error && (
-        <p role="alert" className="text-danger mt-3 text-sm">
-          {error}
-        </p>
-      )}
+      {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
     </Modal>
   )
 }

@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
+import { useFormatters } from '@/hooks/useFormatters'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import {
   ELIGIBILITY_RESULTS,
@@ -182,6 +184,7 @@ export function EligibilityReview({
 }: EligibilityReviewProps) {
   const { t } = useTranslation('admin')
   const label = useEligibilityLabel()
+  const format = useFormatters()
   // EV-04/EV-05 pass on the agreed statement; the reviewer only reads them, so they are listed apart
   const byDeclaration = (code: string) =>
     (detail.declarationPassedCriteria ?? []).includes(code)
@@ -243,6 +246,10 @@ export function EligibilityReview({
   // NOT_APPLICABLE is offered only where the server's policy allows it
   // M4: on the last allowed round the reviewer passes or fails; a result already chosen stays visible
   const lastRound = !!detail.rounds && !detail.rounds.canRequestMore
+  const dueAt = detail.rounds?.supplementDueAt
+  const due = dueAt ? format.timestamp(dueAt, 'Asia/Ho_Chi_Minh') : null
+  // While information is awaited the server allows a decision only once the deadline has passed
+  const overdue = !!dueAt && detail.canDecide
   const results = ELIGIBILITY_RESULTS.filter(
     (result) =>
       (result !== 'NOT_APPLICABLE' ||
@@ -259,7 +266,7 @@ export function EligibilityReview({
   return (
     <section
       aria-labelledby="eligibility-title"
-      className="border-border bg-surface overflow-hidden rounded-xl border xl:flex xl:flex-1 xl:flex-col"
+      className="border-border bg-surface overflow-hidden rounded-2xl border xl:flex xl:flex-1 xl:flex-col"
     >
       <header className="border-border border-b px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -304,6 +311,11 @@ export function EligibilityReview({
             <HelpTip label={t('rounds.last')}>
               {t('rounds.lastHelp', { max: detail.rounds?.max })}
             </HelpTip>
+          </p>
+        )}
+        {due && (
+          <p role="note" className={cn('mt-2 text-sm', overdue ? 'text-warning' : 'text-text-muted')}>
+            {t(overdue ? 'rounds.overdue' : 'rounds.due', { date: due })}
           </p>
         )}
         <progress
@@ -416,7 +428,7 @@ export function EligibilityReview({
               onClick={() =>
                 setContested((codes) => [...codes, assessment.code])
               }
-              className="text-text-muted hover:text-text-strong mt-2 min-h-11 rounded-md px-1 text-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
+              className="text-text-muted mt-2 min-h-11 rounded-md px-1 text-sm action-compact focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
             >
               {t('eligibility.declarations.contest')}
             </button>
@@ -436,7 +448,7 @@ export function EligibilityReview({
               type="button"
               disabled={disabled}
               onClick={keepDeclarationPass}
-              className="text-text-strong hover:bg-accent-soft min-h-11 rounded-md px-2 font-medium focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
+              className="text-text-strong action-hover min-h-11 rounded-md px-2 font-medium focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
             >
               {t('eligibility.declarations.keep')}
             </button>
@@ -534,6 +546,7 @@ export function EligibilityReview({
                 {required
                   ? t('eligibility.noteRequired')
                   : t('eligibility.noteOptional')}
+                {required && <RequiredMark />}
               </label>
               <HelpTip
                 label={
@@ -582,7 +595,7 @@ export function EligibilityReview({
                   <button
                     type="button"
                     onClick={() => onRestoreNote?.(assessment.code)}
-                    className="text-text-strong min-h-8 rounded-sm font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)]"
+                    className="text-text-strong min-h-8 rounded-sm font-medium action-compact focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)]"
                   >
                     {t('eligibility.restoreNote')}
                   </button>
@@ -607,7 +620,7 @@ export function EligibilityReview({
             type="button"
             disabled={disabled}
             onClick={() => moveTo(nextIncomplete.code)}
-            className="text-text-strong hover:bg-accent-soft flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
+            className="text-text-strong action-hover flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
           >
             {t('reviewWorkspace.nextIncomplete')}
             <ArrowRight size={16} aria-hidden="true" />

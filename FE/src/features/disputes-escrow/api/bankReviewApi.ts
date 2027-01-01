@@ -49,7 +49,8 @@ export async function getBankAccountsForReview(
   owner: BankAccountOwner,
   page: number,
   signal?: AbortSignal,
-  pageSize = BANK_REVIEW_PAGE_SIZE
+  pageSize = BANK_REVIEW_PAGE_SIZE,
+  sort?: import('@/lib/table-sort').TableSort
 ): Promise<ReviewBankAccountPage> {
   if (isExpertDemo)
     return { items: [], page, pageSize, total: 0 }
@@ -59,6 +60,8 @@ export async function getBankAccountsForReview(
       owner,
       page,
       pageSize,
+      sortBy: sort?.key,
+      descending: sort?.direction !== 'asc',
     },
     signal,
   })

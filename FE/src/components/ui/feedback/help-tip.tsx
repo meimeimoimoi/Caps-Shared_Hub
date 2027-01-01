@@ -107,7 +107,7 @@ export function HelpTip({ label, children, className = '' }: HelpTipProps) {
       <summary
         aria-label={label}
         aria-controls={id}
-        className="!text-ex-muted hover:!text-accent-text group-open:!text-accent-text hover:bg-accent-soft group-open:bg-accent-soft hover:border-border-subtle group-open:border-border-subtle focus-visible:outline-accent !flex size-7 cursor-pointer items-center justify-center rounded-full border border-transparent !p-0 !no-underline transition-colors duration-150 marker:hidden focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none [&::-webkit-details-marker]:hidden [@media(pointer:coarse)]:size-10"
+        className="!text-ex-muted group-open:!text-accent-text action-hover group-open:bg-accent-soft hover:border-border-subtle group-open:border-border-subtle focus-visible:outline-accent !flex size-7 cursor-pointer items-center justify-center rounded-full border border-transparent !p-0 !no-underline transition-colors duration-150 marker:hidden focus-visible:outline-2 focus-visible:outline-offset-2 motion-reduce:transition-none [&::-webkit-details-marker]:hidden [@media(pointer:coarse)]:size-10"
       >
         <CircleHelp size={16} aria-hidden="true" />
       </summary>

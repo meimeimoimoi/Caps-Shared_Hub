@@ -18,7 +18,8 @@ public sealed class SendCaseMessageHandler(
     ICaseMessageRepository messages,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    ICaseChatNotifier notifier
+    ICaseChatNotifier notifier,
+    IRealtimeNotifier? realtime = null
 ) : ICommandHandler<SendCaseMessageCommand, CaseMessageResponse>
 {
     public async Task<CaseMessageResponse> HandleAsync(
@@ -37,6 +38,14 @@ public sealed class SendCaseMessageHandler(
         );
         messages.Add(message);
         await unitOfWork.SaveChangesAsync(ct);
+        // The case hub is mounted only while a conversation is open.
+        if (realtime != null)
+        {
+            var recipient = command.UserId == reviewCase.RequesterUserId
+                ? reviewCase.ExpertUserId
+                : reviewCase.RequesterUserId;
+            await realtime.ChangedAsync("workflow.unread", [recipient], [], CancellationToken.None);
+        }
         var response = CaseMessageResponse.From(message);
         // The sender too, so their other tabs show the message
         await notifier.MessageCreatedAsync(

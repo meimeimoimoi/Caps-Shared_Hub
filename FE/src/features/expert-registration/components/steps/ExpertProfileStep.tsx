@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -95,9 +96,7 @@ export function ExpertProfileStep({
             {t('profileStep.requiredTitle')}
           </h2>
           <span className="text-fg-muted text-sm">
-            <span className="text-danger" aria-hidden="true">
-              *
-            </span>{' '}
+            <RequiredMark />{' '}
             {t('profileStep.requiredHint')}
           </span>
         </div>
@@ -241,9 +240,7 @@ export function ExpertProfileStep({
           <div className="mb-2 flex items-center gap-1.5">
             <span className="text-ex-ink text-[14px] font-semibold">
               {t('experience.cvRequired').replace(/\s*\*$/, '')}
-              <span className="text-danger ml-1" aria-hidden="true">
-                *
-              </span>
+              <RequiredMark />
             </span>
             <HelpTip label={t('helpFor', { label: t('experience.cv') })}>
               {t('experience.cvHelp')}

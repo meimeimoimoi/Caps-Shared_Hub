@@ -244,3 +244,69 @@ def test_message_without_keyword_plan_runs_the_single_keyword(monkeypatch):
     worker.run_crawl({"sources": ["mof"], "topN": 2}, lambda *a: None)
 
     assert calls["top_n"] == 2 and calls["sources"] == ["mof"]
+
+
+@pytest.mark.parametrize("ids", [[], [""], ["../123"], [None], ["12"] * 51, "123"])
+def test_invalid_selection_never_falls_back_to_keyword_crawl(monkeypatch, ids):
+    monkeypatch.setattr(worker.scraper_agent, "run_pipeline", lambda **kw: pytest.fail("unexpected crawl"))
+    with pytest.raises(ValueError):
+        worker.run_crawl({"sources": ["vbpl"], "vbplDocumentIds": ids}, lambda *args: None)
+
+
+def test_selected_job_posts_only_valid_checked_documents(tmp_path, monkeypatch):
+    from src.models import LegalDocument, SearchResultItem
+
+    agent = worker.scraper_agent
+    monkeypatch.setattr(worker.config, "DATA_ROOT", tmp_path)
+    for name in ("DATA_DIR", "RAW_HTML_DIR", "PDF_DIR", "TEXT_DIR", "METADATA_FILE"):
+        monkeypatch.setattr(worker.config, name, getattr(worker.config, name))
+
+    def fetch(ids, **kwargs):
+        assert ids == ["150958", "a1-b2", "777", "404"] and kwargs["selected"]
+        return [SearchResultItem(title="Văn bản", detail_url="https://vbpl.vn/van-ban/chi-tiet/" + key,
+                                 doc_id=key, api_detail={"id": key}) for key in ids[:3]]
+
+    def detail(item):
+        title = "Luật Hôn nhân và Gia đình" if item.doc_id == "777" else "Hướng dẫn kế toán"
+        return LegalDocument(so_hieu="01/2025/TT-BTC", tieu_de=title, loai_van_ban="Thông tư",
+                             doc_id=item.doc_id, detail_url=item.detail_url,
+                             noi_dung_text="Điều 1. " + title if item.doc_id != "a1-b2" else "",
+                             text_source="html_page")
+
+    monkeypatch.setattr(agent, "fetch_documents_by_ids", fetch)
+    monkeypatch.setattr(agent, "scrape_document_detail", detail)
+    monkeypatch.setattr(agent, "ensure_document_text", lambda doc: doc)
+    sent = []
+    reports = []
+    completed = []
+
+    def call(method, path, json):
+        from types import SimpleNamespace
+        assert method == "POST" and path == "/internal/crawl-jobs/selected/documents"
+        assert json["knowledge_document"]["metadata"]["scope"]["classification"] == "RELATED"
+        sent.append(json["legal_source"]["metadata"]["source_doc_id"])
+        return SimpleNamespace(json=lambda: {"data": {"documentId": "kb-1", "imported": True}})
+
+    monkeypatch.setattr(worker, "progress_reporter", lambda job: lambda *args: reports.append(args[0]))
+    monkeypatch.setattr(worker, "call", call)
+    monkeypatch.setattr(worker, "complete", lambda *args: completed.append(args))
+    worker.handle_crawl({"crawlJobId": "selected", "sources": ["vbpl"],
+                         "vbplDocumentIds": ["150958", "150958", "a1-b2", "777", "404"]})
+
+    assert sent == ["150958"]
+    assert set(reports) == {"DETAILS", "EXPORTING", "POSTING"}
+    assert completed[0][:3] == ("selected", "SUCCEEDED", 1)
+    docs = completed[0][3]["documents"]
+    assert {d["skipped"][0] for d in docs if "skipped" in d} == {"NO_TEXT", "DETAIL_FAILED", "OUT_OF_SCOPE"}
+    assert docs[0]["documentId"] == "kb-1" and docs[0]["imported"]
+
+
+def test_no_available_selected_documents_reports_failure(monkeypatch):
+    monkeypatch.setattr(worker.config, "start_new_run", lambda: None)
+    monkeypatch.setattr(worker, "post_export", lambda *a: [])
+    monkeypatch.setattr(worker, "run_crawl", lambda *a: [{"skipped": ["DETAIL_FAILED"]}])
+    completed = []
+    monkeypatch.setattr(worker, "complete", lambda *args: completed.append(args))
+    worker.handle_crawl({"crawlJobId": "selected", "vbplDocumentIds": ["404"]})
+    assert completed[0][1:3] == ("FAILED", 0)
+    assert completed[0][3]["error"] == "VBPL_SELECTION_EMPTY"

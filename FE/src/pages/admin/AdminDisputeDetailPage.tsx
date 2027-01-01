@@ -1,13 +1,30 @@
+import { DisclosureCard } from '@/components/ui/layout/disclosure-card'
 import { useQuery } from '@tanstack/react-query'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
 import { getExperts } from '@/features/expert-vetting/api/adminApi'
 import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
-import { useCallback, useEffect, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, RefreshCw, History, ChevronDown } from 'lucide-react'
+import {
+  ArrowLeft,
+  RefreshCw,
+  History,
+  Files,
+  UserRound,
+  BriefcaseBusiness,
+  CalendarDays,
+  Clock3,
+  MessageSquareText,
+  ClipboardList,
+  type LucideIcon,
+} from 'lucide-react'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { formatDateTime } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -26,6 +43,35 @@ import { OperationsUnavailable } from '@/features/disputes-escrow/components/Ope
 import { LoadError } from '@/components/ui/feedback/load-error'
 import { DisputeFilesPanel } from '@/features/disputes-escrow/components/DisputeFilesPanel'
 import { CaseEvidence } from '@/features/review-case/components/CaseEvidence'
+
+function StatementSection({
+  title,
+  icon: Icon,
+  rows,
+}: {
+  title: string
+  icon: LucideIcon
+  rows: [string, string | null | undefined][]
+}) {
+  return (
+    <section className="border-border-subtle space-y-5 first:pt-3 not-last:pb-2 not-first:border-t not-first:pt-6">
+      <h3 className="text-fg-strong flex items-center gap-2 text-[1rem] font-bold">
+        <Icon size={17} className="text-accent-text shrink-0" aria-hidden />
+        {title}
+      </h3>
+      <dl className="divide-border-subtle divide-y">
+        {rows.map(([label, value]) => (
+          <div key={label} className="py-5 first:pt-0 last:pb-0">
+            <dt className="text-fg-strong text-[1rem] font-semibold">{label}</dt>
+            <dd className="text-fg-strong mt-2 text-base leading-7 [overflow-wrap:anywhere] whitespace-pre-wrap">
+              {value || '—'}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  )
+}
 
 export default function AdminDisputeDetailPage() {
   const id = useParams().id!
@@ -54,6 +100,9 @@ export default function AdminDisputeDetailPage() {
   const navigate = useNavigate()
   const clearToast = useCallback(() => setToast(null), [])
 
+  const showDecision =
+    !!dispute &&
+    !!(dispute.assignedToMe || dispute.resolvedAt || !dispute.decideBy)
   const listLink = (
     <Link to="/admin/disputes" className="hover:text-fg-strong">
       {t('disputes.title')}
@@ -82,10 +131,7 @@ export default function AdminDisputeDetailPage() {
               : t('disputes.notFound', { id: '—' })}
         </h1>
         {error && <LoadError error={error} className="paper mt-6 px-4 py-8" />}
-        <Link
-          to="/admin/disputes"
-          className="text-accent-text mt-3 inline-block underline"
-        >
+        <Link to="/admin/disputes" className="action-solid mt-3">
           {t('disputes.back')}
         </Link>
       </AdminLayout>
@@ -123,10 +169,10 @@ export default function AdminDisputeDetailPage() {
         </>
       }
     >
-      <div className="mx-auto w-full max-w-[1440px] min-w-0">
+      <div className="w-full min-w-0 @container">
         <Link
           to="/admin/disputes"
-          className="text-fg-muted hover:text-accent-text mb-5 inline-flex items-center gap-2 text-sm no-underline"
+          className="action-compact text-fg-muted mb-3 -ml-2 inline-flex items-center gap-2 text-sm font-medium"
         >
           <ArrowLeft size={16} aria-hidden="true" />
           {t('disputes.back')}
@@ -140,7 +186,6 @@ export default function AdminDisputeDetailPage() {
           }
           badge={
             <StatusBadge
-              showIndicator={false}
               status={
                 dispute.resolvedAt
                   ? { label: t('disputes.resolved'), tone: 'success' }
@@ -157,7 +202,7 @@ export default function AdminDisputeDetailPage() {
               disabled={isFetching}
               aria-busy={isFetching}
               onClick={() => void refetch()}
-              className="btn btn-secondary min-w-32"
+              className="btn btn-press btn-primary min-w-32"
             >
               <RefreshCw
                 size={16}
@@ -173,60 +218,102 @@ export default function AdminDisputeDetailPage() {
             {t('disputes.ui.refreshFailed')}
           </p>
         )}
-        <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_400px]">
-          <div className="min-w-0 space-y-6">
-            <section
-              className="paper overflow-hidden"
-              aria-label={t('disputes.ui.information')}
-            >
-              <div className="divide-border-subtle grid divide-y sm:grid-cols-2 sm:divide-x sm:divide-y-0">
-                {[
+        <dl
+          aria-label={t('disputes.ui.information')}
+          className="paper bg-border-subtle! mt-6 grid gap-px overflow-hidden text-sm shadow-none sm:grid-cols-2 @[60rem]:grid-cols-[1.2fr_1.2fr_1fr_1fr]"
+        >
+          {(
+            [
+              [
+                UserRound,
+                t('disputes.meta.client'),
+                customerName,
+                customer?.email ?? dispute.client,
+              ],
+              [
+                BriefcaseBusiness,
+                t('disputes.meta.expert'),
+                dispute.expert ?? '—',
+                expertEmail,
+              ],
+              [
+                CalendarDays,
+                t('disputes.ui.opened'),
+                formatDateTime(dispute.openedAt),
+              ],
+              [
+                Clock3,
+                t('disputes.ui.deadline'),
+                dispute.decideBy ? formatDateTime(dispute.decideBy) : '—',
+              ],
+            ] as const
+          ).map(([Icon, label, value, email]) => (
+            <div key={label} className="bg-paper min-w-0 px-5 py-4">
+              <dt className="text-fg-muted flex items-center gap-2">
+                <Icon size={16} className="text-accent-text" aria-hidden />
+                {label}
+              </dt>
+              <dd className="text-fg-strong mt-2 font-semibold [overflow-wrap:anywhere] tabular-nums">
+                {value}
+                {email && email !== value && (
+                  <span className="text-fg-muted mt-1 block text-xs font-normal">
+                    {email}
+                  </span>
+                )}
+              </dd>
+            </div>
+          ))}
+        </dl>
+
+        <div
+          className={`mt-5 grid items-start gap-5 ${showDecision || dispute.decideBy ? '@[60rem]:grid-cols-[minmax(0,1fr)_clamp(23rem,30%,30rem)]' : ''}`}
+        >
+          <div className="min-w-0 space-y-5">
+            <DisclosureCard title={t('disputes.statements')} icon={MessageSquareText} expanded>
+              <StatementSection
+                title={t('disputes.complaint.title')}
+                icon={MessageSquareText}
+                rows={[
+                  [t('disputes.complaint.issue'), complaint.issue],
                   [
-                    t('disputes.meta.client'),
-                    customerName,
-                    customer?.email ?? dispute.client,
+                    t('disputes.complaint.description'),
+                    complaint.description,
                   ],
-                  [
-                    t('disputes.meta.expert'),
-                    dispute.expert ?? '—',
-                    expertEmail,
-                  ],
-                ].map(([label, name, email]) => (
-                  <div key={label} className="min-w-0 p-5 md:p-6">
-                    <div className="text-fg-muted text-sm">{label}</div>
-                    <p className="text-fg-strong mt-2 text-base font-semibold break-words">
-                      {name}
-                    </p>
-                    {email && email !== name && (
-                      <p className="text-fg-muted mt-1 text-sm break-all">
-                        {email}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-              <dl className="border-border-subtle bg-sunken/30 grid gap-4 border-t p-5 text-sm sm:grid-cols-2 md:px-6">
-                {[
-                  [t('disputes.ui.opened'), dispute.openedAt],
-                  ...(dispute.decideBy
-                    ? [[t('disputes.ui.deadline'), dispute.decideBy]]
+                  ...(complaint.attachment
+                    ? [
+                        [
+                          t('disputes.complaint.attachment'),
+                          complaint.attachment,
+                        ] as [string, string],
+                      ]
                     : []),
-                ].map(([label, date]) => (
-                  <div key={label}>
-                    <dt className="text-fg-muted">{label}</dt>
-                    <dd className="text-fg-strong mt-1.5 font-medium tabular-nums">
-                      {formatDateTime(date)}
-                    </dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
+                ]}
+              />
+              {dispute.decideBy && (
+                <StatementSection
+                  title={t('disputes.expertSide.title')}
+                  icon={ClipboardList}
+                  rows={[
+                    [
+                      t('disputes.expertSide.statement'),
+                      dispute.expertStatement ??
+                        (dispute.statementDueBy &&
+                        new Date(dispute.statementDueBy).getTime() <= now
+                          ? t('disputes.expertSide.statementMissed')
+                          : t('disputes.expertSide.noStatement')),
+                    ],
+                    [
+                      t('disputes.expertSide.summary'),
+                      dispute.reviewSummary ??
+                        t('disputes.expertSide.noSummary'),
+                    ],
+                  ]}
+                />
+              )}
+            </DisclosureCard>
 
             {evidence && (
-              <section className="paper p-5 md:p-6">
-                <h2 className="font-serif text-xl font-semibold">
-                  {t('disputes.evidence')}
-                </h2>
+              <DisclosureCard title={t('disputes.evidence')} icon={Files} expanded>
                 <div className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
                   <div className="bg-sunken rounded-surface p-3">
                     <p className="text-fg-muted text-caption">
@@ -255,156 +342,69 @@ export default function AdminDisputeDetailPage() {
                   </div>
                 </div>
                 <p className="text-fg-muted mt-3 text-sm">{evidence.note}</p>
-              </section>
+              </DisclosureCard>
             )}
-
-            <section className="paper overflow-hidden">
-              <div className="p-5 md:p-6">
-                {/* No icon: sibling section headings carry none */}
-                <h2 className="font-serif text-xl font-semibold">
-                  {t('disputes.complaint.title')}
-                </h2>
-                <dl className="divide-border-subtle mt-3 divide-y text-sm">
-                  {[
-                    [t('disputes.complaint.issue'), complaint.issue],
-                    [
-                      t('disputes.complaint.description'),
-                      complaint.description,
-                    ],
-                    // TODO(api): download links for the case files (admin attachments endpoint)
-                    ...(complaint.attachment
-                      ? [
-                          [
-                            t('disputes.complaint.attachment'),
-                            <span
-                              key="file"
-                              className="underline underline-offset-4"
-                            >
-                              {complaint.attachment}
-                            </span>,
-                          ],
-                        ]
-                      : []),
-                  ].map(([label, value]) => (
-                    <div
-                      key={label as string}
-                      className="grid gap-2 py-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-5"
-                    >
-                      <dt className="text-fg-muted">{label}</dt>
-                      <dd className="text-fg-strong break-words whitespace-pre-wrap">
-                        {value}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-              {/* Keep both parties' statements together for comparison. */}
-              {dispute.decideBy && (
-                <div className="border-border-subtle border-t p-5 md:p-6">
-                  <h2 className="font-serif text-xl font-semibold">
-                    {t('disputes.expertSide.title')}
-                  </h2>
-                  <dl className="divide-border-subtle mt-3 divide-y text-sm">
-                    {[
-                      [
-                        t('disputes.expertSide.statement'),
-                        dispute.expertStatement ??
-                          (dispute.statementDueBy &&
-                          new Date(dispute.statementDueBy).getTime() <= now
-                            ? t('disputes.expertSide.statementMissed')
-                            : t('disputes.expertSide.noStatement')),
-                      ],
-                      [
-                        t('disputes.expertSide.summary'),
-                        dispute.reviewSummary ??
-                          t('disputes.expertSide.noSummary'),
-                      ],
-                    ].map(([label, value]) => (
-                      <div
-                        key={label}
-                        className="grid gap-2 py-4 sm:grid-cols-[140px_minmax(0,1fr)] sm:gap-5"
-                      >
-                        <dt className="text-fg-muted">{label}</dt>
-                        <dd className="text-fg-strong break-words whitespace-pre-wrap">
-                          {value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </div>
-              )}
-            </section>
 
             {/* A real case: the locked versions side by side, the errors listed and who did what */}
             {dispute.decideBy && (
-              <CaseEvidence caseId={dispute.id} scope="admin" />
-            )}
-            {dispute.decideBy && !dispute.resolvedAt && (
-              <DisputeFilesPanel
-                caseId={dispute.id}
-                userId={user?.id}
-                onAssignmentChange={() => void refetch()}
-              />
+              <CaseEvidence caseId={dispute.id} scope="admin" section="versionsAndSteps" />
             )}
 
             {dispute.history.length > 0 && (
-              <details className="paper group">
-                <summary className="rounded-control focus-visible:outline-accent flex cursor-pointer list-none items-center gap-3 p-5 font-semibold md:p-6 [&::-webkit-details-marker]:hidden">
-                  <History
-                    size={18}
-                    className="text-fg-muted"
-                    aria-hidden="true"
-                  />
-                  {t('disputes.auditLog')}
-                  <ChevronDown
-                    size={18}
-                    aria-hidden="true"
-                    className="text-fg-muted ml-auto transition-transform group-open:rotate-180"
-                  />
-                </summary>
-                <div className="border-border-subtle border-t p-5 md:p-6">
+              <DisclosureCard title={t('disputes.auditLog')} icon={History}>
                   <HistoryTab variant="panel" history={dispute.history} />
-                </div>
-              </details>
+              </DisclosureCard>
             )}
           </div>
 
-          <div className="min-w-0 xl:sticky xl:top-24">
-            {(dispute.assignedToMe ||
-              dispute.resolvedAt ||
-              !dispute.decideBy) && (
-              <DisputeDecision
-                hoursLeft={hoursLeft}
-                slaHours={disputeSlaHours(dispute)}
-                decided={!!dispute.resolvedAt}
-                escalated={!!dispute.escalatedAt}
-                awaitingStatementUntil={
-                  !dispute.expertStatement &&
-                  dispute.statementDueBy &&
-                  new Date(dispute.statementDueBy).getTime() > now
-                    ? dispute.statementDueBy
-                    : undefined
-                }
-                fee={dispute.fee}
-                platformFeePct={dispute.platformFeePct}
-                ifUpheld={dispute.ifUpheld}
-                ifRejected={dispute.ifRejected}
-                onEscalate={(reason) =>
-                  escalate(reason).then(() =>
-                    setToast(t('disputes.escalation.toast'))
-                  )
-                }
-                onDecide={(outcome, reason) =>
-                  // A decided dispute leaves the open queue this page reads, so go back to the list and say so there
-                  decide({ outcome, reason }).then(() =>
-                    navigate('/admin/disputes', {
-                      state: { toast: t('disputes.decided') },
-                    })
-                  )
-                }
-              />
-            )}
-          </div>
+          {(showDecision || dispute.decideBy) && (
+            <div className="min-w-0 space-y-5">
+              {dispute.decideBy && (
+                <CaseEvidence caseId={dispute.id} scope="admin" section="fileOpens" />
+              )}
+              {dispute.decideBy && !dispute.resolvedAt && (
+                <DisputeFilesPanel
+                  caseId={dispute.id}
+                  userId={user?.id}
+                  onAssignmentChange={() => void refetch()}
+                />
+              )}
+              {showDecision && (
+                <div className="paper min-w-0 shadow-none">
+                  <DisputeDecision
+                    hoursLeft={hoursLeft}
+                    slaHours={disputeSlaHours(dispute)}
+                    decided={!!dispute.resolvedAt}
+                    escalated={!!dispute.escalatedAt}
+                    awaitingStatementUntil={
+                      !dispute.expertStatement &&
+                      dispute.statementDueBy &&
+                      new Date(dispute.statementDueBy).getTime() > now
+                        ? dispute.statementDueBy
+                        : undefined
+                    }
+                    fee={dispute.fee}
+                    platformFeePct={dispute.platformFeePct}
+                    ifUpheld={dispute.ifUpheld}
+                    ifRejected={dispute.ifRejected}
+                    onEscalate={(reason) =>
+                      escalate(reason).then(() =>
+                        setToast(t('disputes.escalation.toast'))
+                      )
+                    }
+                    onDecide={(outcome, reason) =>
+                      // A decided dispute leaves the open queue this page reads, so go back to the list and say so there
+                      decide({ outcome, reason }).then(() =>
+                        navigate('/admin/disputes', {
+                          state: { toast: t('disputes.decided') },
+                        })
+                      )
+                    }
+                  />
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
       {toast && <Toast message={toast} onDone={clearToast} />}

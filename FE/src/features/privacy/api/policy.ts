@@ -70,8 +70,9 @@ export const readPolicyNotices = async (signal: AbortSignal) =>
   (await api.get<{ data: PolicyNotice[] }>('/api/v1/chat/policy-notices', { signal })).data
 
 type Operation = { id: string; kind: string; at: string; deadline: string | null }
-type Erasure = {
+export type Erasure = {
   id: string
+  documentTitle?: string | null
   requestedAt: string
   isComplete: boolean
   isFullyComplete: boolean
@@ -96,6 +97,22 @@ type Schedule = {
 type Dashboard = { events: Operation[]; requests: Erasure[]; schedule?: Schedule | null }
 export const readOperations = async (signal: AbortSignal) =>
   (await api.get<{ data: Dashboard }>(base + '/operations', { signal })).data
+export type Evidence = {
+  location: 'Chatbox' | 'Backup' | 'Recipient' | 'Download'
+  state: 'Pending' | 'Confirmed' | 'NotPresent' | 'Retained' | 'OutsideControl'
+  referenceId: string
+}
+export type ScopeReview = {
+  absent?: Evidence['location'][]
+  caseFileOpened?: boolean
+  review: number
+  inventoryRevision: number
+  isFullyComplete: boolean
+  copies: Evidence[]
+}
+const scopeUrl = (id: string) => `/api/v1/admin/review-cases/d03/documents/${id}/external-scope`
+export const readScope = (id: string, signal: AbortSignal) =>
+  api.get<ScopeReview>(scopeUrl(id), { signal })
 export const runSweep = () => api.post(base + '/sweep', {})
 export const readNotices = async (signal: AbortSignal) =>
   (await api.get<{ data: Operation[] }>('/api/v1/chat/retention-notices', { signal })).data

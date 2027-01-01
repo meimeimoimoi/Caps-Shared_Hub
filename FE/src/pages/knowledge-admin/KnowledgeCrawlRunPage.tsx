@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import { StatusRail } from '@/components/ui/navigation/status-rail'
 import {
   ListToolbar,
@@ -64,7 +66,7 @@ const stageLabel = (stage: string) =>
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap'
 const rowCls =
-  'border-border-subtle hover:bg-sunken/50 border-t transition-colors [&>td]:px-4 [&>td]:py-4'
+  'border-border-subtle data-row border-t [&>td]:px-4 [&>td]:py-4'
 
 /* One crawl run: worker milestones while it runs, then the documents it sent to ingestion */
 export default function KnowledgeCrawlRunPage() {
@@ -86,9 +88,14 @@ export default function KnowledgeCrawlRunPage() {
         (filter === 'new' && !document.skipped && document.imported) ||
         (filter === 'unchanged' && !document.skipped && !document.imported) ||
         (filter === 'skipped' && !!document.skipped) ||
-        (filter === 'error' && document.parseStatus !== 'PARSED'))
+        (filter === 'error' && !document.skipped && document.parseStatus !== 'PARSED'))
   )
-  const paged = usePagination(filteredDocs, JSON.stringify([id, query, filter]))
+  const sorted = useTableSort(filteredDocs, {
+    number: (d) => d.documentNumber,
+    parse: (d) => d.parseStatus,
+    skipped: (d) => Number(Boolean(d.skipped)),
+  })
+  const paged = usePagination(sorted.rows, JSON.stringify([id, query, filter, sorted.sort]))
   const clearFilters = () => {
     setQuery('')
     setFilter('all')
@@ -118,16 +125,23 @@ export default function KnowledgeCrawlRunPage() {
     {
       key: 'error',
       label: 'Lỗi bóc tách',
-      count: docs.filter((d) => d.parseStatus !== 'PARSED').length,
+      count: docs.filter((d) => !d.skipped && d.parseStatus !== 'PARSED').length,
       cls: 'text-warning',
     },
   ]
+  const [added, unchanged, skipped] = summary
+  const completedMessage = request?.vbplDocumentIds
+    ? `Đã thêm ${added.count} văn bản vào hàng đợi duyệt. Không đổi ${unchanged.count}, bỏ qua ${skipped.count}.`
+    : 'Thu thập hoàn tất. Kiểm tra văn bản mới tại hàng đợi duyệt.'
   const log = job?.detail?.progressLog ?? []
   // The worker may skip RELATIONS; an unknown stage counts as the first one
+  const stages = request?.vbplDocumentIds
+    ? ['DETAILS', 'EXPORTING', 'POSTING']
+    : STAGES
   const current =
     job?.status === 'SUCCEEDED'
-      ? STAGES.length
-      : Math.max(0, STAGES.indexOf(progress?.stage ?? ''))
+      ? stages.length
+      : Math.max(0, stages.indexOf(progress?.stage ?? ''))
   const percent =
     progress?.total && job?.status === 'RUNNING'
       ? Math.min(100, Math.round(((progress.done ?? 0) / progress.total) * 100))
@@ -195,7 +209,7 @@ export default function KnowledgeCrawlRunPage() {
           </header>
           <div className="mt-7 pb-2 [&_.rail-dot]:size-5 [&_.rail-dot-current]:-mt-1 [&_.rail-dot-current]:size-7 [&_.rail-track]:top-0.5">
             <StatusRail
-              steps={STAGES.map(stageLabel)}
+              steps={stages.map(stageLabel)}
               current={current}
               size="sm"
               label="Tiến trình thu thập"
@@ -246,7 +260,7 @@ export default function KnowledgeCrawlRunPage() {
                     }
                   >
                     {job.status === 'SUCCEEDED'
-                      ? 'Thu thập hoàn tất. Kiểm tra văn bản mới tại hàng đợi duyệt.'
+                      ? completedMessage
                       : cancelled
                         ? 'Lượt thu thập đã hủy. Các văn bản đã gửi vẫn được giữ trong hàng đợi duyệt.'
                         : job.status === 'FAILED'
@@ -342,9 +356,9 @@ export default function KnowledgeCrawlRunPage() {
                       </colgroup>
                       <thead>
                         <tr className={headCls}>
-                          <th>Số hiệu</th>
-                          <th>Bóc tách</th>
-                          <th>Kết quả</th>
+                          <SortableTh column="number" {...sorted}>Số hiệu</SortableTh>
+                          <SortableTh column="parse" {...sorted}>Bóc tách</SortableTh>
+                          <SortableTh column="skipped" {...sorted}>Kết quả</SortableTh>
                         </tr>
                       </thead>
                       <tbody>
@@ -378,7 +392,9 @@ export default function KnowledgeCrawlRunPage() {
                                   : 'text-warning'
                               }
                             >
-                              {d.parseStatus === 'PARSED' ? (
+                              {d.skipped?.includes('OUT_OF_SCOPE') ? (
+                                <span className="text-fg-muted">Không áp dụng</span>
+                              ) : d.parseStatus === 'PARSED' ? (
                                 <span className="text-fg-muted inline-flex items-center gap-1.5 text-xs">
                                   <Check
                                     size={14}
@@ -406,6 +422,10 @@ export default function KnowledgeCrawlRunPage() {
                                       (reason) =>
                                         (
                                           ({
+                                            OUT_OF_SCOPE:
+                                              'Toàn văn hoặc thông tin văn bản ngoài phạm vi thuế TNDN',
+                                            DETAIL_FAILED:
+                                              'Không lấy được chi tiết từ VBPL',
                                             NO_TEXT:
                                               'Không có nội dung văn bản',
                                             NO_CHUNKS:
@@ -417,7 +437,9 @@ export default function KnowledgeCrawlRunPage() {
                                 >
                                   <StatusBadge
                                     status={{
-                                      label: 'Bỏ qua',
+                                      label: d.skipped.includes('OUT_OF_SCOPE')
+                                        ? 'Ngoài phạm vi'
+                                        : 'Bỏ qua',
                                       tone: 'neutral',
                                     }}
                                     showIndicator={false}
@@ -465,7 +487,7 @@ export default function KnowledgeCrawlRunPage() {
                 >
                   <summary
                     id="run-log"
-                    className="text-fg-strong hover:bg-sunken/50 focus-visible:bg-sunken flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-base font-semibold focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                    className="text-fg-strong data-row focus-visible:bg-sunken flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-base font-semibold focus-visible:outline-none [&::-webkit-details-marker]:hidden"
                   >
                     <span>
                       Nhật ký xử lý{' '}
@@ -579,11 +601,13 @@ export default function KnowledgeCrawlRunPage() {
                       <div>
                         <dt className="text-fg-muted text-xs">Số văn bản: </dt>
                         <dd className="text-fg-strong num mt-1 font-medium break-words">
-                          {request.keywordSet
-                            ? `Bộ từ khoá đầy đủ (${request.searchCount ?? '?'} lượt tìm, toàn bộ kết quả)`
-                            : request.all
-                              ? 'Toàn bộ kết quả'
-                              : `${request.topN ?? 3} mới nhất mỗi loại`}
+                          {request.vbplDocumentIds
+                            ? request.vbplDocumentIds.length + ' văn bản đã chọn'
+                            : request.keywordSet
+                              ? `Bộ từ khoá đầy đủ (${request.searchCount ?? '?'} lượt tìm, toàn bộ kết quả)`
+                              : request.all
+                                ? 'Toàn bộ kết quả'
+                                : `${request.topN ?? 3} mới nhất mỗi loại`}
                         </dd>
                       </div>
                     </>
@@ -620,7 +644,7 @@ export default function KnowledgeCrawlRunPage() {
                       className="text-accent-text animate-spin motion-reduce:animate-none"
                     />
                     <h2 className="text-fg-strong text-base font-semibold">
-                      {stageLabel(progress?.stage ?? STAGES[0])}
+                      {stageLabel(progress?.stage ?? stages[0])}
                     </h2>
                   </div>
                   {percent !== null && (

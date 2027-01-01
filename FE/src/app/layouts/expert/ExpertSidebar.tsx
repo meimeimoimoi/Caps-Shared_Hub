@@ -8,6 +8,7 @@ import {
   CreditCard,
   IdCard,
   FileText,
+  ClipboardList,
 } from 'lucide-react'
 import {
   AppSidebar,
@@ -125,6 +126,27 @@ export function ExpertSidebar({
       ],
     },
     {
+      id: 'expert-setup',
+      label: t('expertSetupGroup'),
+      items: [
+        item(
+          pricingPath,
+          t('expertPricing'),
+          <Briefcase size={18} />,
+          'services.manage',
+          0,
+          [serviceTabs[0]],
+          '/expert/services'
+        ),
+        item(
+          '/expert/availability',
+          t('expertAvailability'),
+          <SlidersHorizontal size={18} />,
+          'services.manage'
+        ),
+      ],
+    },
+    {
       id: 'expert-profile',
       label: t('expertProfileGroup'),
       items: [
@@ -149,27 +171,22 @@ export function ExpertSidebar({
         ),
       ],
     },
-    {
-      id: 'expert-setup',
-      label: t('expertSetupGroup'),
-      items: [
-        item(
-          pricingPath,
-          t('expertPricing'),
-          <Briefcase size={18} />,
-          'services.manage',
-          0,
-          [serviceTabs[0]],
-          '/expert/services'
-        ),
-        item(
-          '/expert/availability',
-          t('expertAvailability'),
-          <SlidersHorizontal size={18} />,
-          'services.manage'
-        ),
-      ],
-    },
+    // An approved expert still follows the cases they booked as a client (no new bookings)
+    ...(customer
+      ? []
+      : [
+          {
+            id: 'own-bookings',
+            items: [
+              {
+                id: 'own-bookings',
+                to: '/cases',
+                label: t('ownBookings'),
+                icon: <ClipboardList size={18} />,
+              },
+            ],
+          },
+        ]),
   ]
   return (
     <AppSidebar

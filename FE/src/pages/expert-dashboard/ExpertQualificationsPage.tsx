@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
@@ -86,7 +87,7 @@ export default function ExpertQualificationsPage() {
       </div>
 
       {data && <RegistrationJourney phase={registrationPhase(data.eligibilityStatus, only?.status)} qualificationId={only?.qualificationId} attention={only?.status === 'FAIL' ? 'failed' : undefined} />}
-      <Link to="/expert/application" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text hover:underline">{registrationT('journey.overview')}</Link>
+      <Link to="/expert/application" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text action-compact">{registrationT('journey.overview')}</Link>
 
       {overview.isLoading && (
         <p className="mt-6 text-sm text-[var(--ep-muted)]">
@@ -115,21 +116,14 @@ export default function ExpertQualificationsPage() {
         </div>
       )}
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-6 rounded-lg bg-[var(--ep-danger-bg)] p-3 text-sm text-[var(--ep-danger)]"
-        >
-          {error}
-        </p>
-      )}
+      {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
 
       {data && (
         <ul className="mt-6 space-y-3">
           {data.services.map((s) => (
             <li
               key={s.serviceCode}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-4"
+              className="data-row flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-4"
             >
               <div className="min-w-0">
                 <p className="font-semibold text-[var(--ep-ink)]">

@@ -31,7 +31,7 @@ export function ReviewResultView({
 
   return (
     <section
-      className="paper border-border-subtle rounded-xl border p-5 shadow-none md:p-6"
+      className="paper border-border-subtle rounded-2xl border p-5 shadow-none md:p-6"
       aria-labelledby="result-title"
     >
       <div className="flex flex-wrap items-start justify-between gap-4">

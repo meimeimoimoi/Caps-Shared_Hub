@@ -86,7 +86,7 @@ export function VersionCompare({
                 'rounded-control focus-visible:outline-accent flex min-h-11 w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
                 c.article === article
                   ? 'bg-accent-soft text-fg-strong font-semibold'
-                  : 'hover:bg-sunken'
+                  : 'data-row'
               )}
             >
               Điều {c.article}

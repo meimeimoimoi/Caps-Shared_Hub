@@ -178,6 +178,20 @@ function closingEntry(d: AdminDisputeDto['dispute'], at: string) {
   }
 }
 
+// Navigation needs deadlines only, never closed history or marketplace profiles.
+export async function getDisputeDeadlines(signal?: AbortSignal) {
+  if (isExpertDemo) return (await fixtures()).mockDisputes.filter(d => !d.resolvedAt)
+  const { data } = await api.get<Envelope<AdminDisputeDto[]>>(`${CASES}/disputes`, {
+    params: { closed: false },
+    signal,
+  })
+  return data.filter(x => !x.dispute.closedAt).map(({ dispute: d }) => ({
+    openedAt: d.openedAt,
+    decideBy: d.decideBy,
+    escalatedAt: d.extended ? d.decideBy : undefined,
+  }))
+}
+
 // Open queue first, then the closed history, in one list: the page filters by status locally
 async function openDisputes(signal?: AbortSignal) {
   const [open, closed] = await Promise.all(
@@ -302,11 +316,8 @@ export async function escalateDispute(id: string, reason: string) {
 }
 
 /* ── Escrow ── */
-export async function getEscrows(signal?: AbortSignal): Promise<Escrow[]> {
-  if (isExpertDemo) return structuredClone((await fixtures()).mockEscrows)
-  // Collect every server page before client filtering and sorting.
+async function escrowRows(signal?: AbortSignal, byCase?: Map<string, CasePartiesDto>) {
   const rows = new Map<string, EscrowDto>()
-  const byCase = new Map<string, CasePartiesDto>()
   let page = 1
   let total = 0
   do {
@@ -318,21 +329,31 @@ export async function getEscrows(signal?: AbortSignal): Promise<Escrow[]> {
       }
     )
     for (const row of res.data.items) rows.set(row.id, row)
-    // At most 100 escrows a page, the parties endpoint's limit: no chunking needed
-    const parties = await caseParties(
-      res.data.items.map((e) => e.reviewCaseId),
-      signal
-    )
-    for (const p of parties) byCase.set(p.reviewCaseId, p)
+    if (byCase && res.data.items.length) {
+      const parties = await caseParties(res.data.items.map(e => e.reviewCaseId), signal)
+      for (const p of parties) byCase.set(p.reviewCaseId, p)
+    }
     total = res.data.total
     if (res.data.items.length < 100) break
     page++
   } while ((page - 1) * 100 < total)
+  return [...rows.values()]
+}
+
+export async function getEscrowStatuses(signal?: AbortSignal) {
+  if (isExpertDemo) return (await fixtures()).mockEscrows
+  return (await escrowRows(signal)).map(row => ({ status: toEscrow(row).status }))
+}
+
+export async function getEscrows(signal?: AbortSignal): Promise<Escrow[]> {
+  if (isExpertDemo) return structuredClone((await fixtures()).mockEscrows)
+  const byCase = new Map<string, CasePartiesDto>()
+  const rows = await escrowRows(signal, byCase)
   const names = await expertNames(
     [...byCase.values()].map((p) => p.expertProfileId),
     signal
   )
-  return [...rows.values()].map((e) => {
+  return rows.map((e) => {
     const p = byCase.get(e.reviewCaseId)
     return {
       ...toEscrow(e),

@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/lib/api-client'
 import { useAuthStore } from '@/features/auth'
@@ -27,6 +28,6 @@ export function DraftRetentionNotice({ id }: { id: string }) {
     </span>
     {state.canRenew && <button type="button" className="btn btn-secondary" disabled={renew.isPending}
       onClick={() => renew.mutate()}>Gia hạn</button>}
-    {renew.isError && <span role="alert">Không thể gia hạn. Hãy tải lại để kiểm tra hạn lưu.</span>}
+    {renew.isError && <Toast message={{ tone: 'error', text: 'Không thể gia hạn. Hãy tải lại để kiểm tra hạn lưu.' }} onDone={() => renew.reset()} />}
   </div>
 }

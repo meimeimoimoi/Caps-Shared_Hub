@@ -87,7 +87,14 @@ public sealed class ReviewCaseRepository(WorkflowDbContext db)
     )
     {
         var open = db.ReviewCases.Where(x => ReviewCase.OpenStatuses.Contains(x.Status));
-        var asClient = await open.CountAsync(x => x.RequesterUserId == userId, ct);
+        // A client's running compensation claim keeps the case open for them, not for the expert (staff
+        // still lock an expert at 0 open cases; the claim goes on after the lock)
+        var asClient = await db.ReviewCases.CountAsync(
+            x =>
+                x.RequesterUserId == userId
+                && (ReviewCase.OpenStatuses.Contains(x.Status) || x.ClaimOpen),
+            ct
+        );
         var asExpert = await open.CountAsync(x => x.ExpertUserId == userId, ct);
         return (asClient, asExpert);
     }

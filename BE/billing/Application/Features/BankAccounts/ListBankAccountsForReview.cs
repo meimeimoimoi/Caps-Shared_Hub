@@ -13,7 +13,9 @@ public sealed record ListBankAccountsForReviewQuery(
     string? Status,
     int Page,
     int PageSize,
-    string? Owner = null
+    string? Owner = null,
+    string? SortBy = null,
+    bool Descending = true
 );
 
 /// <summary>Newest first, with the full numbers decrypted for the page only.</summary>
@@ -46,6 +48,8 @@ public sealed class ListBankAccountsForReviewHandler(
             ownerKind,
             (query.Page - 1) * query.PageSize,
             query.PageSize,
+            query.SortBy,
+            query.Descending,
             ct
         );
         var items = page.Select(x =>

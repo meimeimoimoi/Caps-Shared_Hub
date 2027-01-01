@@ -39,6 +39,9 @@ test('dispute detail distinguishes waiting, ready and resolved states without su
   await page.route('**/api/v1/users/me', (route) =>
     route.fulfill({ json: { success: true, data: backend } })
   )
+  await page.route('**/api/v1/auth/staff-verification/state', (route) =>
+    route.fulfill({ json: { success: true, data: 'VERIFIED' } })
+  )
   await page.route('**/api/v1/admin/users?*', (route) =>
     route.fulfill({
       json: {

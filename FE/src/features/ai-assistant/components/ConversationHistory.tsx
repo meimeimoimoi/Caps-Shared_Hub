@@ -232,7 +232,7 @@ export function ConversationHistory({
                           'group motion-interactive focus-visible:outline-accent flex h-9 w-full items-center gap-2.5 rounded-lg border px-3 text-left text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50',
                           active
                             ? 'border-accent/20 bg-accent-soft/70 text-text-strong font-semibold'
-                            : 'text-text-strong hover:bg-surface border-transparent'
+                            : 'text-text-strong data-row border-transparent'
                         )}
                       >
                         <MessageSquareText

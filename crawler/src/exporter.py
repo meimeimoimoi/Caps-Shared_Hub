@@ -31,7 +31,7 @@ from src.legal_parser import Article, ParsedDocument, Unit, parse_legal_text
 from src import vbhn
 from src.logger_setup import setup_logger
 from src.normalize import has_document_number, parse_vn_date
-from src.scope_filter import is_in_scope
+from src.scope_filter import is_in_scope, vbpl_scope
 
 logger = setup_logger(__name__, config.LOG_DIR)
 
@@ -422,7 +422,7 @@ def parse_export_format(value: str) -> tuple:
     return formats
 
 
-def export_records(records: List[dict], formats: tuple = ("json",)) -> List[dict]:
+def export_records(records: List[dict], formats: tuple = ("json",), *, selected: bool = False) -> List[dict]:
     """Ghi payload JSON và/hoặc bản Markdown cho từng bản ghi + manifest.json; trả về danh sách mục manifest."""
     export_dir = get_export_dir()
     manifest: List[dict] = []
@@ -435,11 +435,12 @@ def export_records(records: List[dict], formats: tuple = ("json",)) -> List[dict
             manifest.append(entry)
             logger.warning(f"[{entry['document_number']}] NO_TEXT: bỏ qua, không xuất file")
             continue
-        in_scope, scope_reason = is_in_scope(
-            rec.get("tieu_de") or "",
-            rec.get("so_hieu") or "",
-            rec.get("co_quan_ban_hanh") or "",
-        )
+        fields = (rec.get("tieu_de") or "", rec.get("so_hieu") or "", rec.get("co_quan_ban_hanh") or "")
+        if selected:
+            scope = vbpl_scope(*fields, text=rec["noi_dung_text"])
+            in_scope, scope_reason = scope != "OUT_OF_SCOPE", "OUT_OF_SCOPE"
+        else:
+            in_scope, scope_reason = is_in_scope(*fields)
         if not in_scope:
             entry = {"document_number": _document_number(rec), "source": rec.get("source") or "vbpl",
                      "text_source": rec.get("text_source"), "doc_type": rec.get("loai_van_ban"),
@@ -448,9 +449,13 @@ def export_records(records: List[dict], formats: tuple = ("json",)) -> List[dict
             logger.info(f"[{entry['document_number']}] {scope_reason}: bỏ qua, không xuất file")
             continue
         payload = build_payload(rec)
+        if selected:
+            payload["knowledge_document"]["metadata"]["scope"] = {"classification": scope}
         folder = config.get_folder_name(rec.get("loai_van_ban") or "")
         slug = slugify(rec.get("so_hieu") or rec.get("doc_id") or "unknown", separator="-")
-        if not has_document_number(rec.get("so_hieu")) and rec.get("doc_id"):
+        if selected:
+            slug = f"{slug}-{rec['doc_id']}"
+        elif not has_document_number(rec.get("so_hieu")) and rec.get("doc_id"):
             slug = f"{slug}-{str(rec['doc_id'])[:8]}"
         # Split each type by issue year; documents without a readable date go to "khong-ro-nam"
         year = payload["knowledge_document"]["issued_date"]

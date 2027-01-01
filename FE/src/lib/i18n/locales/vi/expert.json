@@ -883,7 +883,9 @@
       "INVALID_COMPETENCY_CODE": "Năng lực không hợp lệ; tải lại trang.",
       "COMPETENCY_DESCRIPTION_TOO_LONG": "Mô tả tối đa 1000 ký tự.",
       "COMPETENCY_EVIDENCE_MISSING": "Thêm ít nhất một minh chứng trước khi nộp.",
-      "COMPETENCY_NEW_EVIDENCE_REQUIRED": "Mỗi năng lực chưa đạt lần trước cần ít nhất một minh chứng mới."
+      "COMPETENCY_NEW_EVIDENCE_REQUIRED": "Mỗi năng lực chưa đạt lần trước cần ít nhất một minh chứng mới.",
+      "APPLICANT_HAS_OPEN_CASES": "Bạn còn case đã đặt chưa kết thúc. Hãy chờ các case này đóng rồi gửi đánh giá.",
+      "OPEN_CASES_UNAVAILABLE": "Chưa kiểm tra được các case bạn đã đặt. Vui lòng thử lại sau ít phút."
     },
     "newEvidenceRequired": "Đây là lần đăng ký lại sau khi chưa đạt. Tải lên bằng chứng năng lực mới hoặc đã cập nhật cho các năng lực chưa đạt, rồi gửi để được đánh giá lại.",
     "titleSingle": "Đánh giá năng lực",
@@ -1013,7 +1015,7 @@
       "excused": "Lý do được miễn: {{reason}}",
       "yourRequest": "Bạn đã xin miễn: {{text}}",
       "ask": "Xin miễn điểm vi phạm",
-      "reason": "Lý do (bắt buộc)",
+      "reason": "Lý do",
       "evidence": "Đính kèm giấy nhập viện, thông báo mất điện… nếu có. Mỗi vi phạm chỉ gửi đơn được một lần; đơn thiếu căn cứ có thể bị từ chối.",
       "send": "Gửi yêu cầu",
       "failed": "Chưa gửi được. Hãy thử lại.",
@@ -1060,6 +1062,8 @@
     "add": "Thêm tài khoản",
     "addTitle": "Thêm tài khoản nhận tiền",
     "bank": "Ngân hàng",
+    "invalidNumber": "Nhập số tài khoản từ 6 đến 19 chữ số.",
+    "missingHolder": "Nhập tên chủ tài khoản.",
     "pickBank": "Chọn ngân hàng",
     "accountNumber": "Số tài khoản",
     "holder": "Chủ tài khoản",

@@ -6,6 +6,7 @@ using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions.Documents;
 using Caps.Workflow.Application.Features.Documents;
 using Caps.Workflow.Domain.Review;
+using Caps.Workflow.Domain.Exceptions;
 using Caps.Workflow.Domain.Workspace;
 using Caps.Workflow.Infrastructure.Storage;
 using Microsoft.EntityFrameworkCore;
@@ -29,7 +30,8 @@ public sealed class BusinessErasure(
     /// <summary>Explicit reviewer delegation for the isolated local environment.</summary>
     public sealed record BusinessErasureReviewers(
         IReadOnlySet<Guid> Ids,
-        IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> HoldCasesByReviewer
+        IReadOnlyDictionary<Guid, IReadOnlySet<Guid>> HoldCasesByReviewer,
+        IReadOnlySet<Guid>? ExternalReviewers = null
     );
 
     private sealed record Journal(Request Request, Dictionary<Guid, string> ObjectKeys);
@@ -210,12 +212,79 @@ public sealed class BusinessErasure(
         );
     }
 
+    private async Task<string[]?> PersonalFilesAsync(Guid id, Guid owner, CancellationToken ct)
+    {
+        var draft = await db.Documents.AnyAsync(d =>
+            d.Id == id && d.OwnerUserId == owner && d.Status == Document.Draft
+            && (d.Source == Document.ExternalFile || d.Source == "TEMPLATE")
+            && d.VerifiedVersionId == null
+            && !db.ReviewCases.Any(c => c.DocumentId == id), ct);
+        if (!draft)
+            return null;
+
+        var versions = await db.DocumentVersions.AsNoTracking()
+            .Where(v => v.DocumentId == id)
+            .Select(v => new { v.Id, v.IsImmutable, v.ReviewCaseId, v.FileUrl })
+            .ToArrayAsync(ct);
+        if (versions.Any(v => v.IsImmutable || v.ReviewCaseId.HasValue
+            || (v.FileUrl != null && v.FileUrl != $"documents/{id}/{v.Id}")))
+        {
+            return null;
+        }
+        var keys = versions.Select(v => v.FileUrl).OfType<string>().ToArray();
+        var ids = versions.Select(v => v.Id).ToArray();
+        if (await db.ReviewCases.AnyAsync(c => ids.Contains(c.SourceVersionId), ct)
+            || await db.DocumentVersions.AnyAsync(v =>
+                v.DocumentId != id && v.FileUrl != null && keys.Contains(v.FileUrl), ct)
+            || await db.ReviewAttachments.AnyAsync(a => keys.Contains(a.FileUrl), ct))
+        {
+            return null;
+        }
+        return keys;
+    }
+
+    private Task<bool> HasJournalAsync(Guid id, CancellationToken ct) =>
+        db.Database.SqlQuery<Guid>(
+            $"""SELECT id AS "Value" FROM workspace.document_erasure_local WHERE id={id}"""
+        ).AnyAsync(ct);
+
+    public async Task<bool> CanDeleteDirectlyAsync(Guid documentId, Guid actorId, CancellationToken ct)
+    {
+        await CheckOwnerAsync(documentId, actorId, ct);
+        return !await HasJournalAsync(documentId, ct)
+            && await PersonalFilesAsync(documentId, actorId, ct) != null;
+    }
+
+    public async Task DeletePersonalAsync(Guid documentId, Guid actorId, CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT id FROM workspace.document WHERE id={documentId} AND owner_user_id={actorId} FOR UPDATE", ct);
+        await CheckOwnerAsync(documentId, actorId, ct);
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"SELECT id FROM workspace.document_version WHERE document_id={documentId} FOR UPDATE", ct);
+        if (await HasJournalAsync(documentId, ct))
+            throw WorkflowErrors.DocumentErasureRequired();
+        var keys = await PersonalFilesAsync(documentId, actorId, ct)
+            ?? throw WorkflowErrors.DocumentErasureRequired();
+        foreach (var key in keys)
+        {
+            if (!await storage.EraseAndConfirmAsync(key, ct))
+                throw Conflict("Storage has not confirmed draft deletion.");
+        }
+        await db.Documents.Where(d => d.Id == documentId && d.OwnerUserId == actorId)
+            .ExecuteDeleteAsync(ct);
+        await tx.CommitAsync(ct);
+    }
+
     public Task<Request> SubmitAsync(Guid documentId, Guid actorId, CancellationToken ct) =>
         WithLockAsync(
             documentId,
             async (entry, token) =>
             {
                 await CheckOwnerAsync(documentId, actorId, token);
+                if (entry == null && await PersonalFilesAsync(documentId, actorId, token) != null)
+                    throw Conflict("Delete this personal draft directly.");
                 var inventory = await ReadInventoryAsync(documentId, entry, token);
                 if (entry?.Request.IsSubmitted == true)
                     return await ReassessAsync(Refresh(entry, inventory), token);
@@ -255,15 +324,54 @@ public sealed class BusinessErasure(
             ct
         );
 
+    public Task<Guid[]> DueRetriesAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow();
+        return db.Database.SqlQuery<Guid>(
+            $"""
+            SELECT e.id AS "Value"
+            FROM workspace.document_erasure_local e
+            WHERE EXISTS (
+                SELECT 1 FROM jsonb_array_elements(e.state->'Request'->'Copies') c
+                WHERE c->>'Status' = {((int)CopyStatus.NeedsRetry).ToString(System.Globalization.CultureInfo.InvariantCulture)}
+                  AND (c->>'NextAttempt')::timestamptz <= {now}
+            )
+            ORDER BY e.id LIMIT 50
+            """
+        ).ToArrayAsync(ct);
+    }
+
+    public async Task<Request?> RetryScheduledAsync(Guid documentId, CancellationToken ct)
+    {
+        var attempted = false;
+        var result = await RunAsync(documentId, null, () => attempted = true, ct);
+        return attempted ? result : null;
+    }
+
     public Task<Request> RetryAsync(Guid documentId, Guid actorId, CancellationToken ct) =>
+        RunAsync(documentId, actorId, null, ct);
+
+    private Task<Request> RunAsync(Guid documentId, Guid? actorId, Action? onRetry, CancellationToken ct) =>
         WithLockAsync(
             documentId,
             async (entry, token) =>
             {
-                await CheckOwnerAsync(documentId, actorId, token);
                 var journal = RequireSubmittedRequest(entry);
+                await CheckOwnerAsync(documentId, actorId ?? journal.Request.OwnerId, token);
                 var inventory = await ReadInventoryAsync(documentId, journal, token);
                 journal = await ReassessAsync(Refresh(journal, inventory), token);
+                var now = clock.GetUtcNow();
+                if (onRetry != null)
+                {
+                    if (!journal.Request.InventoryVerified
+                        || journal.Request.Holds.Any(h => h.IsActive)
+                        || journal.Request.Copies.Any(c => c.Status == CopyStatus.AwaitingDispute)
+                        || !journal.Request.Copies.Any(c => c.Status == CopyStatus.NeedsRetry && c.NextAttempt <= now))
+                    {
+                        return journal;
+                    }
+                    onRetry();
+                }
                 if (journal.Request.Copies.Any(copy => copy.Status == CopyStatus.AwaitingDispute))
                 {
                     throw Conflict("A pending copy is still in an open dispute.");
@@ -276,7 +384,8 @@ public sealed class BusinessErasure(
                     (_, _) => Task.CompletedTask,
                     token,
                     clock.GetUtcNow(),
-                    PrivacyDeadlines.Start(journal.Request.RequestedAt, false, calendar).CompleteBy
+                    PrivacyDeadlines.Start(journal.Request.RequestedAt, false, calendar).CompleteBy,
+                    scheduledOnly: onRetry != null
                 );
                 journal = journal with { Request = result };
                 return result.Copies.All(copy => copy.Status == CopyStatus.Confirmed)
@@ -949,129 +1058,59 @@ public sealed class BusinessErasure(
         );
     }
 
-    public async Task RecordExternalScopeAsync(
-        Guid documentId,
-        Guid actorId,
-        ExternalCopy[] copies,
-        CancellationToken ct
+    private void RequireExternalReviewer(Guid actorId)
+    {
+        if (reviewers.ExternalReviewers?.Contains(actorId) != true)
+            RequireReviewer(actorId);
+    }
+
+    private async Task<(ExternalLocation[] Absent, bool CaseFileOpened)> InspectScopeAsync(
+        Request request, CancellationToken ct
     )
     {
-        RequireReviewer(actorId);
-        var locations = Enum.GetValues<ExternalLocation>();
-        if (
-            copies is null
-            || copies.Length == 0
-            || copies.Length > 100
-            || copies.Any(copy =>
-                copy is null
-                || copy.ReferenceId == Guid.Empty
-                || !Enum.IsDefined(copy.Location)
-                || !Enum.IsDefined(copy.State)
-            )
-            || copies.Select(copy => copy.ReferenceId).Distinct().Count() != copies.Length
-            || locations.Any(location => !copies.Any(copy => copy.Location == location))
-            || copies
-                .GroupBy(copy => copy.Location)
-                .Any(group =>
-                    group.Any(copy => copy.State == ExternalState.NotPresent) && group.Count() != 1
-                )
-        )
+        var absent = new List<ExternalLocation>();
+        var owner = request.OwnerId;
+        var id = request.Id;
+        if (!await db.Conversations.AnyAsync(c => c.UserId == owner, ct)
+            && !await db.ChatAnswerReports.AnyAsync(r => r.ReporterUserId == owner, ct))
         {
-            throw Conflict(
-                "Review each external location with unique references and valid states."
-            );
+            absent.Add(ExternalLocation.Chatbox);
         }
 
-        await WithLockAsync(
+        var cases = db.ReviewCases.Where(c => c.DocumentId == id
+            || db.DocumentVersions.Any(v => v.DocumentId == id && v.Id == c.SourceVersionId));
+        // Supporting files can be shared independently of the main case document.
+        if (!await cases.AnyAsync(ct)
+            && await db.Documents.AnyAsync(d => d.Id == id && d.OwnerUserId == owner
+                && d.Source != Document.SupportingFile, ct)
+            && !await db.ReviewAttachments.AnyAsync(a => db.DocumentVersions.Any(v =>
+                v.DocumentId == id && v.FileUrl != null && v.FileUrl == a.FileUrl), ct))
+        {
+            absent.Add(ExternalLocation.Recipient);
+        }
+
+        var opened = await db.CaseFileOpens.AnyAsync(f => cases.Any(c => c.Id == f.ReviewCaseId), ct);
+        return (absent.ToArray(), opened);
+    }
+
+    public async Task<(Request Request, ExternalLocation[] Absent, bool CaseFileOpened)> ReadExternalScopeAsync(
+        Guid documentId, Guid actorId, CancellationToken ct
+    )
+    {
+        RequireExternalReviewer(actorId);
+        var request = await WithLockAsync(
             documentId,
-            async (entry, token) =>
+            (entry, _) =>
             {
                 var journal = RequireSubmittedRequest(entry);
                 if (journal.Request.OwnerId == actorId)
                     throw CommonErrors.Forbidden();
-
-                // Re-read the inventory under the document lock before accepting a final attestation.
-                var current = await ReadInventoryAsync(documentId, journal, token);
-                journal = await ReassessAsync(Refresh(journal, current), token);
-                var terminal = copies.All(c =>
-                    c.State is ExternalState.Confirmed or ExternalState.NotPresent
-                );
-                if (
-                    terminal
-                    && (!journal.Request.IsComplete || journal.Request.Holds.Any(h => h.IsActive))
-                )
-                {
-                    throw Conflict(
-                        "Confirm the internal inventory and release active holds first."
-                    );
-                }
-
-                var clearedChat = copies
-                    .Where(copy =>
-                        copy.Location == ExternalLocation.Chatbox
-                        && (copy.State is ExternalState.Confirmed or ExternalState.NotPresent)
-                    )
-                    .Select(copy => copy.ReferenceId)
-                    .ToArray();
-                if (
-                    clearedChat.Length != 0
-                    && (
-                        await db.Conversations.AnyAsync(
-                            row =>
-                                clearedChat.Contains(row.Id)
-                                && row.UserId == journal.Request.OwnerId,
-                            token
-                        )
-                        || await db.ChatAnswerReports.AnyAsync(
-                            row =>
-                                clearedChat.Contains(row.ConversationId)
-                                && row.ReporterUserId == journal.Request.OwnerId,
-                            token
-                        )
-                    )
-                )
-                {
-                    throw Conflict(
-                        "The specified Chatbox scope still contains a conversation or report copy."
-                    );
-                }
-
-                var previous = journal.Request.ExternalReviews.LastOrDefault()?.Copies ?? [];
-                if (
-                    previous.Any(copy =>
-                        copy.State != ExternalState.NotPresent
-                        && !copies.Any(updated =>
-                            updated.ReferenceId == copy.ReferenceId
-                            && updated.Location == copy.Location
-                            && updated.State != ExternalState.NotPresent
-                        )
-                    )
-                )
-                {
-                    throw Conflict(
-                        "Previously inventoried copies must keep their location and reference."
-                    );
-                }
-
-                return journal with
-                {
-                    Request = journal.Request with
-                    {
-                        ExternalReviews =
-                        [
-                            .. journal.Request.ExternalReviews,
-                            new(
-                                actorId,
-                                clock.GetUtcNow(),
-                                copies,
-                                terminal ? journal.Request.InventoryRevision : null
-                            ),
-                        ],
-                    },
-                };
+                return Task.FromResult(journal);
             },
             ct
         );
+        var scope = await InspectScopeAsync(request, ct);
+        return (request, scope.Absent, scope.CaseFileOpened);
     }
 
     private sealed record CaseSource(Guid DocumentId, Guid SourceVersionId, Guid RequesterId);

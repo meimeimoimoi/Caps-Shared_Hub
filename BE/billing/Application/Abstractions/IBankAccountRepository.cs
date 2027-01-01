@@ -25,6 +25,8 @@ public interface IBankAccountRepository
         string? ownerKind,
         int skip,
         int take,
+        string? sortBy,
+        bool descending,
         CancellationToken ct
     );
 

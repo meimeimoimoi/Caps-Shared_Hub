@@ -1,6 +1,11 @@
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { skipToken, useMutation, useQuery } from '@tanstack/react-query'
+import {
+  keepPreviousData,
+  skipToken,
+  useMutation,
+  useQuery,
+} from '@tanstack/react-query'
 import {
   ArrowLeft,
   ArrowRightLeft,
@@ -97,60 +102,95 @@ function DocumentSearch({
     queryKey: adminKeys.queue('identity-search', params),
     queryFn: ({ signal }) => searchAssignments(params, signal),
     enabled: !waiting,
+    placeholderData: keepPreviousData,
     retry: false,
     gcTime: 0,
   })
+  const updating = waiting || results.isPlaceholderData || results.isPending
   return (
-    <div className="mt-5 space-y-3">
-      <ListSearchInput
-        autoFocus
-        placeholder={t('search')}
-        value={input}
-        maxLength={100}
-        autoComplete="off"
-        onChange={(event) => {
-          setInput(event.target.value)
-          setPage(1)
-        }}
-      />
-      {waiting || results.isPending ? (
-        <p role="status">{t('loading')}</p>
-      ) : results.isError ? (
-        <div role="alert">
-          {t('failed')}
-          <button
-            className="btn btn-ghost"
-            onClick={() => void results.refetch()}
-          >
-            {t('retry')}
-          </button>
-        </div>
-      ) : (
-        <>
-          {!results.data.items.length && <p role="status">{t('noResults')}</p>}
-          <div className="divide-border-subtle divide-y">
-            {results.data.items.map((row) => (
-              <button
-                key={row.id}
-                type="button"
-                onClick={() => onSelect(row)}
-                className="hover:bg-sunken flex w-full flex-wrap items-center gap-3 rounded-lg p-3 text-left transition-colors"
-              >
-                <ApplicationLabel row={row} />
-                <ChevronRight size={16} aria-hidden className="text-fg-muted" />
-              </button>
-            ))}
+    <div className="mt-5 flex min-h-0 flex-1 flex-col gap-3">
+      <div className="shrink-0">
+        <ListSearchInput
+          autoFocus
+          placeholder={t('search')}
+          value={input}
+          maxLength={100}
+          autoComplete="off"
+          onChange={(event) => {
+            setInput(event.target.value)
+            setPage(1)
+          }}
+        />
+      </div>
+      <div
+        className="min-h-24 flex-1 [scrollbar-gutter:stable] overflow-y-auto"
+        aria-busy={updating}
+      >
+        {!results.data && (waiting || results.isPending) ? (
+          <p role="status">{t('loading')}</p>
+        ) : !results.data ? (
+          <div role="alert">
+            {t('failed')}
+            <button
+              className="btn btn-ghost"
+              onClick={() => void results.refetch()}
+            >
+              {t('retry')}
+            </button>
           </div>
-          {results.data.total > pageSize && (
+        ) : (
+          <>
+            {!results.data.items.length && (
+              <p role="status">{t('noResults')}</p>
+            )}
+            <MotionReveal
+              preset="fade"
+              replayKey={results.data.items.map((row) => row.id).join()}
+              className="divide-border-subtle divide-y"
+            >
+              {results.data.items.map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  disabled={updating}
+                  onClick={() => onSelect(row)}
+                  className="enabled:hover:bg-sunken flex w-full flex-wrap items-center gap-3 rounded-lg p-3 text-left transition-colors disabled:cursor-wait"
+                >
+                  <ApplicationLabel row={row} />
+                  <ChevronRight
+                    size={16}
+                    aria-hidden
+                    className="text-fg-muted"
+                  />
+                </button>
+              ))}
+            </MotionReveal>
+          </>
+        )}
+      </div>
+      <div className="relative @container shrink-0">
+        {updating && (
+          <div
+            role="status"
+            className="bg-accent absolute inset-x-0 top-0 h-0.5 motion-safe:animate-pulse"
+          >
+            <span className="sr-only">{t('loading')}</span>
+          </div>
+        )}
+        {results.data && (
+          <div
+            inert={updating}
+            className="grid min-h-29 @min-[42.5rem]:min-h-[calc(4.75rem+1px)] @max-[42.5rem]:[&_nav]:content-start"
+          >
             <Pagination
-              page={page}
+              page={results.data.page}
               pageSize={pageSize}
               total={results.data.total}
               onPageChange={setPage}
             />
-          )}
-        </>
-      )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
@@ -315,13 +355,13 @@ function HoldHistory({ holds }: { holds: IdentityHold[] }) {
         <ChevronDown
           size={16}
           aria-hidden
-          className={`ml-auto transition-transform duration-300 ease-out motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
+          className={`motion-chevron ml-auto ${expanded ? 'rotate-180' : ''}`}
         />
       </button>
       <div
         id={panelId}
         inert={!expanded}
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+        className={`motion-disclosure grid ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
       >
         <ol className="min-h-0 min-w-0 overflow-hidden">
           {holds.map((hold) => (
@@ -520,6 +560,9 @@ export function IdentityHoldsDialog({
         <HelpTip label={title}>{row ? t('help') : t('searchHelp')}</HelpTip>
       }
       size="lg"
+      bodyClassName={
+        !row ? 'flex h-[min(37rem,calc(100dvh-36px))] flex-col' : undefined
+      }
       onClose={onClose}
       preventClose={change.isPending}
     >
@@ -532,7 +575,7 @@ export function IdentityHoldsDialog({
             {!initialRow && !action && (
               <button
                 type="button"
-                className="btn btn-ghost text-accent-text hover:bg-accent/10 max-sm:w-full"
+                className="btn btn-ghost text-accent-text action-hover max-sm:w-full"
                 onClick={() => {
                   change.reset()
                   setRow(null)

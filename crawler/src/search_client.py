@@ -39,6 +39,7 @@ CONCURRENCY:
 
 import asyncio
 import contextvars
+import json
 import logging
 import random
 import re
@@ -62,7 +63,7 @@ from src.logger_setup import setup_logger
 from src.models import SearchResultItem
 from src.normalize import doc_number_key
 from src.references import doc_type_for_number
-from src.scope_filter import is_in_scope
+from src.scope_filter import is_in_scope, vbpl_scope
 from src.rsc import (
     build_detail_url,
     find_document_detail,
@@ -989,17 +990,18 @@ def _progress_counter(on_progress: Optional[Callable], stage: str, total: int) -
 
 def fetch_documents_by_ids(
     doc_ids: List[str], headless: bool = True, skip_download: bool = False,
-    on_progress: Optional[Callable] = None,
+    on_progress: Optional[Callable] = None, *, selected: bool = False,
 ) -> List[SearchResultItem]:
     """Visit detail pages by id (no search step), same as a search hit would be visited."""
     if not doc_ids:
         return []
 
-    tick = _progress_counter(on_progress, "RELATIONS", len(doc_ids))
+    label = "Văn bản đã chọn" if selected else "Văn bản liên quan"
+    tick = _progress_counter(on_progress, "DETAILS" if selected else "RELATIONS", len(doc_ids))
 
     async def visit(page, listener, i, doc_id):
         url = build_detail_url(doc_id, config.BASE_URL)
-        logger.info(f"[LIEN QUAN {i + 1}/{len(doc_ids)}] id={doc_id}")
+        logger.info(f"[{label} {i + 1}/{len(doc_ids)}] id={doc_id}")
         item = SearchResultItem(
             title=f"Van ban {doc_id}",
             detail_url=url,
@@ -1008,10 +1010,10 @@ def fetch_documents_by_ids(
             requested_url=url,
         )
         item = await _visit_detail_page(page, listener, item, skip_download=skip_download)
-        tick(f"Văn bản liên quan: {item.doc_type or ''} {_guess_so_hieu(item)} · {len(item.downloaded_paths)} file".replace("  ", " "))
+        tick(f"{label}: {item.doc_type or ''} {_guess_so_hieu(item)} · {len(item.downloaded_paths)} file".replace("  ", " "))
         return item
 
-    results = asyncio.run(_with_browser(headless, lambda b: _run_pool(b, doc_ids, visit, "LIEN QUAN")))
+    results = asyncio.run(_with_browser(headless, lambda b: _run_pool(b, doc_ids, visit, label)))
     return [r for r in results if r is not None]
 
 
@@ -1353,6 +1355,128 @@ async def _search_on_page(
         logger.error(f"[{doc_type}] LOI NGHIEM TRONG: {e}", exc_info=True)
 
     return results
+
+
+def _keyword_query(request, keyword: str):
+    # The home page also loads recent documents and facets in separate server actions.
+    body = request.post_data if request.method == "POST" else None
+    if not body or '"pageNumber"' not in body:
+        return None
+    try:
+        args = json.loads(body)
+    except ValueError:
+        return None
+    if isinstance(args, list) and args and isinstance(args[0], dict):
+        if args[0].get("keyword") == keyword and "groupVbpl" in args[0]:
+            return args
+    return None
+
+
+class TitleSearch:
+    """Keep the public VBPL home page warm on the search server's event loop."""
+
+    def __init__(self):
+        self._lock = asyncio.Lock()
+        self._driver = None
+        self._browser = None
+        self._session = None
+
+    async def close(self):
+        if self._driver:
+            await self._driver.stop()
+            self._driver = self._browser = self._session = None
+
+    async def prepare(self):
+        async with self._lock:
+            if self._session and not self._session[0].is_closed():
+                return self._session
+            if not self._driver:
+                self._driver = await async_playwright().start()
+            if not self._browser or not self._browser.is_connected():
+                self._browser = await self._driver.chromium.launch(headless=True)
+            context, page, listener = await _new_session(self._browser)
+            page.remove_listener("response", listener._on_response)
+            try:
+                self._session = await self._prepare_page(page)
+                return self._session
+            except BaseException:
+                await context.close()
+                raise
+
+    async def _prepare_page(self, page):
+        response = await page.goto(config.BASE_URL, wait_until="domcontentloaded")
+        if not response or not response.ok or page.url != config.BASE_URL + "/":
+            raise RuntimeError("VBPL home page unavailable")
+        field = await _find_search_input(page)
+        if field is None:
+            raise RuntimeError("VBPL search input unavailable")
+
+        # Read the current form defaults and Next.js action without sending a dummy search.
+        ready = asyncio.get_running_loop().create_future()
+
+        async def capture(route):
+            args = _keyword_query(route.request, "VBPL")
+            if not args:
+                return await route.fallback()
+            headers = route.request.headers
+            await route.abort()
+            if not ready.done():
+                keys = ("accept", "content-type", "next-action", "next-router-state-tree")
+                action_headers = {k: headers[k] for k in keys if k in headers}
+                ready.set_result((page, action_headers, args[0]))
+
+        await page.route(config.BASE_URL + "/", capture)
+        await field.fill("VBPL")
+        await field.press("Enter")
+        session = await asyncio.wait_for(ready, config.SEARCH_PAYLOAD_TIMEOUT_MS / 1000)
+        await page.unroute(config.BASE_URL + "/", capture)
+        return session
+
+    async def search(self, keyword: str, number: int) -> dict:
+        session = await self.prepare()
+        page, headers, defaults = session
+        query = dict(defaults, keyword=keyword, pageNumber=number, pageSize=10)
+        controller = await page.evaluate_handle("() => new AbortController()")
+        try:
+            text = await controller.evaluate(
+                """async (controller, [headers, query]) => {
+                    const r = await fetch('/', {method: 'POST', redirect: 'error',
+                        headers, body: JSON.stringify([query]), signal: controller.signal})
+                    if (!r.ok) throw new Error('VBPL returned ' + r.status)
+                    return r.text()
+                }""",
+                [headers, query],
+            )
+            # Fetch already decodes UTF-8. The CDP encoding repair would corrupt Vietnamese.
+            payload = find_search_result(text)
+            if not payload or payload.get("pageNumber") != number or payload.get("pageSize") != 10:
+                raise RuntimeError("Unexpected VBPL search response")
+            return _title_page(payload)
+        except asyncio.CancelledError:
+            await controller.evaluate("controller => controller.abort()")
+            raise
+        except Exception:
+            # A new site deployment can invalidate the action. Refresh it on the next search.
+            if self._session is session:
+                self._session = None
+                await page.context.close()
+            raise
+        finally:
+            await controller.dispose()
+
+
+def _title_page(payload: dict) -> dict:
+    titles = {}
+    for item in payload["items"]:
+        doc_id = str(item.get("id") or "")
+        title = (item.get("title") or item.get("docNum") or "").strip()
+        if re.fullmatch(r"[a-zA-Z0-9-]{1,64}", doc_id) and title:
+            scope = vbpl_scope(title, item.get("docNum") or "", item.get("agencyName") or "")
+            titles[doc_id] = {"id": doc_id, "title": title, "scope": scope}
+    total = int(payload.get("total", len(titles)))
+    if not titles and (payload["items"] or total):
+        raise ValueError("VBPL listing contains no usable titles")
+    return {"items": list(titles.values()), "total": total, "pageSize": int(payload["pageSize"])}
 
 
 async def _go_next_page(page: Page) -> bool:

@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { Check, Minus, Play, Plus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -283,15 +284,7 @@ export function RunDialog({
             </p>
           )}
         </fieldset>
-        {error && (
-          <p
-            ref={revealOnMount}
-            role="alert"
-            className="text-danger bg-danger-soft rounded-control p-3"
-          >
-            {error}
-          </p>
-        )}
+        {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
       </fieldset>
     </Modal>
   )

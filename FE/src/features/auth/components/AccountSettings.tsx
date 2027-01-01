@@ -14,7 +14,7 @@ import { LoginHistory } from './LoginHistory'
 import { AccountProfileForm } from './AccountProfileForm'
 
 const sectionClass =
-  'border-border bg-paper min-w-0 rounded-xl border p-5 md:p-6'
+  'border-border bg-paper min-w-0 rounded-2xl border p-5 md:p-6'
 const headingClass = 'text-fg-strong font-sans text-lg font-semibold'
 
 const ROLE_LABEL = {
@@ -186,7 +186,7 @@ export function AccountSettings({ role }: { role: AccountRole }) {
             <ChangePasswordForm client={client} />
           </section>
 
-          <LoginHistory className={cardClass} titleClass={titleClass} />
+          <LoginHistory className={cardClass} titleClass={titleClass} accentEmpty={isAdmin || role === 'reviewer'} />
         </div>
 
         {sideCards && (

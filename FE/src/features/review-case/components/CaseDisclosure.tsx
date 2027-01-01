@@ -22,9 +22,9 @@ export function CaseDisclosure({ title, children, id, className, defaultOpen = f
         className="text-fg-strong hover:text-accent-text flex min-h-8 w-full items-center justify-between gap-3 rounded-lg border-0 bg-transparent text-left font-sans text-base font-semibold focus-visible:!outline-none focus-visible:!shadow-none focus-visible:bg-accent-soft"
       >
         {title}
-        <ChevronDown size={18} aria-hidden="true" className={cn('text-accent-text shrink-0 transition-transform duration-300 motion-reduce:transition-none', open && 'rotate-180')} />
+        <ChevronDown size={18} aria-hidden="true" className={cn('text-accent-text shrink-0 motion-chevron', open && 'rotate-180')} />
       </button>
-      <div id={contentId} inert={!open} className={cn('grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none', open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
+      <div id={contentId} inert={!open} className={cn('grid motion-disclosure', open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0')}>
         <div className="min-h-0 overflow-hidden">{children}</div>
       </div>
     </section>

@@ -120,7 +120,7 @@ export function AppHeader({
                 if (next)
                   requestAnimationFrame(() => searchInput.current?.focus())
               }}
-              className="rounded-control text-text-muted hover:bg-surface-muted flex size-11 items-center justify-center xl:hidden"
+              className="rounded-control text-text-muted hover:bg-surface-muted focus-visible:outline-accent flex size-11 items-center justify-center xl:hidden"
             >
               <Search size={20} aria-hidden="true" />
             </button>
@@ -158,7 +158,7 @@ export function AppHeader({
           <label
             id={searchId}
             className={cn(
-              'bg-paper hover:border-border-control focus-within:border-accent focus-within:bg-paper order-3 col-span-2 min-h-11 min-w-0 items-center gap-2 rounded-lg border border-transparent px-3 transition-[border-color,background-color] xl:order-2 xl:col-span-1 xl:flex xl:min-h-10',
+              'bg-paper hover:border-border-control compound-field focus-within:border-accent focus-within:bg-paper order-3 col-span-2 min-h-11 min-w-0 items-center gap-2 rounded-lg border border-transparent px-3 transition-[border-color,background-color] xl:order-2 xl:col-span-1 xl:flex xl:min-h-10',
               searchOpen ? 'flex' : 'hidden'
             )}
           >
@@ -240,7 +240,7 @@ export function AppHeader({
             )}
           </label>
           {showResults && (
-            <div className="bg-paper border-border-subtle shadow-overlay rounded-overlay absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden border motion-safe:animate-[notification-enter_160ms_cubic-bezier(0.16,1,0.3,1)_both]">
+            <div className="bg-paper border-border-subtle shadow-overlay rounded-overlay absolute top-full right-0 left-0 z-50 mt-2 overflow-hidden border motion-popup-enter">
               <div className="text-fg-muted border-border-subtle border-b px-3 py-2 text-xs font-semibold">
                 {t('search.pages')}
               </div>

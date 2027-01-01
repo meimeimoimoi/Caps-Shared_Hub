@@ -66,15 +66,16 @@ export default function KnowledgeQueuePage() {
       (!source || document.source === source) &&
       (!warnings ||
         (warnings === 'warning'
-          ? document.parseWarnings > 0
-          : document.parseWarnings === 0))
+          ? document.parseWarnings > 0 || document.isIndirectTndnMatch
+          : document.parseWarnings === 0 && !document.isIndirectTndnMatch))
   )
   const sorting = useTableSort(filteredRows, {
     number: (document) => document.number,
     title: (document) => document.title,
     status: (document) => document.status ?? document.stage,
     version: (document) => document.version?.no,
-    warnings: (document) => document.parseWarnings,
+    warnings: (document) =>
+      document.parseWarnings + Number(!!document.isIndirectTndnMatch),
     effectiveAt: (document) => document.effectiveAt,
     queuedAt: (document) => document.queuedAt,
   })
@@ -235,7 +236,7 @@ export default function KnowledgeQueuePage() {
               onClick={clearFilters}
               aria-label="Xóa bộ lọc"
               title="Xóa bộ lọc"
-              className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-control inline-flex size-11 shrink-0 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="text-fg-muted action-hover focus-visible:outline-accent rounded-control inline-flex size-11 shrink-0 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <FilterX size={19} aria-hidden="true" />
             </button>

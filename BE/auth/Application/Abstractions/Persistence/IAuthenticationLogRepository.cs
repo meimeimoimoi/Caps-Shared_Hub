@@ -15,7 +15,10 @@ public interface IAuthenticationLogRepository
         DateTimeOffset? until,
         int page,
         int pageSize,
-        CancellationToken ct
+        string? search,
+        CancellationToken ct,
+        bool oldestFirst = false,
+        string? sortBy = null
     );
 
     /// <summary>The account's own entries since the given time, newest first.</summary>

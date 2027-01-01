@@ -320,8 +320,14 @@ export interface DocumentErasureRequest {
   copies: { versionId: string; status: ErasureCopyStatus }[]
 }
 
+export const getErasureAvailability = (signal: AbortSignal) =>
+  api.get<{ enabled: boolean }>('/api/v1/documents/erasure-enabled', { signal })
+
 const erasureUrl = (documentId: string) =>
   `/api/v1/documents/${documentId}/erasure`
+
+export const getDeletionEligibility = (documentId: string, signal: AbortSignal) =>
+  api.get<{ direct: boolean }>(`${erasureUrl(documentId)}/eligibility`, { signal })
 
 export const getDocumentErasure = (documentId: string, signal?: AbortSignal) =>
   api.get<DocumentErasureRequest>(erasureUrl(documentId), { signal })

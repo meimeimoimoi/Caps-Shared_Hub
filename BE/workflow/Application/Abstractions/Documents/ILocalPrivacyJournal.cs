@@ -12,7 +12,8 @@ public interface ILocalPrivacyJournal
         Guid actor,
         PrivacyPolicy.Proposal input,
         bool preview,
-        IReadOnlyList<PrivacyPolicy.Sample>? inventory = null
+        IReadOnlyList<PrivacyPolicy.Sample>? inventory = null,
+        bool confirm = false
     );
     PrivacyPolicy.Announcement[] Announcements();
     string? InventoryForReview(Guid actor, int id, int version);

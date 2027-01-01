@@ -38,6 +38,16 @@ const WordParagraph = Extension.create({
   addGlobalAttributes() {
     return [
       {
+        types: ['tableRow'],
+        attributes: {
+          signatures: {
+            default: false,
+            parseHTML: (el: HTMLElement) => el.classList.contains('legal-signatures'),
+            renderHTML: (attrs) => attrs.signatures ? { class: 'legal-signatures' } : {},
+          },
+        },
+      },
+      {
         types: ['heading', 'paragraph', 'listItem'],
         attributes: {
           wordFormat: {

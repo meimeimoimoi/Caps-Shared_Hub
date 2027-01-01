@@ -1,3 +1,4 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
@@ -13,7 +14,7 @@ import {
   DashboardSkeleton,
 } from '../../features/expert-dashboard/components/DashboardSectionState'
 import { Link, useLocation, useSearchParams, useNavigate } from 'react-router-dom'
-import { FilterX, ArrowRight, RefreshCw, Download, LoaderCircle } from 'lucide-react'
+import { FilterX, RefreshCw, Download, LoaderCircle } from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { downloadMyContractData } from '@/features/review-case/api/reviewCaseApi'
 import { isExpertDemo } from '@/lib/expert-data-source'
@@ -194,7 +195,7 @@ export default function ExpertCasesPage() {
               { value: 'OVERDUE', label: t('overdue') },
               { value: 'SOON', label: t('dueSoon') },
             ]} className="w-full sm:w-44 [&>span]:sr-only" />
-            {filtered && <button type="button" onClick={clearFilters} aria-label={t('clearFilter')} title={t('clearFilter')} className="grid size-11 shrink-0 place-items-center rounded-lg text-fg-muted hover:bg-accent-soft hover:text-accent-text"><FilterX size={19} aria-hidden="true" /></button>}
+            {filtered && <button type="button" onClick={clearFilters} aria-label={t('clearFilter')} title={t('clearFilter')} className="grid size-11 shrink-0 place-items-center rounded-lg text-fg-muted action-hover"><FilterX size={19} aria-hidden="true" /></button>}
           </ListToolbar>
             <>
               <div className={`ep-cases-table-wrapper shadow-none ${visibleItems.length > 0 ? 'rounded-b-none border-b-0' : ''}`}>
@@ -206,7 +207,7 @@ export default function ExpertCasesPage() {
                       <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort}>{t('status')}</SortableTh>
                       <SortableTh column="deadline" sort={sorting.sort} onSort={sorting.onSort}>{t('deadline')}</SortableTh>
                       <SortableTh column="warning" sort={sorting.sort} onSort={sorting.onSort}>{t('caseList.warning')}</SortableTh>
-                      <th scope="col">
+                      <th scope="col" className="text-right">
                         {t('caseList.actions')}
                       </th>
                     </tr>
@@ -256,7 +257,7 @@ export default function ExpertCasesPage() {
                             {isExpertDemo ? item.id : caseCode(item.id)}
                           </td>
                           <td className="ep-case-title whitespace-normal!" data-label={t('case')}>
-                            <Link to={`/expert/cases/${encodeURIComponent(item.id)}`} state={{ expertCaseReturnTo: pathname + search }} className="line-clamp-2 font-semibold hover:text-[var(--ep-accent-text)]! hover:underline underline-offset-4">
+                            <Link to={`/expert/cases/${encodeURIComponent(item.id)}`} state={{ expertCaseReturnTo: pathname + search }} className="line-clamp-2 font-semibold action-inline">
                               {item.title}
                             </Link>
                           </td>
@@ -283,18 +284,15 @@ export default function ExpertCasesPage() {
                           <td className="ep-case-warning" data-label={t('caseList.warning')}>
                             {level < 2 ? <span className={`inline-flex rounded-md px-2 py-1 text-xs font-medium whitespace-nowrap ${overdue ? 'bg-[var(--ep-danger-bg)] text-[var(--ep-danger)]' : 'bg-[var(--ep-warning-bg)] text-[var(--ep-warning)]'}`}>{t(overdue ? 'overdue' : 'dueSoon')}</span> : <span className="text-[var(--ep-muted)]">—</span>}
                           </td>
-                          <td className="ep-case-open">
-                            <Link
+                          <td className="ep-case-open text-right">
+                            <RowAction
+                              label={t('viewDetails')}
                               to={`/expert/cases/${encodeURIComponent(item.id)}`}
                               state={{ expertCaseReturnTo: pathname + search }}
                               aria-label={t('detailsFor', {
                                 title: item.title,
                               })}
-                              className="inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold whitespace-nowrap text-[var(--ep-accent-text)]! underline-offset-4 hover:underline"
-                            >
-                              {t('viewDetails')}
-                              <ArrowRight size={15} aria-hidden="true" />
-                            </Link>
+                            />
                           </td>
                         </tr>
                       )

@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import type { SchemaField } from '@/features/drafting/types'
 import { useTemplateFile } from '../hooks/useTemplates'
@@ -70,7 +71,7 @@ export function TemplateFormPreview({
                 >
                   <span>
                     {f.label}
-                    {f.required && <span className="text-danger"> *</span>}
+                    {f.required && <RequiredMark />}
                   </span>
                   <PreviewInput field={f} />
                   {f.hint && (

@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import {
   CircleAlert,
@@ -194,9 +195,7 @@ function DossierRow({
               {item.name}
               {required && (
                 <>
-                  <span className="text-danger ml-1" aria-hidden="true">
-                    *
-                  </span>
+                  <RequiredMark />
                   <span className="sr-only">
                     {t('request.dossier.required')}
                   </span>

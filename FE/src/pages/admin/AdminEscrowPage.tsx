@@ -1,3 +1,4 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { useSearchParams } from 'react-router-dom'
 import {
   ListSearchInput,
@@ -7,7 +8,7 @@ import {
 import { useCallback, useState } from 'react'
 import { useQueryClient, useIsFetching } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { ArrowRight, Download, FilterX, RefreshCw } from 'lucide-react'
+import { Download, FilterX, RefreshCw } from 'lucide-react'
 import { ESCROW_STATUS } from '@/lib/constants'
 import { formatVnd } from '@/lib/format-money'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -170,7 +171,7 @@ export default function AdminEscrowPage() {
                 }
                 disabled={fetching}
                 aria-busy={fetching}
-                className="btn btn-secondary min-w-32"
+                className={view === 'escrows' ? 'btn btn-secondary min-w-32' : 'btn btn-primary min-w-32'}
               >
                 <RefreshCw
                   size={16}
@@ -315,7 +316,7 @@ export default function AdminEscrowPage() {
                             )}
                           </SortableTh>
                         ))}
-                        <th scope="col">{t('escrow.col.status')}</th>
+                        <SortableTh column="status" sort={escrows.sort} onSort={escrows.onSort}>{t('escrow.col.status')}</SortableTh>
                         <th
                           scope="col"
                           className="bg-sunken sticky right-0 !text-right"
@@ -347,7 +348,7 @@ export default function AdminEscrowPage() {
                               return
                             escrows.select(e.caseId)
                           }}
-                          className="group border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t [&>td]:px-4 [&>td]:py-5"
+                          className="group border-border-subtle bg-paper data-row focus-within:bg-row-hover cursor-pointer border-t [&>td]:px-4 [&>td]:py-5"
                         >
                           <td>
                             <button
@@ -377,15 +378,11 @@ export default function AdminEscrowPage() {
                               status={statusMeta(e.status)}
                             />
                           </td>
-                          <td className="bg-paper sticky right-0 !pl-0 text-right group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
-                            <button
-                              type="button"
+                          <td className="bg-inherit sticky right-0 !pl-0 text-right">
+                            <RowAction
+                              label={t('escrow.view')}
                               onClick={() => escrows.select(e.caseId)}
-                              className="text-accent-text rounded-control hover:bg-accent-soft inline-flex items-center gap-2 py-2 pl-2 font-semibold whitespace-nowrap"
-                            >
-                              {t('escrow.view')}
-                              <ArrowRight size={16} aria-hidden="true" />
-                            </button>
+                            />
                           </td>
                         </tr>
                       ))}

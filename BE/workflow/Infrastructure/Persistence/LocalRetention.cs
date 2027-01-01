@@ -1,3 +1,4 @@
+using Caps.Common.Application;
 using Caps.Common.Domain;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.Abstractions.Documents;
@@ -9,23 +10,29 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Caps.Workflow.Infrastructure.Persistence;
 
-/// <summary>Only registered after the fixture database, loopback host and bucket are verified.</summary>
+/// <summary>Local maintenance for approved development databases and loopback storage.</summary>
 public sealed class LocalRetention(
     WorkflowDbContext db,
     ILocalPrivacyJournal policy,
     TimeProvider clock,
     S3ObjectStorage storage,
-    ID03SourcePreview sources,
-    LocalOfficialArchive archive,
+    ID03SourcePreview? sources = null,
+    LocalOfficialArchive? archive = null,
     IEnumerable<ITemporaryChatStore>? chatStores = null,
-    RetentionStart? retentionStart = null
+    RetentionStart? retentionStart = null,
+    IRealtimeNotifier? realtime = null
 ) : ILocalRetention
 {
+    private ID03SourcePreview Sources => sources ?? throw new InvalidOperationException("Settlement source unavailable.");
+    private LocalOfficialArchive Archive => archive ?? throw new InvalidOperationException("Official archive unavailable.");
+
     private sealed record Entry(Guid Id, string Kind, DateTimeOffset At, DateTimeOffset? Deadline);
 
     private sealed record QueueItem(Guid Id, string State);
 
-    private Task<int> RecordAsync(
+    private readonly HashSet<Guid> noticeOwners = [];
+
+    private async Task<int> RecordAsync(
         Guid id,
         string kind,
         Guid? owner,
@@ -34,7 +41,7 @@ public sealed class LocalRetention(
     )
     {
         var now = clock.GetUtcNow();
-        return db.Database.ExecuteSqlInterpolatedAsync(
+        var count = await db.Database.ExecuteSqlInterpolatedAsync(
             $"""
             INSERT INTO workspace.privacy_event_local(resource_id,kind,owner_id,occurred_at,deadline)
             VALUES ({id},{kind},{owner},{now},{deadline})
@@ -44,6 +51,9 @@ public sealed class LocalRetention(
             """,
             ct
         );
+        if (count > 0 && owner is Guid user && kind.EndsWith("-warning", StringComparison.Ordinal))
+            noticeOwners.Add(user);
+        return count;
     }
 
     public async Task<object> NoticesAsync(Guid userId, CancellationToken ct)
@@ -61,7 +71,15 @@ public sealed class LocalRetention(
             .ToListAsync(ct);
     }
 
-    public async Task<object> DashboardAsync(CancellationToken ct)
+    public Task<object> DashboardAsync(CancellationToken ct) =>
+        ReadDashboardAsync(db, clock, retentionStart, ct);
+
+    internal static async Task<object> ReadDashboardAsync(
+        WorkflowDbContext db,
+        TimeProvider clock,
+        RetentionStart? retentionStart,
+        CancellationToken ct
+    )
     {
         var events = await db
             .Database.SqlQuery<Entry>(
@@ -79,6 +97,11 @@ public sealed class LocalRetention(
                 """
             )
             .ToArrayAsync(ct);
+        var documentIds = requests.Select(row => row.Id).ToArray();
+        var titles = await db.Documents
+            .Where(document => documentIds.Contains(document.Id))
+            .Select(document => new { document.Id, document.Title })
+            .ToDictionaryAsync(document => document.Id, document => document.Title, ct);
         var queue = requests
             .Select(row =>
             {
@@ -88,6 +111,7 @@ public sealed class LocalRetention(
                 return new
                 {
                     row.Id,
+                    DocumentTitle = titles.GetValueOrDefault(row.Id),
                     request.RequestedAt,
                     request.IsComplete,
                     request.IsFullyComplete,
@@ -116,10 +140,15 @@ public sealed class LocalRetention(
         };
     }
 
-    public async Task SweepAsync(CancellationToken ct)
+    public Task SweepAsync(CancellationToken ct) => RunSweepAsync(false, ct);
+
+    public Task SweepSharedAsync(CancellationToken ct) => RunSweepAsync(true, ct);
+
+    private async Task RunSweepAsync(bool shared, CancellationToken ct)
     {
         var now = clock.GetUtcNow();
         var receipt = Guid.NewGuid();
+        noticeOwners.Clear();
         try
         {
             var start = retentionStart is null
@@ -128,14 +157,17 @@ public sealed class LocalRetention(
             // FIX-06 01/05: no draft or chat expires before the announced start date
             if (start <= now)
             {
-                await SweepChatsAsync(now, start.Value, ct);
+                await SweepChatsAsync(now, start.Value, shared, ct);
                 await SweepDraftsAsync(now, ct, startsAt: start);
             }
-            await ReviewArchiveAsync(now, ct);
-            var cutoff = now.AddDays(-90);
-            await db
-                .ChatAnswerReports.Where(r => r.ResolvedAt != null && r.ResolvedAt <= cutoff)
-                .ExecuteDeleteAsync(ct);
+            await ReviewArchiveAsync(now, shared, ct);
+            if (!shared)
+            {
+                var cutoff = now.AddDays(-90);
+                await db
+                    .ChatAnswerReports.Where(r => r.ResolvedAt != null && r.ResolvedAt <= cutoff)
+                    .ExecuteDeleteAsync(ct);
+            }
             await db.Database.ExecuteSqlInterpolatedAsync(
                 $"""
                 DELETE FROM workspace.privacy_event_local
@@ -156,6 +188,18 @@ public sealed class LocalRetention(
             await RecordAsync(receipt, "sweep-failed", null, null, ct);
             throw;
         }
+        finally
+        {
+            if (realtime != null && noticeOwners.Count > 0)
+            {
+                await realtime.ChangedAsync(
+                    "privacy.retention",
+                    noticeOwners,
+                    [],
+                    CancellationToken.None
+                );
+            }
+        }
     }
 
     public async Task<bool> WithinDownloadWindowAsync(Guid caseId, CancellationToken ct)
@@ -172,7 +216,7 @@ public sealed class LocalRetention(
         if (row.PaidAt is null)
             return false;
         return ArchiveWindow.CanDownload(
-            await sources.SettlementAsync(caseId, ct),
+            await Sources.SettlementAsync(caseId, ct),
             clock.GetUtcNow()
         );
     }
@@ -222,7 +266,7 @@ public sealed class LocalRetention(
         {
             throw Domain.Exceptions.WorkflowErrors.DocumentVersionNotFound(version.Id);
         }
-        var settled = await sources.SettlementAsync(caseId, ct);
+        var settled = await Sources.SettlementAsync(caseId, ct);
         var now = clock.GetUtcNow();
         if (
             settled is null
@@ -238,21 +282,24 @@ public sealed class LocalRetention(
                 $"""SELECT version_id AS "Value" FROM official_local.snapshot WHERE case_id={caseId}"""
             )
             .AnyAsync(ct);
-        if (!exists && !await archive.CaptureAsync(caseId, settled.Value, now, ct))
+        if (!exists && !await Archive.CaptureAsync(caseId, settled.Value, now, ct))
             throw Domain.Exceptions.WorkflowErrors.DocumentVersionNotFound(version.Id);
-        return (await archive.ReadAsync(version, owner, settled.Value, now, includeFile, ct)).File;
+        return (await Archive.ReadAsync(version, owner, settled.Value, now, includeFile, ct)).File;
     }
 
-    private async Task ReviewArchiveAsync(DateTimeOffset now, CancellationToken ct)
+    private async Task ReviewArchiveAsync(DateTimeOffset now, bool shared, CancellationToken ct)
     {
-        await db.Database.ExecuteSqlRawAsync(
-            """
-            CREATE TABLE IF NOT EXISTS workspace.dispute_appeal_local (
-             dispute_id uuid PRIMARY KEY, closed_at timestamptz NOT NULL, appeal_end timestamptz NOT NULL,
-             confirmed_at timestamptz NOT NULL, CHECK (appeal_end >= closed_at))
-            """,
-            ct
-        );
+        if (!shared)
+        {
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TABLE IF NOT EXISTS workspace.dispute_appeal_local (
+                 dispute_id uuid PRIMARY KEY, closed_at timestamptz NOT NULL, appeal_end timestamptz NOT NULL,
+                 confirmed_at timestamptz NOT NULL, CHECK (appeal_end >= closed_at))
+                """,
+                ct
+            );
+        }
         var closed = await db
             .ReviewCases.AsNoTracking()
             .Where(c => !ReviewCase.OpenStatuses.Contains(c.Status) && c.PaidAt != null)
@@ -271,11 +318,11 @@ public sealed class LocalRetention(
         foreach (var item in closed)
         {
             int Setting(string key) => policy.ReadSetting(key, item.CreatedAt);
-            var settled = await sources.SettlementAsync(item.Id, ct);
+            var settled = shared ? null : await Sources.SettlementAsync(item.Id, ct);
             var dates = ArchiveWindow.Evaluate(
                 item.CompletedAt ?? item.Last,
                 settled,
-                await DisputeEndAsync(item.Id, ct),
+                shared ? null : await DisputeEndAsync(db, item.Id, ct),
                 Setting("working"),
                 Setting("official"),
                 Setting("evidence")
@@ -292,6 +339,13 @@ public sealed class LocalRetention(
                 }
             }
             await Notice("working-warning", dates.Working, Setting("workingNotice"));
+            if (dates.Working <= now)
+            {
+                await RecordAsync(item.Id, "working-review", null, dates.Working, ct);
+            }
+            // The shared database has no isolated archive or settlement source.
+            if (shared)
+                continue;
             await Notice("archive-warning", dates.Download, Setting("officialNotice"));
             if (dates.Download is null || dates.Working is null)
             {
@@ -310,7 +364,7 @@ public sealed class LocalRetention(
                 && dates.Official > now
             )
             {
-                if (await archive.CaptureAsync(item.Id, anchor, now, ct))
+                if (await Archive.CaptureAsync(item.Id, anchor, now, ct))
                 {
                     await RecordAsync(item.Id, "archive-sealed", null, dates.Official, ct);
                     await ClearWarningAsync(item.Id, "archive-review", ct);
@@ -319,10 +373,6 @@ public sealed class LocalRetention(
                 {
                     await RecordAsync(item.Id, "archive-review", null, dates.Official, ct);
                 }
-            }
-            if (dates.Working <= now)
-            {
-                await RecordAsync(item.Id, "working-review", null, dates.Working, ct);
             }
             if (dates.Official <= now)
             {
@@ -370,6 +420,7 @@ public sealed class LocalRetention(
     private async Task SweepChatsAsync(
         DateTimeOffset now,
         DateTimeOffset start,
+        bool shared,
         CancellationToken ct
     )
     {
@@ -420,6 +471,18 @@ public sealed class LocalRetention(
             );
             if (due <= now)
             {
+                if (
+                    shared
+                    && await db.ChatAnswerReports.AnyAsync(
+                        report => report.ConversationId == chat.Id && report.ResolvedAt == null,
+                        ct
+                    )
+                )
+                {
+                    await RecordAsync(chat.Id, "chat-review", null, due, ct);
+                    await tx.CommitAsync(ct);
+                    continue;
+                }
                 await db
                     .AiUsages.Where(u => u.ConversationId == chat.Id)
                     .ExecuteUpdateAsync(
@@ -463,13 +526,22 @@ public sealed class LocalRetention(
         }
     }
 
-    private Task<int> ClearWarningAsync(Guid id, string kind, CancellationToken ct) =>
-        db.Database.ExecuteSqlInterpolatedAsync(
-            $"DELETE FROM workspace.privacy_event_local WHERE resource_id={id} AND kind={kind}",
-            ct
-        );
+    private async Task ClearWarningAsync(Guid id, string kind, CancellationToken ct)
+    {
+        var owners = await db
+            .Database.SqlQuery<Guid?>(
+                $"DELETE FROM workspace.privacy_event_local WHERE resource_id={id} AND kind={kind} RETURNING owner_id AS \"Value\""
+            )
+            .ToListAsync(ct);
+        foreach (var owner in owners.OfType<Guid>())
+            noticeOwners.Add(owner);
+    }
 
-    private async Task<DateTimeOffset?> DisputeEndAsync(Guid caseId, CancellationToken ct) =>
+    private static async Task<DateTimeOffset?> DisputeEndAsync(
+        WorkflowDbContext db,
+        Guid caseId,
+        CancellationToken ct
+    ) =>
         ArchiveWindow.LastClosure(
             await db
                 .ReviewDisputes.AsNoTracking()
@@ -478,7 +550,14 @@ public sealed class LocalRetention(
                 .ToListAsync(ct)
         );
 
-    public async Task<IReadOnlyList<PrivacyPolicy.Sample>> InventoryAsync(
+    public Task<IReadOnlyList<PrivacyPolicy.Sample>> InventoryAsync(string key, CancellationToken ct) =>
+        ReadInventoryAsync(db, clock, retentionStart, sources, key, ct);
+
+    internal static async Task<IReadOnlyList<PrivacyPolicy.Sample>> ReadInventoryAsync(
+        WorkflowDbContext db,
+        TimeProvider clock,
+        RetentionStart? retentionStart,
+        ID03SourcePreview? sources,
         string key,
         CancellationToken ct
     )
@@ -555,10 +634,12 @@ public sealed class LocalRetention(
             foreach (var item in cases)
             {
                 var closed = item.CompletedAt ?? item.Last;
-                var anchor = key == "working" ? closed : await sources.SettlementAsync(item.Id, ct);
+                var anchor = key == "working"
+                    ? closed
+                    : await (sources ?? throw new InvalidOperationException()).SettlementAsync(item.Id, ct);
                 if (key == "evidence" && anchor is { } settledAt)
                 {
-                    var ended = await DisputeEndAsync(item.Id, ct);
+                    var ended = await DisputeEndAsync(db, item.Id, ct);
                     anchor =
                         ended > settledAt ? ended
                         : ended is null ? null

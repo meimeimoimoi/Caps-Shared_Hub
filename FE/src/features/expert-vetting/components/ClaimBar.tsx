@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Clock3, Hand, LockKeyhole, Undo2, UserRound } from 'lucide-react'
+import { CircleAlert, Clock3, Hand, LockKeyhole, Undo2, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/actions/button'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -55,7 +55,7 @@ export function ClaimBar({
 
   if (!current) {
     return (
-      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3', className)}>
+      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3', className)}>
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-muted text-text-muted"><Hand size={17} aria-hidden="true" /></span>
         <div className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
           {t('claim.free')}
@@ -72,7 +72,7 @@ export function ClaimBar({
 
   if (current.heldByMe) {
     return (
-      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-4 rounded-xl border px-4 py-3', className)}>
+      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-4 rounded-2xl border px-4 py-3', className)}>
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-text"><UserRound size={17} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-text-strong">{t('claim.mine')}{help}</div>
@@ -80,18 +80,50 @@ export function ClaimBar({
         </div>
         {confirmRelease ? (
           <Modal
-            title={t('claim.releaseConfirm')}
+            title={
+              <span className="flex items-center gap-3 font-sans text-lg font-semibold leading-snug">
+                <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-xl">
+                  <Undo2 size={20} aria-hidden />
+                </span>
+                {t('claim.releaseConfirm')}
+              </span>
+            }
             onClose={() => setConfirmRelease(false)}
             preventClose={pending}
             size="md"
-            bodyClassName="[&_h2]:font-sans [&_h2]:text-xl"
-            footer={<>
-              <button type="button" className="btn btn-secondary" disabled={pending} onClick={() => setConfirmRelease(false)}>{t('claim.releaseCancel')}</button>
-              <button type="button" className="btn btn-primary" disabled={pending} onClick={() => { if (pending) return; setConfirmRelease(false); onRelease() }}><Undo2 size={16} aria-hidden="true" />{t('claim.release')}</button>
-            </>}
+            footer={
+              <div className="flex w-full flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  disabled={pending}
+                  onClick={() => setConfirmRelease(false)}
+                >
+                  {t('claim.releaseCancel')}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={pending}
+                  onClick={() => {
+                    if (pending) return
+                    setConfirmRelease(false)
+                    onRelease()
+                  }}
+                >
+                  {t('claim.release')}
+                </button>
+              </div>
+            }
           >
-            <p className="!mt-5 !mb-3 text-sm leading-relaxed text-text-strong">{t('claim.releaseNext')}</p>
-            <div className="mb-1 rounded-lg bg-warning/10 px-4 py-3 text-sm leading-relaxed text-warning">{t('claim.releaseUnsaved')}</div>
+            <p className="mt-3 text-sm leading-relaxed text-text-muted">{t('claim.releaseNext')}</p>
+            <div className="mt-4 flex items-start gap-3 rounded-xl border border-warning/20 bg-warning/5 p-4 text-sm leading-relaxed">
+              <CircleAlert size={18} aria-hidden className="text-warning mt-0.5 shrink-0" />
+              <div className="grid gap-1">
+                <strong className="text-text-strong font-semibold">{t('claim.releaseUnsaved')}</strong>
+                <span className="text-text-muted">{t('claim.releaseSaved')}</span>
+              </div>
+            </div>
           </Modal>
         ) : (
           <Button size="sm" variant="ghost" disabled={pending} onClick={() => setConfirmRelease(true)}>
@@ -104,7 +136,7 @@ export function ClaimBar({
   }
 
   return (
-    <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3', className)}>
+    <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3', className)}>
       <LockKeyhole size={16} aria-hidden="true" className="text-text-muted shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="text-text-strong flex flex-wrap items-center gap-1.5 text-sm font-medium">{t('claim.heldBy', { holder: current.holderEmail ?? t('claim.someone') })}{help}</div>

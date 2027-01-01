@@ -83,7 +83,7 @@ export function NotificationBell({
             <button
               type="button"
               onClick={() => markRead(notifications, true)}
-              className="text-accent-text text-caption font-semibold underline-offset-4 hover:underline"
+              className="text-accent-text text-caption font-semibold action-compact"
             >
               Đánh dấu đã đọc tất cả
             </button>
@@ -94,7 +94,7 @@ export function NotificationBell({
             {notifications.map((n) => {
               const isRead = isReadItem(n)
               return (
-                <li key={n.id} className="flex items-stretch">
+                <li key={n.id} className="data-row flex items-stretch">
                   {n.to ? <Link
                     to={n.to}
                     onClick={() => {
@@ -102,7 +102,7 @@ export function NotificationBell({
                       document.getElementById(id)?.hidePopover()
                     }}
                     className={cn(
-                      'hover:bg-desk-2 flex min-w-0 flex-1 gap-2 px-4 py-3 text-sm no-underline',
+                      'flex min-w-0 flex-1 gap-2 px-4 py-3 text-sm no-underline',
                       isRead ? 'text-fg-muted' : 'text-fg-strong'
                     )}
                   >

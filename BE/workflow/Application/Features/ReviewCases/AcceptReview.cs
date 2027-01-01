@@ -20,7 +20,8 @@ public sealed class AcceptReviewHandler(
     IReviewCaseEvents events,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    WorkCalendar? calendar = null
+    WorkCalendar? calendar = null,
+    IRealtimeNotifier? realtime = null
 ) : ICommandHandler<AcceptReviewCommand, ReviewCaseResponse>
 {
     public async Task<ReviewCaseResponse> HandleAsync(
@@ -61,6 +62,14 @@ public sealed class AcceptReviewHandler(
         {
             await GiveBackAsync(reviewCase);
             throw;
+        }
+        if (
+            realtime != null
+            && reviewCase.AgreedContractVersion != null
+            && reviewCase.ExpertContractVersion != null
+        )
+        {
+            await realtime.ChangedAsync("legal.review-cases", [], [Permission.UserManage], ct);
         }
         if (freeSlots == 0)
         {

@@ -1,3 +1,5 @@
+import { useTableSort } from '@/hooks/useTableSort'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useQueryClient, useIsFetching } from '@tanstack/react-query'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Link } from 'react-router-dom'
@@ -19,7 +21,7 @@ import { HelpTip } from '@/components/ui/feedback/help-tip'
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap'
 const rowCls =
-  'border-border-subtle hover:bg-sunken/50 border-t transition-colors [&>td:first-child]:min-w-48 [&>td]:px-4 [&>td]:py-4'
+  'border-border-subtle data-row border-t [&>td:first-child]:min-w-48 [&>td]:px-4 [&>td]:py-4'
 
 /**
  * Read-only pricing overview. The shared range lives on the expert policy page, the platform's cut on the
@@ -52,6 +54,19 @@ export default function AdminPricingPage() {
     }))
   )
 
+  const services = useTableSort(data?.services ?? [], {
+    service: (row) => row.serviceName,
+    platform: (row) => row.platformPercent,
+    accepting: (row) => row.expertsAccepting,
+    outside: (row) => row.outsideRange,
+  })
+  const experts = useTableSort(outside, {
+    expert: (row) => row.name,
+    service: (row) => row.serviceName,
+    fee: (row) => row.fee,
+    position: (row) => Number(row.below),
+  })
+
   return (
     <AdminLayout {...nav} section="pricing" breadcrumb={t('pricing.title')}>
       <PageHeader
@@ -71,7 +86,7 @@ export default function AdminPricingPage() {
                   ),
               })
             }
-            className="btn btn-secondary"
+            className="btn btn-primary"
           >
             <RefreshCw
               size={16}
@@ -173,23 +188,15 @@ export default function AdminPricingPage() {
                 </caption>
                 <thead>
                   <tr className={headCls}>
-                    <th scope="col" className="text-left">
-                      {t('pricing.overview.col.service')}
-                    </th>
-                    <th scope="col" className="text-right">
-                      {t('pricing.overview.col.platform')}
-                    </th>
+                    <SortableTh column="service" sort={services.sort} onSort={services.onSort} className="text-left">{t('pricing.overview.col.service')}</SortableTh>
+                    <SortableTh column="platform" sort={services.sort} onSort={services.onSort} className="text-right">{t('pricing.overview.col.platform')}</SortableTh>
 
-                    <th scope="col" className="text-right">
-                      {t('pricing.overview.col.accepting')}
-                    </th>
-                    <th scope="col" className="text-right">
-                      {t('pricing.overview.col.outside')}
-                    </th>
+                    <SortableTh column="accepting" sort={services.sort} onSort={services.onSort} className="text-right">{t('pricing.overview.col.accepting')}</SortableTh>
+                    <SortableTh column="outside" sort={services.sort} onSort={services.onSort} className="text-right">{t('pricing.overview.col.outside')}</SortableTh>
                   </tr>
                 </thead>
                 <tbody>
-                  {data.services.map((service) => (
+                  {services.rows.map((service) => (
                     <tr key={service.serviceCode} className={rowCls}>
                       <td className="text-fg-strong font-semibold">
                         {service.serviceName}
@@ -262,22 +269,14 @@ export default function AdminPricingPage() {
                 </caption>
                 <thead>
                   <tr className={headCls}>
-                    <th scope="col" className="text-left">
-                      {t('pricing.overview.outsideCol.expert')}
-                    </th>
-                    <th scope="col" className="text-left">
-                      {t('pricing.overview.outsideCol.service')}
-                    </th>
-                    <th scope="col" className="text-right">
-                      {t('pricing.overview.outsideCol.fee')}
-                    </th>
-                    <th scope="col" className="text-left">
-                      {t('pricing.overview.outsideCol.position')}
-                    </th>
+                    <SortableTh column="expert" sort={experts.sort} onSort={experts.onSort} className="text-left">{t('pricing.overview.outsideCol.expert')}</SortableTh>
+                    <SortableTh column="service" sort={experts.sort} onSort={experts.onSort} className="text-left">{t('pricing.overview.outsideCol.service')}</SortableTh>
+                    <SortableTh column="fee" sort={experts.sort} onSort={experts.onSort} className="text-right">{t('pricing.overview.outsideCol.fee')}</SortableTh>
+                    <SortableTh column="position" sort={experts.sort} onSort={experts.onSort} className="text-left">{t('pricing.overview.outsideCol.position')}</SortableTh>
                   </tr>
                 </thead>
                 <tbody>
-                  {outside.map((expert) => (
+                  {experts.rows.map((expert) => (
                     <tr
                       key={`${expert.serviceName}-${expert.id}`}
                       className={rowCls}
@@ -313,14 +312,14 @@ export default function AdminPricingPage() {
           <div className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm">
             <Link
               to="/admin/platform-fees"
-              className="text-accent-text inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline"
+              className="text-accent-text inline-flex items-center gap-1 font-semibold action-compact"
             >
               {t('pricing.overview.platformManage')}
               <ArrowUpRight size={14} aria-hidden="true" />
             </Link>
             <Link
               to="/admin/experts"
-              className="text-accent-text inline-flex items-center gap-1 font-semibold underline-offset-4 hover:underline"
+              className="text-accent-text inline-flex items-center gap-1 font-semibold action-compact"
             >
               {t('pricing.overview.expertsManage')}
               <ArrowUpRight size={14} aria-hidden="true" />

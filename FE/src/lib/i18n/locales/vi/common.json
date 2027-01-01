@@ -129,6 +129,8 @@
     "knowledge": "Tìm số hiệu hoặc tên văn bản"
   },
   "notifications": {
+    "caseUnread_one": "{{code}} · {{count}} tin nhắn chưa đọc",
+    "caseUnread_other": "{{code}} · {{count}} tin nhắn chưa đọc",
     "sensitiveDownloadAlert": "Một tài khoản vừa tải tệp gốc của ít nhất 5 hồ sơ khác nhau trong 10 phút.",
     "sensitiveDownloadAlertSummary": "Tài khoản {{account}} đã tải tệp gốc của {{count}} hồ sơ trong 10 phút, tính đến {{at}}.",
     "sensitiveDownloadAlertUnknownAccount": "chưa rõ tên",

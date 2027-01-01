@@ -1,8 +1,11 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { ChevronDown, CircleCheck, CircleX, LogOut } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
+import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { api } from '@/lib/api-client'
 
 type Entry = {
@@ -17,9 +20,11 @@ type Entry = {
 export function LoginHistory({
   className,
   titleClass,
+  accentEmpty = false,
 }: {
   className?: string
   titleClass?: string
+  accentEmpty?: boolean
 }) {
   const { t, i18n } = useTranslation('auth')
   const [open, setOpen] = useState(false)
@@ -28,6 +33,10 @@ export function LoginHistory({
     gcTime: 0,
     queryFn: async () =>
       (await api.get<{ data: Entry[] }>('/api/v1/users/me/login-history')).data,
+  })
+  const sorted = useTableSort(history.data ?? [], {
+    time: (entry) => Date.parse(entry.occurredAt),
+    activity: (entry) => entry.eventType,
   })
   const label = (group: 'events' | 'methods', code: string) =>
     t(`loginHistory.${group}.${code}` as never, {
@@ -50,7 +59,7 @@ export function LoginHistory({
             <ChevronDown
               aria-hidden
               size={20}
-              className={`text-fg-muted group-hover:text-accent pointer-events-none transition-transform duration-300 ease-out motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+              className={`text-fg-muted group-hover:text-accent pointer-events-none motion-chevron ${open ? 'rotate-180' : ''}`}
             />
           </button>
         </h2>
@@ -63,7 +72,7 @@ export function LoginHistory({
       <div
         id="login-history-panel"
         inert={!open}
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+        className={`grid motion-disclosure ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
       >
         <div className="@container min-h-0 overflow-hidden">
           {history.isPending && (
@@ -76,29 +85,31 @@ export function LoginHistory({
               {t('loginHistory.unavailable')}
             </p>
           )}
-          {history.data?.length === 0 && (
+          {history.data?.length === 0 && (accentEmpty ? (
+            <EmptyState appearance="accent" title={t('loginHistory.empty')} />
+          ) : (
             <p className="text-fg-muted mt-3 text-sm">
               {t('loginHistory.empty')}
             </p>
-          )}
+          ))}
           {!!history.data?.length && (
-            <div className="border-border-subtle mt-4 max-h-96 overflow-y-auto rounded-xl border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="border-border-subtle mt-4 max-h-96 overflow-y-auto rounded-2xl border [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <table
                 className="block w-full text-left text-sm @min-[620px]:table"
                 aria-labelledby="account-login-history"
               >
                 <thead className="sr-only @min-[620px]:not-sr-only @min-[620px]:sticky @min-[620px]:top-0">
                   <tr className="text-fg-muted bg-stone-100 dark:bg-stone-900 [&>th]:px-4 [&>th]:py-3 [&>th]:font-medium">
-                    <th scope="col">{t('loginHistory.activity')}</th>
+                    <SortableTh column="activity" {...sorted}>{t('loginHistory.activity')}</SortableTh>
                     <th scope="col">{t('loginHistory.method')}</th>
-                    <th scope="col">{t('loginHistory.time')}</th>
+                    <SortableTh column="time" {...sorted}>{t('loginHistory.time')}</SortableTh>
                     <th scope="col" className="text-right">
                       IP
                     </th>
                   </tr>
                 </thead>
                 <tbody className="divide-border-subtle block divide-y @min-[620px]:table-row-group">
-                  {history.data.map((entry) => {
+                  {sorted.rows.map((entry) => {
                     const failed =
                       entry.result === 'FAILURE' ||
                       entry.eventType === 'LOGIN_FAILED'
@@ -113,7 +124,7 @@ export function LoginHistory({
                     return (
                       <tr
                         key={`${entry.occurredAt}-${entry.eventType}`}
-                        className="grid grid-cols-[1fr_auto] items-center gap-2 p-3 transition-colors hover:bg-stone-500/5 @min-[620px]:table-row @min-[620px]:[&>td]:px-4 @min-[620px]:[&>td]:py-3"
+                        className="grid grid-cols-[1fr_auto] items-center gap-2 p-3 data-row @min-[620px]:table-row @min-[620px]:[&>td]:px-4 @min-[620px]:[&>td]:py-3"
                       >
                         <td>
                           <span

@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Eye, FileImage, Loader2 } from 'lucide-react'
@@ -88,7 +89,7 @@ export function IdentityImages({
                   type="button"
                   disabled={opening !== null}
                   onClick={() => void open(image, label)}
-                  className="text-text-strong hover:bg-accent-soft inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 font-medium focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
+                  className="text-text-strong action-hover inline-flex min-h-11 items-center gap-1.5 rounded-md px-2 font-medium focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
                 >
                   {opening === image.id ? (
                     <Loader2
@@ -106,11 +107,7 @@ export function IdentityImages({
           })}
         </ul>
       )}
-      {error && (
-        <p role="alert" className="text-danger mt-2 text-sm">
-          {error}
-        </p>
-      )}
+      {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
       {view && (
         <Modal size="xl" title={view.label} onClose={() => setView(null)}>
           {/* No download link, no context menu or drag: the image is for this screen only */}

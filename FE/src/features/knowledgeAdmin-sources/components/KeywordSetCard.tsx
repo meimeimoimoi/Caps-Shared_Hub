@@ -37,7 +37,7 @@ export function KeywordSetCard({
         <Link
           to="/knowledge/sources/keywords"
           aria-label="Chỉnh sửa bộ từ khóa"
-          className="text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="text-accent-text action-hover focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <Pencil size={16} aria-hidden="true" />
           Chỉnh sửa

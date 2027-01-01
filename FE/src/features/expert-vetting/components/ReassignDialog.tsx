@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { ArrowRight, LoaderCircle, RefreshCw, UserRound } from 'lucide-react'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { useState } from 'react'
@@ -153,7 +154,7 @@ export function ReassignDialog({
           ) : null}
         </div>
         <label className="flex flex-col gap-2 text-sm font-semibold">
-          {t('admin:assignments.dialog.reason')}
+          <span>{t('admin:assignments.dialog.reason')}<RequiredMark /></span>
           <textarea
             rows={4}
             disabled={submitting}

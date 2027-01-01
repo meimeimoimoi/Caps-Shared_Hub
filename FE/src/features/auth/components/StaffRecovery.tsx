@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery } from '@tanstack/react-query'
@@ -186,7 +187,7 @@ export function StaffRecovery() {
     <section className="border-border-subtle @container grid min-w-0 gap-3 border-t pt-4 text-sm">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3 className="text-base font-semibold">{t('pendingStaff')}</h3>
-        <label className="border-border bg-paper focus-within:border-accent focus-within:ring-accent/15 flex w-full items-center gap-2 rounded-lg border px-3 focus-within:ring-2 @2xl:w-80">
+        <label className="border-border bg-paper compound-field focus-within:border-accent focus-within:ring-accent/15 flex w-full items-center gap-2 rounded-lg border px-3 focus-within:ring-2 @2xl:w-80">
           <Search size={17} className="text-fg-muted" />
           <input
             type="search"
@@ -207,7 +208,7 @@ export function StaffRecovery() {
           {t(review.variables.approve ? 'submitted' : 'declined')}
         </div>
       )}
-      {review.isError && <p role="alert">{t('actionFailed')}</p>}
+      {review.isError && <Toast message={{ tone: 'error', text: t('actionFailed') }} onDone={() => review.reset()} />}
       {list.isError ? (
         <button
           type="button"
@@ -224,7 +225,7 @@ export function StaffRecovery() {
           {t(term ? 'noMatch' : 'noPending')}
         </div>
       ) : (
-        <div className="border-border-subtle divide-border-subtle min-w-0 divide-y overflow-hidden rounded-xl border">
+        <div className="border-border-subtle divide-border-subtle min-w-0 divide-y overflow-hidden rounded-2xl border">
           <div className="bg-sunken text-fg-muted hidden grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_17rem] gap-5 px-4 py-2.5 font-medium @4xl:grid">
             <span>{t('requester')}</span>
             <span>{t('reasonTitle')}</span>
@@ -233,7 +234,7 @@ export function StaffRecovery() {
           {rows.map((person) => (
             <article
               key={person.requestId}
-              className="hover:bg-sunken/50 grid min-w-0 items-center gap-4 p-4 transition-colors @2xl:grid-cols-2 @4xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_17rem] @4xl:gap-5"
+              className="data-row grid min-w-0 items-center gap-4 p-4 @2xl:grid-cols-2 @4xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)_17rem] @4xl:gap-5"
             >
               <div className="flex min-w-0 items-center gap-3">
                 <span

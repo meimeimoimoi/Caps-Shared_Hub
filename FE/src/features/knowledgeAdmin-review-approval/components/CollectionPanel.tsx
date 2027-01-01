@@ -1,17 +1,11 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  FilterX,
-  ArrowRight,
-  Clock3,
-  LoaderCircle,
-  RefreshCw,
-  Trash2,
-} from 'lucide-react'
+import { FilterX, Clock3, LoaderCircle, RefreshCw, Trash2 } from 'lucide-react'
 import { Toast } from '@/components/ui/feedback/toast'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -301,7 +295,7 @@ export function CollectionPanel({
             onClick={clearFilters}
             aria-label="Xóa bộ lọc"
             title="Xóa bộ lọc"
-            className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+            className="text-fg-muted action-hover focus-visible:outline-accent inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
           >
             <FilterX size={16} aria-hidden="true" /> Xóa bộ lọc
           </button>
@@ -451,7 +445,7 @@ export function CollectionPanel({
                       )
                     )
                   }
-                  className="group border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-4"
+                  className="group border-border-subtle bg-paper data-row focus-within:bg-row-hover cursor-pointer border-t [&>td]:px-4 [&>td]:py-4"
                 >
                   <td className="min-w-0">
                     <div
@@ -486,23 +480,19 @@ export function CollectionPanel({
                       className="text-xs"
                     />
                   </td>
-                  <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap transition-colors group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
-                    <Link
+                  <td className="bg-inherit sticky right-0 z-10 text-right whitespace-nowrap">
+                    <RowAction
+                      label="Xem chi tiết"
                       to={`/knowledge/collection/${d.knowledgeDocumentId}${preview ? '?preview=1' : ''}`}
                       aria-label={`Xem chi tiết ${collectionLabel(d)}`}
-                      className="text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center gap-2 px-3 font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                    >
-                      Xem chi tiết <ArrowRight size={16} aria-hidden="true" />
-                    </Link>
+                    />
                     {!preview && !d.status && (
-                      <button
-                        type="button"
+                      <RowAction
+                        label="Xóa văn bản"
+                        icon={Trash2}
                         onClick={() => setDeleting(d)}
                         aria-label={`Xóa ${collectionLabel(d)}`}
-                        className="text-fg-muted hover:text-danger hover:bg-danger/10 focus-visible:outline-accent rounded-control inline-flex size-11 items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2"
-                      >
-                        <Trash2 size={16} aria-hidden="true" />
-                      </button>
+                      />
                     )}
                   </td>
                 </tr>

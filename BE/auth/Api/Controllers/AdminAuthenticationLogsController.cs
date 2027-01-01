@@ -21,7 +21,7 @@ public sealed class AdminAuthenticationLogsController(ICurrentUser currentUser) 
 
     /// <summary>Lists entries, newest first, with masked addresses.</summary>
     /// <remarks>
-    /// Every filter is optional: userId, eventType (LOGIN_SUCCEEDED, LOGIN_FAILED, LOGOUT, SESSION_REVOKED),
+    /// Every filter is optional: userId, search (partial name or email), eventType,
     /// from (inclusive) and to (exclusive). Addresses keep only their first half; source ports, session
     /// references and trace ids are not returned. page starts at 1; pageSize defaults to 20 and is at most 100.
     /// </remarks>
@@ -40,13 +40,20 @@ public sealed class AdminAuthenticationLogsController(ICurrentUser currentUser) 
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
-        [FromQuery, Range(1, 100)] int pageSize = 20
+        [FromQuery, Range(1, 100)] int pageSize = 20,
+        [FromQuery, MaxLength(256)] string? search = null,
+        [FromQuery] bool oldestFirst = false,
+        [FromQuery, MaxLength(16)] string? sortBy = null
     )
     {
         if (from >= to || (long)(page - 1) * pageSize > int.MaxValue)
             return BadRequest();
+        if (sortBy is not (null or "time" or "name" or "email"))
+            return BadRequest();
+        if (sortBy is ("name" or "email") && !User.HasClaim("permission", Permission.UserManage.ToString()))
+            return Forbid();
         var entries = await handler.HandleAsync(
-            new(userId, eventType, from, to, page, pageSize),
+            new(userId, eventType, from, to, page, pageSize, search?.Trim(), oldestFirst, sortBy),
             ct
         );
         return Ok(ApiResponse<AuthenticationLogPageResponse>.Ok(entries));

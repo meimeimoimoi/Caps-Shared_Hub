@@ -1,7 +1,7 @@
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import {
-  RotateCcw,
+  FilterX,
   Search,
   SearchX,
   RefreshCw,
@@ -9,39 +9,42 @@ import {
   LoaderCircle,
 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { formControlClassName } from '@/components/ui/forms/form-control'
-import { cn } from '@/lib/utils'
+import type { ReactNode } from 'react'
 
-export const logInput = cn(
-  formControlClassName,
-  'h-11 min-w-0 rounded-lg text-sm outline-none'
-)
 export const logField = 'grid min-w-0 grid-cols-1 gap-2 text-sm font-semibold'
-export const logFilters =
-  'paper mb-5 grid items-end gap-4 p-5 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-[1fr_1.2fr_1fr_1fr_1fr_auto]'
 export const logTable =
-  'w-full text-left text-sm [&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold [&_thead]:bg-sunken [&_thead]:text-fg-muted [&_td]:px-4 [&_td]:py-4 [&_td]:wrap-anywhere [&_td:first-child]:whitespace-nowrap [&_tbody_tr]:border-b [&_tbody_tr]:border-border-subtle [&_tbody_tr]:transition-colors [&_tbody_tr:hover]:bg-sunken'
+  'w-full text-left text-sm [&_th]:whitespace-nowrap [&_th]:px-4 [&_th]:py-3 [&_th]:font-semibold [&_thead]:bg-sunken [&_thead]:border-b [&_thead]:border-border-subtle [&_thead]:text-fg-muted [&_td]:px-4 [&_td]:py-4 [&_td]:wrap-anywhere [&_td:first-child]:whitespace-nowrap [&_tbody_tr]:border-b [&_tbody_tr]:border-border-subtle [&_tbody_tr]:data-row'
 
-export function LogSearch({ disabled }: { disabled?: boolean }) {
+export function LogToolbar({
+  children,
+  active,
+  onReset,
+  activity = false,
+}: {
+  children: ReactNode
+  active: boolean
+  onReset: () => void
+  activity?: boolean
+}) {
   const { t } = useTranslation('admin')
+  const columns = activity
+    ? '@min-[72rem]:grid-cols-[1.3fr_0.95fr_1.3fr_1fr_1fr_2.75rem]'
+    : '@min-[64rem]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_2.75rem]'
   return (
-    <div className="flex gap-2">
-      <button
-        type="reset"
-        title={t('systemLog.reset')}
-        aria-label={t('systemLog.reset')}
-        className="btn border-border-subtle hover:bg-sunken h-11 border"
-      >
-        <RotateCcw size={17} />
-      </button>
-      <button
-        type="submit"
-        disabled={disabled}
-        className="btn btn-primary btn-press h-11"
-      >
-        <Search size={18} />
-        {t('sensitiveAudit.search')}
-      </button>
+    <div className="@container mb-5">
+      <div className={`grid items-end gap-3 @xl:grid-cols-2 ${columns}`}>
+        {children}
+        <button
+          disabled={!active}
+          type="button"
+          title={t('systemLog.reset')}
+          aria-label={t('systemLog.reset')}
+          className="bg-paper border-border-control text-fg-muted action-hover focus-visible:ring-accent inline-flex size-11 cursor-pointer items-center justify-center justify-self-end rounded-lg border transition-colors focus-visible:ring-2 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:cursor-default disabled:opacity-40"
+          onClick={onReset}
+        >
+          <FilterX size={19} aria-hidden="true" />
+        </button>
+      </div>
     </div>
   )
 }

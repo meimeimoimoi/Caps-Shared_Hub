@@ -1,6 +1,6 @@
 import { useLayoutEffect, type RefObject } from 'react'
 import { animateElement } from './animate'
-import { motionFrames, motionTokens, type MotionPreset } from './tokens'
+import { motionDuration, motionFrames, motionTokens, type MotionPreset } from './tokens'
 import { useReducedMotion } from './use-motion'
 
 /** Native showModal/close and focus trapping remain owned by the browser. */
@@ -19,8 +19,8 @@ export function useDialogMotion(
         ? animateElement(dialog, motionFrames(preset, reduced), {
             duration: reduced
               ? motionTokens.duration.reduced
-              : motionTokens.duration.panel,
-            easing: motionTokens.easing.enter,
+              : motionDuration(preset),
+            easing: motionTokens.easing.popup,
           })
         : undefined
     }

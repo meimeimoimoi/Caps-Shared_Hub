@@ -2,6 +2,7 @@ using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Application.DTOs.Responses;
 using Caps.Expert.Domain.Applications;
 using Caps.Expert.Domain.Profiles;
+using Caps.Expert.Domain.Reviews;
 
 namespace Caps.Expert.Application.Common;
 
@@ -42,6 +43,14 @@ public sealed class ApplicationDescriber(
         );
         var eligibilityPolicy = await policies.GetEligibilityAsync(ct);
         var work = await policies.GetReviewWorkAsync(ct);
+        // Gate 1 deadline for the information asked for (2026-12-26); past it the reviewer may conclude
+        var supplementDueAt = application.NeedsInformation
+            ? InformationRequestRules.SupplementDueAt(
+                history.Select(x => (x.FromStatus, x.ToStatus, x.CreatedAt)),
+                ExpertApplicationStatus.NeedMoreInformation,
+                work.SupplementDays
+            )
+            : null;
         var verified = applicant.EmailVerified;
         var maxFiles = ApplicationRules.MaxFilesPerApplication;
         return new(
@@ -54,7 +63,7 @@ public sealed class ApplicationDescriber(
             application.CreatedAt,
             application.UpdatedAt,
             new(
-                profile.DisplayName ?? applicant.DefaultName,
+                profile.DisplayName,
                 applicant.Email,
                 profile.Phone,
                 profile.BirthDate,
@@ -113,7 +122,10 @@ public sealed class ApplicationDescriber(
                 history.Select(x => (x.FromStatus, x.ToStatus)),
                 work.MaxInformationRequests,
                 ExpertApplicationStatus.NeedMoreInformation
-            ),
+            ) with
+            {
+                SupplementDueAt = supplementDueAt,
+            },
             identity.Select(IdentityResponses.Of).ToArray()
         );
     }

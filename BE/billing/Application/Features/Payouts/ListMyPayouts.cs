@@ -33,7 +33,7 @@ public sealed class ListMyPayoutsHandler(IPayoutRepository payouts, WorkCalendar
             (query.Page - 1) * query.PageSize,
             query.PageSize,
             ct,
-            query.SortBy is "amount" ? "amount" : "createdAt",
+            query.SortBy is "amount" or "status" or "completedAt" ? query.SortBy : "createdAt",
             query.SortDescending
         );
         var sums = await payouts.SumByStatusForAsync(query.UserId, ct);

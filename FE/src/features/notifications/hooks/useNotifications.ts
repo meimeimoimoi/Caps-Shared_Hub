@@ -1,3 +1,5 @@
+import { useStaffPasskeyEnabled } from '@/features/auth/hooks/useStaffState'
+import { nextDeadline, useDeadlineRefresh } from '@/hooks/useDeadlineRefresh'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/features/auth'
@@ -9,6 +11,7 @@ import {
   markNotificationsRead,
 } from '../api/notificationApi'
 import type { AppNotification } from '../types'
+import { useCaseUnread } from '@/features/review-case/hooks/useCaseChat'
 import { caseCode } from '@/features/review-case/mapper'
 
 const notificationsKey = (scope: string) =>
@@ -103,20 +106,23 @@ const warningSteps = new Set([
 
 /**
  * The signed-in account's notifications for the header bell, rendered as shell items. New ones arrive
- * through NotificationStream (SignalR); polling every minute is the fallback. Read state lives on the server.
+ * through NotificationStream (SignalR), including read state changes from other tabs.
  */
 export function useNotifications({
   bankAccountsPath,
   staffAccountPath = '/account',
+  expertCases = false,
   staffRecoveryOnly = false,
   includeSensitiveAuditAlerts = false,
 }: {
   /** Where the user manages their bank accounts: a client's wallet instead of the expert income page */
   bankAccountsPath?: string
   staffAccountPath?: string
+  expertCases?: boolean
   staffRecoveryOnly?: boolean
   includeSensitiveAuditAlerts?: boolean
 } = {}) {
+  const passkey = useStaffPasskeyEnabled()
   const { t } = useTranslation('common')
   const { t: admin } = useTranslation('admin')
   const client = useQueryClient()
@@ -146,7 +152,21 @@ export function useNotifications({
     queryKey: ['retention-notices', scope],
     queryFn: ({ signal }) => readNotices(signal),
   })
+  useDeadlineRefresh(nextDeadline(enabled ? policy.data?.map(n => n.effectiveAt) ?? [] : []), policy.refetch)
+  useDeadlineRefresh(nextDeadline(enabled ? reminders.data?.map(n => n.deadline) ?? [] : []), reminders.refetch)
   const local: ShellNotification[] = []
+  const casePath = expertCases ? '/expert/cases/' : bankAccountsPath === '/wallet' ? '/cases/' : null
+  const unread = useCaseUnread(Boolean(casePath && userId && token))
+  if (casePath && userId && token) {
+    for (const { reviewCaseId, unreadCount } of unread.data ?? []) {
+      if (unreadCount <= 0) continue
+      local.push({
+        id: ['case-unread', scope, reviewCaseId, unreadCount].join(':'),
+        text: t('notifications.caseUnread', { code: caseCode(reviewCaseId), count: unreadCount }),
+        to: casePath + encodeURIComponent(reviewCaseId),
+      })
+    }
+  }
   if (enabled) {
     const date = (value: string) =>
       new Date(value).toLocaleString('vi-VN', {
@@ -203,7 +223,6 @@ export function useNotifications({
     queryFn: ({ signal }) => getMyNotifications(signal),
     enabled: Boolean(token && userId),
     staleTime: 30_000,
-    refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     retry: false,
   })
@@ -367,6 +386,7 @@ export function useNotifications({
       case 'STAFF_PASSKEY_RECOVERY_REQUESTED':
       case 'STAFF_PASSKEY_RECOVERY_REJECTED':
       case 'STAFF_PASSKEY_RECOVERY_APPROVED':
+        if (!passkey) return null
         return {
           id: n.id,
           text: t(

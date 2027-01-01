@@ -8,6 +8,28 @@ namespace Caps.Notification.Features.AuditLogs;
 /// </summary>
 public static class ActivityDetail
 {
+    public static JsonElement? AuthenticationResult(string action, string? detail)
+    {
+        // Hold events are recorded only after the state transition succeeds.
+        if (action is "AUTHENTICATION_LOG_HELD" or "AUTHENTICATION_LOG_HOLD_RELEASED")
+            return JsonSerializer.SerializeToElement(new { result = "SUCCESS" });
+
+        if (detail is null)
+            return null;
+
+        using var payload = JsonDocument.Parse(detail);
+        if (
+            payload.RootElement.ValueKind == JsonValueKind.Object
+            && payload.RootElement.TryGetProperty("result", out var code)
+            && code.ValueKind == JsonValueKind.String
+            && code.GetString() is "SUCCESS" or "NOT_FOUND"
+        )
+        {
+            return JsonSerializer.SerializeToElement(new { result = code.GetString() });
+        }
+        return null;
+    }
+
     private static readonly HashSet<string> Allowed =
     [
         "actorRole",

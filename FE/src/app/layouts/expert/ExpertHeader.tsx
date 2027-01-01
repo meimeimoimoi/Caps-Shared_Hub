@@ -33,7 +33,7 @@ export function ExpertHeader({
   const { logout } = useAuth()
   // Ảnh đại diện dùng chung với trang Settings: đổi ở đó là header đổi theo
   const { avatarUrl } = useAccount('expert')
-  const bell = useNotifications()
+  const bell = useNotifications({ expertCases: true })
   const location = useLocation()
   const scenario = new URLSearchParams(location.search).get('scenario')
   const scenarioSearch = scenario ? `?scenario=${encodeURIComponent(scenario)}` : ''

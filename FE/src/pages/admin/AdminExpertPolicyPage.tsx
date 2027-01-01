@@ -74,6 +74,7 @@ const GROUPS: Group[] = [
     rows: [
       { single: 'MinYearsExperience' },
       { single: 'MaxInformationRequests' },
+      { single: 'SupplementDays' },
       { single: 'ReviewClaimHours' },
       { single: 'ReviewSlaDays' },
       { single: 'FinalApprovalDays' },
@@ -294,7 +295,7 @@ export default function AdminExpertPolicyPage() {
       <div
         className={cn(
           'rounded-control bg-paper flex h-11 shrink-0 items-center border transition-colors',
-          'focus-within:border-accent focus-within:ring-accent-soft focus-within:ring-2',
+          'compound-field focus-within:border-accent focus-within:ring-accent-soft focus-within:ring-2',
           bad
             ? 'border-danger'
             : isDirty(s)
@@ -362,7 +363,7 @@ export default function AdminExpertPolicyPage() {
         }
         className={cn(
           chip,
-          'bg-accent-soft text-accent-text hover:bg-accent hover:text-paper transition-colors'
+          'bg-accent-soft text-accent-text action-hover transition-colors'
         )}
       >
         <RotateCcw size={13} aria-hidden="true" />
@@ -380,8 +381,8 @@ export default function AdminExpertPolicyPage() {
 
   const rowClass = (dirty: boolean) =>
     cn(
-      'align-middle transition-colors hover:bg-sunken/40 [&>td]:px-5 [&>td]:py-3',
-      dirty && 'bg-accent-soft/40'
+      'align-middle [&>td]:px-5 [&>td]:py-3',
+      dirty ? 'bg-accent-soft/40' : 'data-row'
     )
 
   const renderRow = (row: Row) => {
@@ -492,7 +493,7 @@ export default function AdminExpertPolicyPage() {
         actions={
           <button
             type="button"
-            className="btn btn-secondary"
+            className="btn btn-primary"
             disabled={policy.isFetching || history.isFetching || hasPending}
             onClick={() => {
               void policy.refetch()
@@ -663,7 +664,7 @@ export default function AdminExpertPolicyPage() {
                     {historyPaged.rows.map((c) => (
                       <tr
                         key={c.id}
-                        className="align-top [&>td]:px-5 [&>td]:py-3"
+                        className="data-row align-top [&>td]:px-5 [&>td]:py-3"
                       >
                         <td className="num text-fg-muted whitespace-nowrap">
                           {formatDateTime(c.changedAt)}
@@ -793,7 +794,7 @@ export default function AdminExpertPolicyPage() {
               </thead>
               <tbody className="divide-border-subtle divide-y">
                 {changed.map((s) => (
-                  <tr key={s.key} className="[&>td]:px-4 [&>td]:py-2.5">
+                  <tr key={s.key} className="data-row [&>td]:px-4 [&>td]:py-2.5">
                     <td className="text-fg-strong">{label(s.key)}</td>
                     <td className="text-right">
                       <span
@@ -822,6 +823,7 @@ export default function AdminExpertPolicyPage() {
             className="mt-5 !mb-0"
             htmlFor="policy-change-reason"
             label={t('admin:expertPolicy.reason')}
+            required
             help={t('admin:expertPolicy.reasonMin', {
               count: MIN_REASON_LENGTH,
             })}
@@ -849,11 +851,7 @@ export default function AdminExpertPolicyPage() {
               className="border-border-control rounded-control bg-paper focus:border-accent focus:ring-accent-soft w-full resize-none border px-3 py-2 outline-none focus:ring-2"
             />
           </FormField>
-          {saveError && (
-            <p role="alert" className="text-danger mt-3 text-sm">
-              {saveError}
-            </p>
-          )}
+          {saveError && <Toast message={{ tone: 'error', text: saveError }} onDone={() => setSaveError(null)} />}
         </Modal>
       )}
 

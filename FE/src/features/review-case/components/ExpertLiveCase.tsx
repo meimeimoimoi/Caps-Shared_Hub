@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { CaseDisclosure } from './CaseDisclosure'
 import type { DraftField, FixItemDto } from '../types'
 import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
@@ -163,9 +164,7 @@ function TextAction({
             className="text-fg-strong block text-sm font-semibold"
           >
             {field.label}{' '}
-            <span className="text-danger" aria-hidden="true">
-              *
-            </span>
+            <RequiredMark />
           </label>
           <textarea
             id={field.id}
@@ -674,9 +673,7 @@ function DeliverForm({
             className="text-fg-strong block text-sm font-semibold"
           >
             {t('live.expert.summary')}{' '}
-            <span className="text-danger" aria-hidden="true">
-              *
-            </span>
+            <RequiredMark />
           </label>
           <HelpTip label={t('live.expert.summaryHelpLabel')}>
             {t('live.expert.summaryHelp')}
@@ -699,9 +696,7 @@ function DeliverForm({
             className="text-fg-strong block text-sm font-semibold"
           >
             {t('live.expert.cannotVerifyReason')}{' '}
-            <span className="text-danger" aria-hidden="true">
-              *
-            </span>
+            <RequiredMark />
           </label>
           <textarea
             id={`${id}-reason`}
@@ -722,9 +717,7 @@ function DeliverForm({
           >
             {t('live.expert.citations')}{' '}
             {!cannot && (
-              <span className="text-danger" aria-hidden="true">
-                *
-              </span>
+              <RequiredMark />
             )}
           </label>
           <HelpTip label={t('live.expert.citationsHelpLabel')}>
@@ -917,7 +910,7 @@ function Card({
     return (
       <details
         id={anchor}
-        className="paper border-border-subtle scroll-mt-24 rounded-xl border p-5 md:p-6"
+        className="paper border-border-subtle scroll-mt-24 rounded-2xl border p-5 md:p-6"
       >
         <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer text-base font-semibold">
           {title}
@@ -1308,7 +1301,7 @@ export function ExpertLiveCase({
       : dto.problemDescription
 
   return (
-    <div className="ep-live-case mx-auto max-w-[1360px] text-sm [&_.eyebrow]:text-[13px] [&_.eyebrow]:font-semibold [&_.eyebrow]:tracking-normal [&_.eyebrow]:normal-case [&_.paper]:rounded-xl [&_.paper]:shadow-none [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans">
+    <div className="ep-live-case mx-auto max-w-[1360px] text-sm [&_.eyebrow]:text-[13px] [&_.eyebrow]:font-semibold [&_.eyebrow]:tracking-normal [&_.eyebrow]:normal-case [&_.paper]:shadow-none [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans">
       <Link
         to={returnTo}
         className="text-fg-muted mb-5 inline-flex items-center gap-2 text-sm"
@@ -1316,7 +1309,7 @@ export function ExpertLiveCase({
         <ArrowLeft size={16} aria-hidden="true" />
         {returnLabel}
       </Link>
-      <header className="border-border-subtle bg-paper mb-6 grid items-center gap-6 rounded-xl border p-5 md:gap-8 md:p-6">
+      <header className="border-border-subtle bg-paper mb-6 grid items-center gap-6 rounded-2xl border p-5 md:gap-8 md:p-6">
         <div className="min-w-0">
           <h1 className="font-sans text-[25px] leading-[1.4] font-semibold break-words max-sm:text-[22px]">
             {view.title}
@@ -1351,27 +1344,7 @@ export function ExpertLiveCase({
           </div>
         </div>
       </header>
-      {actionError && (
-        <div
-          role="alert"
-          // Sticky: the forms that can fail sit far below the top of the page
-          className="border-danger bg-danger-soft text-danger sticky top-20 z-10 mb-6 flex items-start justify-between gap-4 rounded border px-4 py-3 text-sm"
-        >
-          <p>
-            <span className="font-semibold">
-              {t('live.expert.actionFailed')}
-            </span>{' '}
-            {actionError}
-          </p>
-          <button
-            type="button"
-            onClick={() => setActionError(null)}
-            className="shrink-0 font-semibold underline underline-offset-2"
-          >
-            {t('live.expert.dismissError')}
-          </button>
-        </div>
-      )}
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem] xl:grid-cols-[minmax(0,1fr)_22rem]">
         <div className="min-w-0 space-y-6">
@@ -2005,7 +1978,7 @@ export function ExpertLiveCase({
           {dto.settlement && dto.status !== 'RESOLVED' && !archived && (
             <section
               id="expert-settlement"
-              className="paper border-border-subtle scroll-mt-24 space-y-4 rounded-xl border p-5 text-sm md:p-6"
+              className="paper border-border-subtle scroll-mt-24 space-y-4 rounded-2xl border p-5 text-sm md:p-6"
             >
               <h2 className="text-fg-strong text-xl font-semibold">
                 {t('settlement.title')}
@@ -2146,7 +2119,7 @@ export function ExpertLiveCase({
               title={archived ? t('expertDetail.completed.history') : undefined}
               className={
                 archived
-                  ? 'paper border-border-subtle space-y-5 rounded-xl border p-5 md:p-6'
+                  ? 'paper border-border-subtle space-y-5 rounded-2xl border p-5 md:p-6'
                   : 'space-y-6'
               }
             >
@@ -2307,7 +2280,7 @@ export function ExpertLiveCase({
             </Card>
           )}
           {canWithdraw && (
-            <div className="paper border-border-subtle flex flex-wrap items-center justify-end gap-2 rounded-xl border p-5">
+            <div className="paper border-border-subtle flex flex-wrap items-center justify-end gap-2 rounded-2xl border p-5">
               {canReturn && (
                 <>
                   <HelpTip label={t('live.expert.return')}>
@@ -2581,9 +2554,7 @@ export function ExpertLiveCase({
             <fieldset className="space-y-2">
               <legend className="text-fg-strong text-sm font-semibold">
                 {t('expertDetail.returnConfirm.reasonCode')}{' '}
-                <span aria-hidden="true" className="text-danger">
-                  *
-                </span>
+                <RequiredMark />
               </legend>
               {RETURN_REASONS.map((code) => (
                 <label
@@ -2616,9 +2587,7 @@ export function ExpertLiveCase({
                     ? 'expertDetail.returnConfirm.detail'
                     : 'live.expert.declineReason'
               )}{' '}
-              <span aria-hidden="true" className="text-danger">
-                *
-              </span>
+              <RequiredMark />
             </label>
             <textarea
               id={exitReasonId}

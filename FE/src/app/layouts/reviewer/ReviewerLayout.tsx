@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useStaffState } from '@/features/auth/hooks/useStaffState'
+import { useSidebarCollapsed } from '@/components/ui/layout/use-sidebar-collapsed'
+import { useEffect, useRef } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
@@ -31,9 +33,19 @@ function ReviewerShell() {
   })
   const bell = useNotifications({ staffAccountPath: '/reviewer/account' })
   const location = useLocation()
+  const staffState = useStaffState()
   const account = useAccount('reviewer')
   const user = useAuthStore((s) => s.user)
-  const [collapsed, setCollapsed] = useState(false)
+  const pendingWork = [
+    { label: t('gate1'), count: openCounts.GATE_1, to: queuePath('GATE_1') },
+    { label: t('gate2'), count: openCounts.GATE_2, to: queuePath('GATE_2') },
+    { label: t('expertFields:review.title'), count: fieldChanges.data?.length, to: '/reviewer/field-changes' },
+  ].flatMap(({ label, count, to }) => user && count && count > 0 ? [{
+    id: ['review-queue', user.id, to, count].join(':'),
+    text: t('pendingWork', { label, count }),
+    to,
+  }] : [])
+  const [collapsed, setCollapsed] = useSidebarCollapsed('/reviewer')
   const drawer = useRef<HTMLDialogElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   useDialogMotion(drawer, 'drawer-left')
@@ -45,8 +57,11 @@ function ReviewerShell() {
   const isHistory = location.pathname.endsWith('/history')
   const isAccount = location.pathname.endsWith('/account')
   const isFieldChanges = location.pathname.endsWith('/field-changes')
+  const isDataPolicy = location.pathname.endsWith('/data-policy')
   const title = isAccount
     ? t('account')
+    : isDataPolicy
+      ? t('dataPolicy')
     : isFieldChanges
       ? t('expertFields:review.title')
     : isHistory
@@ -93,6 +108,12 @@ function ReviewerShell() {
           active: isFieldChanges,
           badge: fieldChanges.data?.length,
         },
+      ],
+    },
+    {
+      id: 'lookup',
+      label: t('lookupGroup'),
+      items: [
         {
           id: 'history',
           to: '/reviewer/history',
@@ -100,24 +121,24 @@ function ReviewerShell() {
           icon: <History size={18} />,
           active: isHistory,
         },
-        // Development-only FIX-06 fixture, like the admin data-policy item.
-        ...(import.meta.env.DEV &&
-        hasAnyPermission(user, [Permission.PrivacyPolicyApprove, Permission.AccountClosureApprove])
-          ? [
-              {
-                id: 'data-policy',
-                to: '/reviewer/data-policy',
-                label: 'Chính sách bảo vệ dữ liệu',
-                icon: <SlidersHorizontal size={18} />,
-                active: location.pathname.endsWith('/data-policy'),
-              },
-            ]
-          : []),
       ],
     },
+    ...(import.meta.env.DEV &&
+    hasAnyPermission(user, [Permission.PrivacyPolicyApprove, Permission.AccountClosureApprove])
+      ? [{
+          id: 'privacy',
+          label: t('privacyGroup'),
+          items: [{
+            id: 'data-policy',
+            to: '/reviewer/data-policy',
+            label: t('dataPolicy'),
+            icon: <SlidersHorizontal size={18} />,
+            active: isDataPolicy,
+          }],
+        }]
+      : []),
     {
       id: 'system',
-      label: t('accountGroup'),
       items: [
         {
           id: 'account',
@@ -166,7 +187,7 @@ function ReviewerShell() {
           navigationButtonRef={trigger}
           onOpenNavigation={() => drawer.current?.showModal()}
           context={title}
-          notifications={bell.notifications}
+          notifications={[...bell.notifications, ...pendingWork]}
           onMarkNotificationsRead={bell.onMarkRead}
           onMarkAllNotificationsRead={bell.onMarkAllRead}
           account={{
@@ -194,7 +215,7 @@ function ReviewerShell() {
           // Skip-link target only: clicking empty space focuses it, which must not draw a focus ring
           className="mx-auto min-w-0 w-full max-w-[1440px] px-4 py-8 outline-none sm:px-6 lg:px-8"
         >
-          {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && <StaffPasskeyPanel systemAdmin={false} />}
+          {staffState.data === 'VERIFIED' && <StaffPasskeyPanel systemAdmin={false} />}
           <Outlet />
         </main>
       </div>

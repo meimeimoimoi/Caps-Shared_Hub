@@ -114,14 +114,11 @@ public sealed class SessionsController(ICurrentUser currentUser, RefreshCookie r
             refreshCookie.Read(Request),
             currentUser.TokenId,
             currentUser.TokenExpiresAt,
-            StaffVerification.Enabled(
-                HttpContext.RequestServices.GetRequiredService<IConfiguration>()
-            )
-                && User.FindAll("permission")
-                    .Any(claim =>
-                        Enum.TryParse<Permission>(claim.Value, out var permission)
-                        && StaffVerification.IsStaffPermission(permission)
-                    )
+            User.FindAll("permission")
+                .Any(claim =>
+                    Enum.TryParse<Permission>(claim.Value, out var permission)
+                    && StaffVerification.IsStaffPermission(permission)
+                ) && (await StaffPolicy.ReadAsync(HttpContext)).Enabled
         );
         await handler.HandleAsync(command, ct);
         refreshCookie.Clear(Response);

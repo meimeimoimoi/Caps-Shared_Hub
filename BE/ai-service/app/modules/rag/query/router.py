@@ -17,6 +17,7 @@ from app.modules.rag.query.period_parser import (
     parse_tax_period,
 )
 from app.modules.rag.generation.prompts import build_scope_prompt
+from app.modules.rag.query.tax_intent import has_clear_request, normalize_terms, tax_treatment, taxes_in
 from app.schemas.ai_results import ScopeAnalysis
 from app.schemas.answers import INVESTMENT_INCENTIVE_OUT_OF_SCOPE_ANSWER
 
@@ -115,13 +116,15 @@ _FOUR_DIGIT_YEAR_RE = re.compile(r"\b((?:19|20)\d{2})\b")
 
 def _is_obvious_non_cit_question(question: str) -> bool:
     """Catch unambiguous PIT, VAT, and household-business queries when no explicit CIT tax keyword is present."""
-    normalized = " ".join(strip_vietnamese_accents(question).lower().split())
+    if tax_treatment(question):
+        return False
+    normalized = " ".join(strip_vietnamese_accents(normalize_terms(question)).lower().split())
     if any(
         strip_vietnamese_accents(cit_kw) in normalized
         for cit_kw in _EXPLICIT_CIT_TAX_KEYWORDS
     ):
         return False
-    return any(
+    return bool(taxes_in(question) & {"TNCN", "GTGT"}) or any(
         strip_vietnamese_accents(non_cit_kw) in normalized
         for non_cit_kw in _NON_CIT_KEYWORDS
     )
@@ -305,24 +308,36 @@ class ScopeRouter:
                 canonical_query=None,
             )
 
-        if fast := _try_fast_in_scope(question, user_tax_period, default_tax_period):
-            return fast
+        treatment = tax_treatment(question)
+        if treatment and has_clear_request(question):
+            # Reuse the normal period/conflict rules without letting the model rename the tax.
+            analysis = ScopeAnalysis(
+                is_cit=True, period_start=None, period_end=None, needs_clarification=True,
+                canonical_query=normalize_terms(question),
+            )
+        else:
+            if fast := _try_fast_in_scope(question, user_tax_period, default_tax_period):
+                return fast
 
-        prompt = build_scope_prompt(question, user_tax_period)
-        llm_mocked = (
-            llm_model is not _ORIG_LLM_MODEL or llm_model.invoke != _ORIG_LLM_INVOKE
-        )
-        active_llm = llm_model if llm_mocked else scope_llm_model
-        res = invoke_chat_ollama(
-            active_llm,
-            prompt,
-            deadline=effective_deadline,
-            orig_client=_ORIG_LLM_MODEL if llm_mocked else _ORIG_SCOPE_LLM_MODEL,
-            orig_invoke=_ORIG_LLM_INVOKE if llm_mocked else _ORIG_SCOPE_LLM_INVOKE,
-        )
-        analysis = parse_ai_response(res.content, ScopeAnalysis)
-        if not analysis.is_cit:
-            return analysis
+            prompt = build_scope_prompt(normalize_terms(question), user_tax_period)
+            llm_mocked = (
+                llm_model is not _ORIG_LLM_MODEL or llm_model.invoke != _ORIG_LLM_INVOKE
+            )
+            active_llm = llm_model if llm_mocked else scope_llm_model
+            res = invoke_chat_ollama(
+                active_llm,
+                prompt,
+                deadline=effective_deadline,
+                orig_client=_ORIG_LLM_MODEL if llm_mocked else _ORIG_SCOPE_LLM_MODEL,
+                orig_invoke=_ORIG_LLM_INVOKE if llm_mocked else _ORIG_SCOPE_LLM_INVOKE,
+            )
+            analysis = parse_ai_response(res.content, ScopeAnalysis)
+            if not analysis.is_cit:
+                return analysis
+            if analysis.intent_question and has_clear_request(question):
+                analysis = analysis.model_copy(update={"intent_question": None, "clarification_msg": None})
+            if analysis.canonical_query and not taxes_in(question) <= taxes_in(analysis.canonical_query):
+                analysis = analysis.model_copy(update={"canonical_query": None})
 
         sanitized_msg = _sanitize_clarification_msg(analysis.clarification_msg)
         explicit_period = parse_tax_period(user_tax_period)

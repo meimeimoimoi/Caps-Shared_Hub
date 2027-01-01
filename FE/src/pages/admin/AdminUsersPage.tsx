@@ -1,11 +1,9 @@
-import {
-  ListSearchInput,
-  ListFilter,
-  ListToolbar,
-} from '@/components/ui/forms/list-toolbar'
+import { RowAction } from '@/components/ui/actions/row-action'
+import { useStaffState } from '@/features/auth/hooks/useStaffState'
+import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useCallback, useState } from 'react'
-import { FilterX, ArrowRight, RefreshCw } from 'lucide-react'
+import { FilterX, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -19,6 +17,7 @@ import {
   USER_ROLES,
   USER_ROLE_BADGE_CLASS,
   USER_STATUS,
+  displayStatus,
 } from '../../features/user-management/constants'
 import { useUsers } from '../../features/user-management/hooks/useUsers'
 import { UserDrawer } from '../../features/user-management/components/UserDrawer'
@@ -37,6 +36,7 @@ const filterClassName = 'w-full sm:w-56 [&>span]:sr-only'
 
 /* User management for every role. Expert-only actions (turning a service on/off) stay on the experts page */
 export default function AdminUsersPage() {
+  const staffState = useStaffState()
   const nav = useAdminNav()
   const { t } = useTranslation('admin')
   const users = useUsers()
@@ -74,7 +74,7 @@ export default function AdminUsersPage() {
             type="button"
             onClick={() => void users.refetch()}
             disabled={users.isFetching}
-            className="btn btn-press btn-secondary"
+            className={(staffState.data === 'VERIFIED' || staffState.data === 'DISABLED') ? 'btn btn-press btn-secondary' : 'btn btn-press btn-primary'}
           >
             <RefreshCw
               size={16}
@@ -83,7 +83,7 @@ export default function AdminUsersPage() {
             />
             {t('listUi.refresh')}
           </button>
-          {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && <StaffInvite onSent={() => {
+          {(staffState.data === 'VERIFIED' || staffState.data === 'DISABLED') && <StaffInvite onSent={() => {
             clearFilters()
             setToast(t('staffVerification.invited'))
             void users.refetch()
@@ -134,32 +134,17 @@ export default function AdminUsersPage() {
                 onClick={clearFilters}
                 aria-label={t('listUi.clear')}
                 title={t('listUi.clear')}
-                className="text-fg-muted hover:text-accent-text hover:bg-accent-soft grid size-11 place-items-center rounded-lg"
+                className="text-fg-muted action-hover grid size-11 place-items-center rounded-lg"
               >
                 <FilterX size={19} aria-hidden="true" />
               </button>
             )}
           </ListToolbar>
-          {((users.isFetching && !users.isLoading) ||
-            (users.error && paged.rows.length > 0)) && (
-            <div
-              role="status"
-              className="text-fg-muted mb-3 flex items-center gap-2 text-sm"
-            >
-              {users.isFetching ? (
-                <>
-                  <RefreshCw
-                    size={14}
-                    className="animate-spin"
-                    aria-hidden="true"
-                  />
-                  {t('listUi.updating')}
-                </>
-              ) : null}
-              {users.error && paged.rows.length > 0 && (
-                <span className="text-warning">{t('listUi.stale')}</span>
-              )}
-            </div>
+          <div role="status" className="sr-only">
+            {users.isFetching && !users.isLoading && t('listUi.updating')}
+          </div>
+          {users.error && paged.rows.length > 0 && (
+            <div role="alert" className="text-warning mb-3 text-sm">{t('listUi.stale')}</div>
           )}
           <section className="paper">
             <div className="overflow-x-auto">
@@ -194,9 +179,7 @@ export default function AdminUsersPage() {
                     <th scope="col" className="text-center">
                       {t('users.col.role')}
                     </th>
-                    <th scope="col" className="text-center">
-                      {t('users.col.status')}
-                    </th>
+                    <SortableTh column="status" sort={users.sort} onSort={users.onSort} className="text-center">{t('users.col.status')}</SortableTh>
                     <th
                       scope="col"
                       className="bg-sunken sticky right-0 text-right"
@@ -230,7 +213,7 @@ export default function AdminUsersPage() {
                       }}
                       className={cn(
                         'border-border-subtle bg-paper group cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-4',
-                        !selected && 'hover:bg-sunken focus-within:bg-sunken'
+                        !selected && 'data-row focus-within:bg-row-hover'
                       )}
                     >
                       <td>
@@ -239,7 +222,7 @@ export default function AdminUsersPage() {
                           onClick={() => users.select(u.id)}
                           aria-label={t('users.viewLabel', { name: u.name })}
                           title={u.name}
-                          className="text-fg-strong focus-visible:outline-accent block max-w-full cursor-pointer truncate text-left font-semibold hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
+                          className="text-fg-strong focus-visible:outline-accent block max-w-full cursor-pointer truncate text-left font-semibold focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4"
                         >
                           {u.name}
                         </button>
@@ -282,7 +265,7 @@ export default function AdminUsersPage() {
                       <td className="text-center">
                         <StatusBadge
                           showIndicator={false}
-                          status={statusMeta(u.status)}
+                          status={statusMeta(displayStatus(u))}
                         />
                         {u.status === 'LOCKED' &&
                           u.appeal &&
@@ -292,23 +275,12 @@ export default function AdminUsersPage() {
                             </span>
                           )}
                       </td>
-                      <td
-                        className={cn(
-                          'bg-paper sticky right-0 text-right transition-colors',
-                          !selected &&
-                            'group-hover:bg-sunken group-focus-within:bg-sunken'
-                        )}
-                      >
-                        <button
-                          type="button"
+                      <td className="sticky right-0 bg-inherit text-right">
+                        <RowAction
+                          label={t('listUi.details')}
                           onClick={() => users.select(u.id)}
                           aria-label={t('users.viewLabel', { name: u.name })}
-                          title={t('users.viewLabel', { name: u.name })}
-                          className="text-accent-text hover:bg-accent-soft inline-flex min-h-11 items-center gap-2 rounded-lg py-0 pr-0 pl-3 font-semibold whitespace-nowrap"
-                        >
-                          {t('listUi.details')}
-                          <ArrowRight size={16} aria-hidden="true" />
-                        </button>
+                        />
                       </td>
                     </tr>
                   ))}

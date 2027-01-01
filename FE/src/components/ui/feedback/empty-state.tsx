@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react'
-import { CircleAlert, Inbox } from 'lucide-react'
+import { createContext, useContext, type ReactNode } from 'react'
+import { CircleAlert, Inbox, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 interface EmptyStateProps {
@@ -14,8 +14,14 @@ interface EmptyStateProps {
   icon?: ReactNode
 }
 
+const AdminSurface = createContext(false)
+
+export function AdminEmptyStates({ children }: { children: ReactNode }) {
+  return <AdminSurface.Provider value={true}>{children}</AdminSurface.Provider>
+}
+
 export function EmptyState({
-  appearance = 'default',
+  appearance: requestedAppearance,
   title,
   children,
   actions,
@@ -23,6 +29,9 @@ export function EmptyState({
   icon,
 }: EmptyStateProps) {
   const isError = tone === 'error'
+  const admin = useContext(AdminSurface)
+  const AdminIcon = isError ? CircleAlert : Inbox
+  const appearance = requestedAppearance ?? (admin ? 'accent' : 'default')
   return (
     <div
       // status: a filter that empties the list is read out, not only shown
@@ -33,7 +42,11 @@ export function EmptyState({
       )}
     >
       {icon ??
-        (isError ? (
+        (admin ? (
+          <span className="rounded-surface bg-accent-soft text-accent-text inline-flex size-12 items-center justify-center">
+            <AdminIcon size={23} strokeWidth={1.75} aria-hidden />
+          </span>
+        ) : isError ? (
           <CircleAlert size={28} className="text-danger" aria-hidden="true" />
         ) : (
           <Inbox
@@ -47,7 +60,7 @@ export function EmptyState({
       <p
         className={cn(
           'text-base font-semibold',
-          isError
+          isError && !admin
             ? 'text-danger'
             : appearance === 'accent'
               ? 'text-accent-text'
@@ -71,5 +84,25 @@ export function EmptyState({
         </div>
       )}
     </div>
+  )
+}
+
+export function AdminLoadError({ title, retry, busy }: {
+  title: string
+  retry: () => void
+  busy: boolean
+}) {
+  return (
+    <EmptyState
+      appearance="accent"
+      tone="error"
+      title={title}
+      actions={
+        <button type="button" className="btn btn-press btn-primary" disabled={busy} onClick={retry}>
+          <RefreshCw size={16} aria-hidden className={busy ? 'animate-spin motion-reduce:animate-none' : ''} />
+          {busy ? 'Đang tải…' : 'Thử lại'}
+        </button>
+      }
+    />
   )
 }

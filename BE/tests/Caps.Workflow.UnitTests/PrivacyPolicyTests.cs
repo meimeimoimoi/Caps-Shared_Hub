@@ -14,6 +14,49 @@ public sealed class PrivacyPolicyTests
     private static readonly Proposal Input = new("draft", 60, 0, false, Now.AddDays(9), "Test");
 
     [Fact]
+    public async Task Scheduled_retry_only_processes_due_failed_copies()
+    {
+        var due = new DocumentErasure.Copy(Guid.NewGuid(), Guid.NewGuid(), DocumentErasure.CopyStatus.NeedsRetry)
+        {
+            NextAttempt = Now,
+        };
+        var request = new DocumentErasure.Request(Guid.NewGuid(), Editor, Now,
+            [due, due with { Id = Guid.NewGuid(), NextAttempt = Now.AddMinutes(1) },
+             new(Guid.NewGuid(), Guid.NewGuid()), due with { Id = Guid.NewGuid(), NextAttempt = null }], []);
+        var attempts = new List<Guid>();
+        var result = await DocumentErasure.ProcessAsync(request, (id, _) =>
+        {
+            attempts.Add(id);
+            return Task.FromResult(true);
+        }, (_, _) => Task.CompletedTask, CancellationToken.None, Now, scheduledOnly: true);
+        Assert.Equal(due.Id, Assert.Single(attempts));
+        Assert.Equal(DocumentErasure.CopyStatus.Confirmed, result.Copies[0].Status);
+        Assert.False(result.IsComplete);
+    }
+
+    [Fact]
+    public void Admin_confirmation_requires_preview_and_respects_effective_date()
+    {
+        byte[]? stored = null;
+        var journal = new LocalPrivacyJournal(
+            new PolicyHistory(() => stored, bytes => stored = bytes),
+            [Editor, Reviewer],
+            [Reviewer],
+            new FixtureClock()
+        );
+        Assert.Throws<InvalidOperationException>(() =>
+            journal.Propose(Editor, Input, false, confirm: true)
+        );
+        journal.Propose(Editor, Input, true, confirm: true);
+        journal.Propose(Editor, Input, false, confirm: true);
+        Assert.Equal(90, journal.ReadSetting("draft", null));
+        Assert.Equal(Input.EffectiveAt, Assert.Single(journal.Announcements()).EffectiveAt);
+        Assert.Throws<InvalidOperationException>(() =>
+            journal.Propose(Editor, Input, false, confirm: true)
+        );
+    }
+
+    [Fact]
     public void Archive_access_is_not_extended_by_internal_retention_or_inferred_from_closure()
     {
         var closed = new DateTimeOffset(2026, 1, 5, 0, 0, 0, TimeSpan.Zero);

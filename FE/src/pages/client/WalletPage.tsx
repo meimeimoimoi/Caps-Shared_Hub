@@ -1,3 +1,5 @@
+import { useTableSort } from '@/hooks/useTableSort'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Trans, useTranslation } from 'react-i18next'
@@ -58,6 +60,16 @@ export default function WalletPage() {
     }))
     .sort((a, b) => (b.paidAt ?? '').localeCompare(a.paidAt ?? ''))
 
+  const sorted = useTableSort(fees, {
+    title: (c) => c.title,
+    paidAt: (c) => Date.parse(c.paidAt ?? ''),
+    amount: (c) => c.amount,
+    status: (c) => ['held', 'locked', 'settled'].indexOf(c.funds),
+  })
+  const onFeeSort = (key: string) => {
+    sorted.onSort(key)
+    setPage(1)
+  }
   const refunds = useMyPayouts(!isExpertDemo).data
   const [tab, setTab] = useState<(typeof TABS)[number]>(TABS[0])
   const bankForm = useState<BankAccount | 'new' | null>(null)
@@ -97,7 +109,7 @@ export default function WalletPage() {
       {!isExpertDemo && (
         <>
           <RefundAccountAlert onFix={bankForm[1]} />
-          <dl className="border-border-subtle bg-paper mt-5 grid gap-x-8 gap-y-4 rounded-xl border px-6 py-5 sm:grid-cols-3">
+          <dl className="border-border-subtle bg-paper mt-5 grid gap-x-8 gap-y-4 rounded-2xl border px-6 py-5 sm:grid-cols-3">
             {totals.map(([key, amount]) => (
               <div
                 key={key}
@@ -129,7 +141,7 @@ export default function WalletPage() {
             : 'mt-5 grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_23rem]'
         }
       >
-        <div className="border-border-subtle bg-paper min-w-0 rounded-xl border px-5 pt-1 pb-4">
+        <div className="border-border-subtle bg-paper min-w-0 rounded-2xl border px-5 pt-1 pb-4">
           <div
             role="tablist"
             aria-label={t('nav.wallet')}
@@ -193,33 +205,19 @@ export default function WalletPage() {
                     <table className="w-full text-left text-sm">
                       <thead className="text-fg-muted">
                         <tr>
-                          <th scope="col" className="py-3 pr-4 font-semibold">
-                            {t('wallet.refunds.case')}
-                          </th>
-                          <th
-                            scope="col"
-                            className="py-3 pr-4 font-semibold max-sm:hidden"
-                          >
-                            {t('wallet.paidAt')}
-                          </th>
-                          <th scope="col" className="py-3 pr-4 font-semibold">
-                            {t('wallet.status')}
-                          </th>
-                          <th
-                            scope="col"
-                            className="py-3 text-right font-semibold"
-                          >
-                            {t('wallet.amount')}
-                          </th>
+                          <SortableTh column="title" sort={sorted.sort} onSort={onFeeSort} className="py-3 pr-4 font-semibold">{t('wallet.refunds.case')}</SortableTh>
+                          <SortableTh column="paidAt" sort={sorted.sort} onSort={onFeeSort} className="py-3 pr-4 font-semibold max-sm:hidden">{t('wallet.paidAt')}</SortableTh>
+                          <SortableTh column="status" sort={sorted.sort} onSort={onFeeSort} className="py-3 pr-4 font-semibold">{t('wallet.status')}</SortableTh>
+                          <SortableTh column="amount" sort={sorted.sort} onSort={onFeeSort} className="py-3 text-right font-semibold">{t('wallet.amount')}</SortableTh>
                         </tr>
                       </thead>
                       <tbody>
-                        {fees
+                        {sorted.rows
                           .slice((page - 1) * pageSize, page * pageSize)
                           .map((c) => (
                             <tr
                               key={c.id}
-                              className="border-border-subtle border-t"
+                              className="data-row border-border-subtle border-t"
                             >
                               <td className="py-3 pr-4">
                                 <Link

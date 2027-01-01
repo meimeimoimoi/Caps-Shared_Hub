@@ -1,8 +1,16 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import type { TableSort } from '@/lib/table-sort'
 import { Link, useNavigate } from 'react-router-dom'
 import { useState, type ReactNode } from 'react'
-import { ArrowRight, CheckCheck, Trash2, TriangleAlert } from 'lucide-react'
+import {
+  CheckCheck,
+  Trash2,
+  TriangleAlert,
+  GitCompare,
+  ClipboardCheck,
+  Eye,
+} from 'lucide-react'
 import { formatDate } from '@/lib/utils'
 import { DOCUMENT_STATUS } from '@/lib/constants'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -72,6 +80,19 @@ export function DocumentsTable({
 }: DocumentsTableProps) {
   const navigate = useNavigate()
   const [approving, setApproving] = useState<string | null>(null)
+  function documentAction(d: KnowledgeDocument) {
+    const review = linkTo === queueLink && d.stage === 'review'
+    const label = !review ? 'Xem chi tiết' : d.version?.changed ? 'So sánh và duyệt' : 'Rà soát và duyệt'
+    return (
+      <RowAction
+        label={label}
+        icon={!review ? Eye : d.version?.changed ? GitCompare : ClipboardCheck}
+        to={linkTo(d)}
+        aria-label={queueView ? `${label}: ${d.number}` : label}
+      />
+    )
+  }
+
   const motion = useMotion<HTMLTableSectionElement>({
     preset: 'fade',
     replayKey: rows.map((row) => row.id).join(','),
@@ -83,7 +104,7 @@ export function DocumentsTable({
     <section
       className={
         queueView
-          ? 'border-border-subtle bg-paper mt-5 overflow-x-auto rounded-xl border'
+          ? 'border-border-subtle bg-paper mt-5 overflow-x-auto rounded-2xl border'
           : 'paper mt-4 overflow-x-auto'
       }
     >
@@ -114,7 +135,7 @@ export function DocumentsTable({
             <col className="w-44" />
             <col className="w-36" />
             <col className="w-36" />
-            <col className={onApprove ? 'w-64' : onDelete ? 'w-56' : 'w-44'} />
+            <col className={onDelete ? 'w-32' : 'w-28'} />
           </colgroup>
         )}
         <thead className="bg-sunken text-fg-muted">
@@ -163,7 +184,7 @@ export function DocumentsTable({
               onSort={onSort}
               className="text-left"
             >
-              Cảnh báo bóc tách
+              Cảnh báo
             </SortableTh>
             <SortableTh
               column="effectiveAt"
@@ -202,7 +223,7 @@ export function DocumentsTable({
                   onOpen ? onOpen(d) : navigate(linkTo(d))
                 )
               }
-              className={`group border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t [&>td]:px-4 ${queueView ? 'hover:bg-sunken/60 transition-colors [&>td]:py-4' : '[&>td]:py-2'}`}
+              className={`group border-border-subtle data-row focus-within:bg-row-hover cursor-pointer border-t [&>td]:px-4 ${queueView ? '[&>td]:py-4' : '[&>td]:py-2'}`}
             >
               {!queueView && (
                 <td className="num whitespace-nowrap">
@@ -267,7 +288,16 @@ export function DocumentsTable({
                 )}
               </td>
               <td>
-                {d.parseWarnings > 0 ? (
+                {d.isIndirectTndnMatch ? (
+                  <span className="text-warning inline-flex items-center gap-1.5">
+                    <TriangleAlert
+                      size={14}
+                      aria-hidden="true"
+                      className="shrink-0"
+                    />
+                    Liên quan gián tiếp
+                  </span>
+                ) : d.parseWarnings > 0 ? (
                   <span className="text-warning inline-flex items-center gap-1.5">
                     <TriangleAlert size={14} aria-hidden="true" />
                     <span className="num">{d.parseWarnings}</span> mục cần kiểm
@@ -289,69 +319,30 @@ export function DocumentsTable({
                 linkTo === queueLink &&
                 d.stage === 'review' &&
                 isReviewReady(d.id) ? (
-                  <button
-                    type="button"
+                  <RowAction
+                    label={approving === d.id ? 'Đang duyệt…' : 'Duyệt và lập chỉ mục'}
+                    icon={CheckCheck}
+                    busy={approving === d.id}
                     disabled={approving !== null}
                     onClick={() => {
                       setApproving(d.id)
                       onApprove(d).finally(() => setApproving(null))
                     }}
-                    className="text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-lg inline-flex min-h-10 shrink-0 items-center justify-center gap-2 px-3 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50"
-                  >
-                    <CheckCheck size={16} aria-hidden="true" className="shrink-0" />
-                    {approving === d.id
-                      ? 'Đang duyệt…'
-                      : 'Duyệt và lập chỉ mục'}
-                  </button>
+                  />
                 ) : onOpen ? (
-                  <button
-                    type="button"
+                  <RowAction
+                    label="Xem chi tiết"
                     onClick={() => onOpen(d)}
                     aria-label={`Xem chi tiết ${d.number}`}
-                    className={
-                      queueView
-                        ? 'text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center justify-center gap-2 px-3 text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2'
-                        : 'btn btn-press btn-secondary'
-                    }
-                  >
-                    Xem chi tiết
-                    {queueView && <ArrowRight size={16} aria-hidden="true" />}
-                  </button>
-                ) : (
-                  <Link
-                    to={linkTo(d)}
-                    className={
-                      queueView
-                        ? 'text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center justify-center gap-2 px-3 text-sm font-semibold no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2'
-                        : `btn btn-press no-underline ${linkTo === queueLink && d.stage === 'review' ? 'btn-primary' : 'btn-secondary'}`
-                    }
-                    aria-label={
-                      queueView
-                        ? `${linkTo === queueLink && d.stage === 'review' ? (d.version?.changed ? 'So sánh và duyệt' : 'Rà soát và duyệt') : 'Xem chi tiết'}: ${d.number}`
-                        : undefined
-                    }
-                  >
-                    {linkTo === queueLink && d.stage === 'review'
-                      ? d.version?.changed
-                        ? 'So sánh và duyệt'
-                        : 'Rà soát và duyệt'
-                      : 'Xem chi tiết'}
-                    {queueView && <ArrowRight size={16} aria-hidden="true" />}
-                  </Link>
-                )}
+                  />
+                ) : documentAction(d)}
                 {onDelete && (
-                  <button
-                    type="button"
+                  <RowAction
+                    label="Xóa văn bản"
+                    icon={Trash2}
                     onClick={() => onDelete(d)}
                     aria-label={`Xoá ${d.number}`}
-                    className={
-                      queueView
-                        ? 'text-fg-muted hover:text-danger hover:bg-danger/10 focus-visible:outline-accent rounded-control ml-2 inline-flex size-11 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2'
-                        : 'btn btn-press btn-secondary ml-2'
-                    }
-                  >
-                    <Trash2 size={16} aria-hidden="true" />
-                  </button>
+                  />
                 )}
               </td>
             </tr>

@@ -180,7 +180,7 @@ export default function DraftTemplateDetailPage() {
                 onClick={() =>
                   setOpenGroups(allOpen ? new Set() : new Set(groups))
                 }
-                className="text-accent-text hover:bg-accent-soft focus-visible:ring-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
+                className="text-accent-text action-hover focus-visible:ring-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
               >
                 <ChevronsUpDown size={14} aria-hidden="true" />
                 {allOpen ? t('collapseAllGroups') : t('expandAllGroups')}
@@ -206,7 +206,7 @@ export default function DraftTemplateDetailPage() {
                       aria-expanded={open}
                       aria-controls={panelId}
                       onClick={() => toggleGroup(group)}
-                      className="hover:bg-sunken/60 focus-visible:bg-sunken flex w-full items-center gap-3 px-6 py-4 text-left transition-colors !outline-none md:px-8"
+                      className="data-row focus-visible:bg-sunken flex w-full items-center gap-3 px-6 py-4 text-left !outline-none md:px-8"
                     >
                       <span
                         aria-hidden="true"

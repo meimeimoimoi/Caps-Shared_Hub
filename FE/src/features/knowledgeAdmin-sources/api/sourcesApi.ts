@@ -8,6 +8,7 @@ import type {
   KeywordSetInfo,
   RunInput,
   SourceInput,
+  VbplTitle,
 } from '../types'
 import { toCollectionRun, type CrawlJobDto } from './mappers'
 
@@ -27,6 +28,28 @@ interface Page<T> {
   page: number
   pageSize: number
   total: number
+}
+
+export async function searchVbpl(keyword: string, page: number, signal: AbortSignal) {
+  const result = await api.get<Envelope<Omit<Page<VbplTitle>, 'page'>>>(
+    CRAWL_JOBS + '/vbpl-search',
+    { params: { keyword, page }, signal, timeout: 50000 }
+  )
+  const { items } = result.data
+  if (items.length > 0 && items.every((item) => !item.scope)) {
+    throw new Error(
+      'Dịch vụ tìm kiếm chưa trả về phân loại văn bản. Vui lòng thử tìm lại.'
+    )
+  }
+  return result.data
+}
+
+export async function crawlVbplSelection(vbplDocumentIds: string[]) {
+  const result = await api.post<Envelope<CrawlJobDto>>(
+    CRAWL_JOBS + '/vbpl-selection',
+    { vbplDocumentIds }
+  )
+  return result.data
 }
 
 // The two sites ingestion can crawl (TriggerCrawlHandler.KnownSources); a new one needs a crawler change

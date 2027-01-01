@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { ListSearchInput } from '@/components/ui/forms/list-toolbar'
 import { useCallback, useId, useState, type FormEvent } from 'react'
 import { readLegal } from '@/features/legal/api/legal'
@@ -61,6 +62,7 @@ import {
   getReviewCase,
   getDocumentVersions,
   getMyDocuments,
+  getErasureAvailability,
   listReviewCases,
   listTemplates,
   SERVICE_CONTRACT_VERSION,
@@ -164,10 +166,17 @@ export default function ReviewRequestPage() {
     | null
   >(null)
   const [requiresErasure, setRequiresErasure] = useState(false)
+  const availability = useQuery({
+    queryKey: ['private', 'erasure-availability'],
+    queryFn: ({ signal }) => getErasureAvailability(signal),
+    enabled: import.meta.env.DEV && !isExpertDemo,
+    staleTime: 300_000,
+    retry: false,
+  })
   const erasureEnabled =
     import.meta.env.DEV &&
     !isExpertDemo &&
-    (import.meta.env.VITE_D03_ERASURE === 'true' || requiresErasure)
+    (availability.data?.enabled || requiresErasure)
   const [erasureDocumentId, setErasureDocumentId] = useState<string | null>(
     null
   )
@@ -837,7 +846,7 @@ export default function ReviewRequestPage() {
                   <ChevronDown
                     size={18}
                     className={cn(
-                      'text-accent-text shrink-0 transition-transform duration-300 motion-reduce:transition-none',
+                      'text-accent-text shrink-0 motion-chevron',
                       documentsOpen && 'rotate-180'
                     )}
                     aria-hidden="true"
@@ -863,7 +872,7 @@ export default function ReviewRequestPage() {
                 id={`${id}-document-options`}
                 inert={!documentsOpen}
                 className={cn(
-                  'grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none',
+                  'grid motion-disclosure',
                   documentsOpen
                     ? 'grid-rows-[1fr] opacity-100'
                     : 'grid-rows-[0fr] opacity-0'
@@ -1056,6 +1065,7 @@ export default function ReviewRequestPage() {
         <CustomSelect
           className={checklist ? '@xl:col-span-full' : undefined}
           label={t('request.upload.template')}
+          required
           value={chosenTemplate?.id ?? ''}
           options={
             templates
@@ -1252,7 +1262,7 @@ export default function ReviewRequestPage() {
   )
 
   return (
-    <div className="[&_.paper]:border-border-subtle min-w-0 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none [&_h2]:font-sans [&_h3]:font-sans">
+    <div className="[&_.paper]:border-border-subtle min-w-0 [&_.paper]:border [&_.paper]:shadow-none [&_h2]:font-sans [&_h3]:font-sans">
       <nav
         aria-label={t('request.title')}
         className="text-fg-muted mb-6 flex flex-wrap items-center gap-2 text-sm"
@@ -1614,9 +1624,7 @@ export default function ReviewRequestPage() {
                           className="text-fg-strong text-lg font-semibold outline-none"
                         >
                           {t('request.drafts')}
-                          <span className="text-danger ml-1" aria-hidden="true">
-                            *
-                          </span>
+                          <RequiredMark />
                         </h2>
                         <HelpTip label={t('request.drafts')}>
                           {t('request.upload.hint')}
@@ -2087,6 +2095,11 @@ export default function ReviewRequestPage() {
           documentsLoading={myDocumentsQuery.isPending}
           documentsError={myDocumentsQuery.isError}
           onRefreshDocuments={() => void myDocumentsQuery.refetch()}
+          onDeleted={id => {
+            setToast(t('request.erasure.personalDone'))
+            if (uploaded?.documentId === id) setUploaded(null)
+            if (chosen && 'documentId' in chosen && chosen.documentId === id) setDraftId('')
+          }}
           onClose={() => setErasureDocumentId(null)}
         />
       )}

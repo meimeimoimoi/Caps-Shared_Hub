@@ -885,7 +885,9 @@
       "INVALID_COMPETENCY_CODE": "Unknown competency; reload the page.",
       "COMPETENCY_DESCRIPTION_TOO_LONG": "The description can be at most 1000 characters.",
       "COMPETENCY_EVIDENCE_MISSING": "Add at least one piece of evidence before submitting.",
-      "COMPETENCY_NEW_EVIDENCE_REQUIRED": "Each competency not passed last time needs at least one new piece of evidence."
+      "COMPETENCY_NEW_EVIDENCE_REQUIRED": "Each competency not passed last time needs at least one new piece of evidence.",
+      "APPLICANT_HAS_OPEN_CASES": "You still have booked cases that are not closed. Send for review after they close.",
+      "OPEN_CASES_UNAVAILABLE": "Your booked cases cannot be checked right now. Try again in a few minutes."
     },
     "newEvidenceRequired": "This is a re-registration after a failed review. Upload new or updated competency evidence for the competencies not met, then send it for review.",
     "titleSingle": "Competency assessment",
@@ -1015,7 +1017,7 @@
       "excused": "Excused because: {{reason}}",
       "yourRequest": "You asked: {{text}}",
       "ask": "Ask for an excuse",
-      "reason": "Reason (required)",
+      "reason": "Reason",
       "evidence": "Attach the hospital note, outage notice… if you have one. You can ask only once per violation; a request without grounds may be declined.",
       "send": "Send request",
       "failed": "Couldn't send. Try again.",
@@ -1062,6 +1064,8 @@
     "add": "Add account",
     "addTitle": "Add a payout account",
     "bank": "Bank",
+    "invalidNumber": "Enter an account number with 6 to 19 digits.",
+    "missingHolder": "Enter the account holder’s name.",
     "pickBank": "Choose a bank",
     "accountNumber": "Account number",
     "holder": "Account holder",

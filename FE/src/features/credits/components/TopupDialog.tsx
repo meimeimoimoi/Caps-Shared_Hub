@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import {
   useCallback,
   useEffect,
@@ -449,11 +450,7 @@ function PaymentDialog({ casePayment, onClose }: TopupDialogProps) {
             />
             <span>{t('wallet.topup.notTransferred')}</span>
           </label>
-          {error && (
-            <p role="alert" className="text-danger">
-              {error}
-            </p>
-          )}
+          {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
           {paymentQuery.isError && (
             <p role="alert" className="text-danger">
               {t('wallet.topup.checkFailed')}

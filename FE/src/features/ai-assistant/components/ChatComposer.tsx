@@ -294,7 +294,7 @@ export function ChatComposer({
       )}
       <div
         className={cn(
-          'bg-surface focus-within:border-border-control/60 flex flex-col border transition-[border-color,box-shadow] duration-200',
+          'bg-surface compound-field focus-within:border-border-control/60 flex flex-col border transition-[border-color,box-shadow] duration-200',
           'border-border rounded-2xl shadow-[0_1px_2px_rgb(0_0_0/0.04),0_12px_32px_-16px_rgb(0_0_0/0.18)] focus-within:shadow-[0_1px_2px_rgb(0_0_0/0.06),0_16px_40px_-14px_rgb(0_0_0/0.26)]',
           prominent ? 'p-2' : 'gap-1.5 p-1.5',
           displayError && 'border-danger'

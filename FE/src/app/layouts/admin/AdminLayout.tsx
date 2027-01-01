@@ -1,8 +1,9 @@
+import { useStaffState } from '@/features/auth/hooks/useStaffState'
+import { useSidebarCollapsed } from '@/components/ui/layout/use-sidebar-collapsed'
+import { AdminEmptyStates } from '@/components/ui/feedback/empty-state'
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
-  useState,
   type ReactNode,
 } from 'react'
 import {
@@ -119,6 +120,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'reviewChecklists'
     | 'users'
     | 'lockedAccounts'
+    | 'passkeyPolicy'
     | 'sensitiveAudit'
     | 'account'
   pendingCount: number
@@ -173,258 +175,281 @@ export function AdminLayout({
   const canApprove = hasAnyPermission(user, [Permission.ExpertApprove])
   const canManagePricing = hasAnyPermission(user, [Permission.PricingManage])
   const isSystemAdmin = hasAnyPermission(user, [Permission.UserManage])
-  const allGroups: NavGroup[] = [
+  const overview: NavItem[] = [
     {
-      // Không tiêu đề nhóm: AppSidebar chỉ hiện tiêu đề khi có chữ
-      group: '',
-      items: [
-        {
-          label: t('navigation.overview'),
-          icon: LayoutDashboard,
-          to: '/admin',
-          active: section === 'overview',
-        },
-      ],
+      label: t('navigation.overview'),
+      icon: LayoutDashboard,
+      to: '/admin',
+      active: section === 'overview',
+    },
+  ]
+  const experts: NavItem[] = [
+    {
+      label: isSystemAdmin ? t('sidebar.eligibility') : t('navigation.pendingExperts'),
+      icon: FileText,
+      to: '/reviewer/gate-1',
+      active: section === 'pending',
+      badge: pendingCount,
     },
     {
-      group: t('navigation.expertReview'),
-      items: [
-        {
-          label: t('navigation.pendingExperts'),
-          icon: FileText,
-          to: '/reviewer/gate-1',
-          active: section === 'pending',
-          badge: pendingCount,
-        },
-        {
-          label: t('navigation.competencyReview'),
-          icon: ClipboardCheck,
-          to: '/reviewer/gate-2',
-          active: section === 'competency',
-        },
-        {
-          label: t('navigation.finalApproval'),
-          icon: BadgeCheck,
-          to: '/admin/experts/approvals',
-          active: section === 'approvals',
-          badge: approvalPendingCount || approvalOverdueCount,
-        },
-        {
-          label: t('navigation.assignments'),
-          icon: UserCog,
-          to: '/admin/experts/assignments',
-          active: section === 'assignments',
-        },
-        {
-          label: t('navigation.manageExperts'),
-          icon: Users,
-          to: '/admin/experts',
-          active: section === 'experts',
-        },
-        {
-          label: t('navigation.excuseRequests'),
-          icon: ShieldQuestion,
-          to: '/admin/experts/excuse-requests',
-          active: section === 'excuseRequests',
-          badge: excuseRequestCount,
-        },
-      ],
+      label: t('navigation.competencyReview'),
+      icon: ClipboardCheck,
+      to: '/reviewer/gate-2',
+      active: section === 'competency',
     },
     {
-      group: t('navigation.operations'),
-      items: [
+      label: isSystemAdmin ? t('sidebar.finalApproval') : t('navigation.finalApproval'),
+      icon: BadgeCheck,
+      to: '/admin/experts/approvals',
+      active: section === 'approvals',
+      badge: approvalPendingCount || approvalOverdueCount,
+    },
+    {
+      label: isSystemAdmin ? t('sidebar.assignments') : t('navigation.assignments'),
+      icon: UserCog,
+      to: '/admin/experts/assignments',
+      active: section === 'assignments',
+    },
+    {
+      label: isSystemAdmin ? t('sidebar.expertList') : t('navigation.manageExperts'),
+      icon: Users,
+      to: '/admin/experts',
+      active: section === 'experts',
+    },
+    {
+      label: isSystemAdmin ? t('sidebar.excuseRequests') : t('navigation.excuseRequests'),
+      icon: ShieldQuestion,
+      to: '/admin/experts/excuse-requests',
+      active: section === 'excuseRequests',
+      badge: excuseRequestCount,
+    },
+  ]
+  const reports: NavItem[] = [
+    {
+      label: t('navigation.complaints'),
+      icon: Flag,
+      to: '/admin/disputes',
+      lockedHint: disputesUnavailable
+        ? t('navigation.notConnected')
+        : undefined,
+      active: section === 'disputes',
+      badge: disputeCount,
+    },
+    {
+      label: t('navigation.claims'),
+      icon: Scale,
+      to: '/admin/claims',
+      lockedHint: disputesUnavailable
+        ? t('navigation.notConnected')
+        : undefined,
+      active: section === 'claims',
+      badge: claimCount,
+    },
+    {
+      label: isSystemAdmin ? t('sidebar.reportsAboutExperts') : t('navigation.expertReports'),
+      icon: ShieldAlert,
+      to: '/admin/expert-reports',
+      lockedHint: disputesUnavailable
+        ? t('navigation.notConnected')
+        : undefined,
+      active: section === 'expertReports',
+      badge: reportCount,
+    },
+    {
+      label: isSystemAdmin ? t('sidebar.reportsAboutAiAnswers') : t('navigation.chatReports'),
+      icon: MessageSquareWarning,
+      to: '/admin/chat-reports',
+      active: section === 'chatReports',
+    },
+  ]
+  const payments: NavItem[] = [
+    {
+      label: isSystemAdmin ? t('sidebar.payments') : t('navigation.payouts'),
+      icon: CreditCard,
+      to: '/admin/escrow',
+      active: section === 'escrow',
+      children: [
         {
-          label: t('navigation.complaints'),
-          icon: Flag,
-          to: '/admin/disputes',
-          lockedHint: disputesUnavailable
-            ? t('navigation.notConnected')
-            : undefined,
-          active: section === 'disputes',
-          badge: disputeCount,
-        },
-        {
-          label: t('navigation.claims'),
-          icon: Scale,
-          to: '/admin/claims',
-          lockedHint: disputesUnavailable
-            ? t('navigation.notConnected')
-            : undefined,
-          active: section === 'claims',
-          badge: claimCount,
-        },
-        {
-          label: t('navigation.expertReports'),
-          icon: ShieldAlert,
-          to: '/admin/expert-reports',
-          lockedHint: disputesUnavailable
-            ? t('navigation.notConnected')
-            : undefined,
-          active: section === 'expertReports',
-          badge: reportCount,
-        },
-        {
-          label: t('navigation.chatReports'),
-          icon: MessageSquareWarning,
-          to: '/admin/chat-reports',
-          active: section === 'chatReports',
-        },
-        {
-          label: t('navigation.payouts'),
-          icon: CreditCard,
+          id: 'payouts',
+          label: t('payouts.ui.queueTitle'),
           to: '/admin/escrow',
-          active: section === 'escrow',
-          children: [
-            {
-              id: 'payouts',
-              label: t('payouts.ui.queueTitle'),
-              to: '/admin/escrow',
-              active: section === 'escrow' && activeView === 'payouts',
-            },
-            {
-              id: 'escrows',
-              label: t('payouts.ui.escrowTab'),
-              to: '/admin/escrow?view=escrows',
-              active: section === 'escrow' && activeView === 'escrows',
-            },
-          ],
-          badge: payoutFailedCount,
+          active: section === 'escrow' && activeView === 'payouts',
         },
         {
-          label: t('navigation.revenue'),
-          icon: ChartColumn,
-          to: '/admin/revenue',
-          active: section === 'revenue',
-        },
-        {
-          label: t('navigation.bankAccounts'),
-          icon: Landmark,
-          to: '/admin/bank-accounts',
-          active: section === 'bankAccounts',
-          badge: bankAccountCount,
-        },
-        {
-          label: t('navigation.refundAccounts'),
-          icon: Landmark,
-          to: '/admin/refund-accounts',
-          active: section === 'refundAccounts',
+          id: 'escrows',
+          label: t('payouts.ui.escrowTab'),
+          to: '/admin/escrow?view=escrows',
+          active: section === 'escrow' && activeView === 'escrows',
         },
       ],
+      badge: payoutFailedCount,
+    },
+  ]
+  const revenue: NavItem[] = [
+    {
+      label: t('navigation.revenue'),
+      icon: ChartColumn,
+      to: '/admin/revenue',
+      active: section === 'revenue',
+    },
+  ]
+  const bankAccounts: NavItem[] = [
+    {
+      label: isSystemAdmin ? t('sidebar.payoutAccounts') : t('navigation.bankAccounts'),
+      icon: Landmark,
+      to: '/admin/bank-accounts',
+      active: section === 'bankAccounts',
+      badge: bankAccountCount,
     },
     {
-      // Everything that sets money or rules: platform cut, review-fee ranges, vetting parameters
-      group: t('navigation.feesAndPolicy'),
-      items: [
+      label: isSystemAdmin ? t('sidebar.refundAccounts') : t('navigation.refundAccounts'),
+      icon: Landmark,
+      to: '/admin/refund-accounts',
+      active: section === 'refundAccounts',
+    },
+  ]
+  const fees: NavItem[] = [
+    {
+      label: t('navigation.platformFees'),
+      icon: Banknote,
+      to: '/admin/platform-fees',
+      active: section === 'platformFees',
+    },
+    {
+      label: t('navigation.pricing'),
+      icon: Tag,
+      to: '/admin/pricing',
+      active: section === 'pricing',
+    },
+  ]
+  const templates: NavItem[] = [
+    {
+      label: isSystemAdmin ? t('sidebar.templates') : t('navigation.reviewChecklists'),
+      icon: ListChecks,
+      to: '/admin/review-checklists',
+      active: section === 'reviewChecklists',
+      children: [
         {
-          label: t('navigation.platformFees'),
-          icon: Banknote,
-          to: '/admin/platform-fees',
-          active: section === 'platformFees',
-        },
-        {
-          label: t('navigation.pricing'),
-          icon: Tag,
-          to: '/admin/pricing',
-          active: section === 'pricing',
-        },
-        {
-          label: t('navigation.reviewChecklists'),
-          icon: ListChecks,
+          id: 'pending',
+          label: t('templateApproval.tabs.pending'),
           to: '/admin/review-checklists',
-          active: section === 'reviewChecklists',
-          children: [
-            {
-              id: 'pending',
-              label: t('templateApproval.tabs.pending'),
-              to: '/admin/review-checklists',
-              active: section === 'reviewChecklists' && activeView === 'pending',
-              badge: templateApprovalCount,
-            },
-            {
-              id: 'approved',
-              label: t('templateApproval.tabs.approved'),
-              to: '/admin/review-checklists?tab=approved',
-              active: section === 'reviewChecklists' && activeView === 'approved',
-            },
-          ],
+          active: section === 'reviewChecklists' && activeView === 'pending',
           badge: templateApprovalCount,
         },
         {
-          label: t('navigation.expertPolicy'),
-          icon: SlidersHorizontal,
-          to: '/admin/experts/policy',
-          active: section === 'expertPolicy',
+          id: 'approved',
+          label: t('templateApproval.tabs.approved'),
+          to: '/admin/review-checklists?tab=approved',
+          active: section === 'reviewChecklists' && activeView === 'approved',
         },
-        ...(import.meta.env.DEV ? [{
-          label: 'Văn bản pháp lý',
-          icon: FileText,
-          to: '/admin/legal',
-          active: section === 'legal',
-          children: [
-            ['documents','Quản lý văn bản'],['appendices','Phụ lục hợp đồng'],['signed','Hợp đồng đã ký'],['versions','Lịch sử phiên bản'],['audit','Nhật ký thay đổi']
-          ].map(([id,label])=>({id,label,to:'/admin/legal?view='+id,active:section==='legal' && activeView===id})),
-        }] : []),
-        ...(import.meta.env.DEV
-          ? [
-              {
-                label: 'Chính sách bảo vệ dữ liệu',
-                icon: SlidersHorizontal,
-                to: '/admin/data-policy',
-                active: section === 'dataPolicy',
-                children: policyViews
-                  .filter(view => view.id !== 'monitoring' || canMonitor)
-                  .map(view => ({ ...view, active: section === 'dataPolicy' && activeView === view.id })),
-              },
-            ]
-          : []),
       ],
-    },
-    {
-      group: t('navigation.system'),
-      items: [
-        {
-          label: t('systemLog.title'),
-          icon: ShieldAlert,
-          to: '/admin/sensitive-audit',
-          active: section === 'sensitiveAudit',
-          children: systemLogViews
-            .filter(([, permission]) => hasAnyPermission(user, [permission]))
-            .map(([id]) => ({
-              id,
-              label: t(`systemLog.tabs.${id}`),
-              to: `/admin/sensitive-audit?view=${id}`,
-              active: section === 'sensitiveAudit' && activeView === id,
-            })),
-        },
-        {
-          label: t('navigation.users'),
-          icon: UsersRound,
-          to: '/admin/users',
-          lockedHint: usersUnavailable
-            ? t('navigation.notConnected')
-            : undefined,
-          active: section === 'users',
-        },
-        {
-          label: t('navigation.lockedAccounts'),
-          icon: Lock,
-          to: '/admin/users/locked',
-          lockedHint: usersUnavailable
-            ? t('navigation.notConnected')
-            : undefined,
-          active: section === 'lockedAccounts',
-          badge: appealCount,
-        },
-        {
-          label: t('navigation.accounts'),
-          icon: UserRound,
-          to: '/admin/account',
-          active: section === 'account',
-        },
-        // ponytail: bỏ mục Cài đặt (chưa có trang, hiện mờ dễ tưởng lỗi); thêm lại khi có màn cấu hình hệ thống
-      ],
+      badge: templateApprovalCount,
     },
   ]
+  const expertPolicy: NavItem[] = [
+    {
+      label: t('navigation.expertPolicy'),
+      icon: SlidersHorizontal,
+      to: '/admin/experts/policy',
+      active: section === 'expertPolicy',
+    },
+  ]
+  const legal: NavItem[] = [
+    ...(import.meta.env.DEV ? [{
+      label: t('sidebar.legal'),
+      icon: FileText,
+      to: '/admin/legal',
+      active: section === 'legal',
+      children: [
+        ['documents',t('sidebar.documentList')],['appendices','Phụ lục hợp đồng'],['signed','Hợp đồng đã ký'],['versions','Lịch sử phiên bản'],['audit','Nhật ký thay đổi'],['consents','Lịch sử xác nhận']
+      ].map(([id,label])=>({id,label,to:'/admin/legal?view='+id,active:section==='legal' && activeView===id})),
+    }] : []),
+  ]
+  const dataPolicy: NavItem[] = [
+    ...(import.meta.env.DEV
+      ? [
+          {
+            label: 'Chính sách bảo vệ dữ liệu',
+            icon: SlidersHorizontal,
+            to: '/admin/data-policy',
+            active: section === 'dataPolicy',
+            children: policyViews
+              .filter(view => view.id !== 'monitoring' || canMonitor)
+              .map(view => ({ ...view, active: section === 'dataPolicy' && activeView === view.id })),
+          },
+        ]
+      : []),
+  ]
+  const logs: NavItem[] = [
+    {
+      label: t('systemLog.title'),
+      icon: ShieldAlert,
+      to: '/admin/sensitive-audit',
+      active: section === 'sensitiveAudit',
+      children: systemLogViews
+        .filter(([, permission]) => hasAnyPermission(user, [permission]))
+        .map(([id]) => ({
+          id,
+          label: t(`systemLog.tabs.${id}`),
+          to: `/admin/sensitive-audit?view=${id}`,
+          active: section === 'sensitiveAudit' && activeView === id,
+        })),
+    },
+  ]
+  const users: NavItem[] = [
+    {
+      label: t('navigation.users'),
+      icon: UsersRound,
+      to: '/admin/users',
+      lockedHint: usersUnavailable
+        ? t('navigation.notConnected')
+        : undefined,
+      active: section === 'users',
+    },
+    {
+      label: t('navigation.lockedAccounts'),
+      icon: Lock,
+      to: '/admin/users/locked',
+      lockedHint: usersUnavailable
+        ? t('navigation.notConnected')
+        : undefined,
+      active: section === 'lockedAccounts',
+      badge: appealCount,
+    },
+    {
+      label: t('passkeyPolicy.title'),
+      icon: ShieldQuestion,
+      to: '/admin/passkeys',
+      active: section === 'passkeyPolicy',
+    },
+  ]
+  const accountItems: NavItem[] = [
+    {
+      label: isSystemAdmin ? t('sidebar.personal') : t('navigation.accounts'),
+      icon: UserRound,
+      to: '/admin/account',
+      active: section === 'account',
+    },
+  ]
+
+  const allGroups: NavGroup[] = isSystemAdmin
+    ? [
+        { group: '', items: overview },
+        { group: t('sidebar.experts'), items: experts },
+        { group: t('sidebar.reports'), items: reports },
+        { group: t('sidebar.finance'), items: [...payments, ...bankAccounts, ...revenue] },
+        { group: legal.length ? t('sidebar.documents') : '', items: [...templates, ...legal] },
+        { group: t('navigation.settings'), items: [...fees, ...expertPolicy] },
+        { group: t('sidebar.security'), items: [...users, ...dataPolicy, ...logs] },
+        { group: '', items: accountItems },
+      ]
+    : [
+        { group: '', items: overview },
+        { group: t('navigation.expertReview'), items: experts },
+        { group: t('navigation.operations'), items: [...reports, ...payments, ...revenue, ...bankAccounts] },
+        { group: t('navigation.feesAndPolicy'), items: [...fees, ...templates, ...expertPolicy, ...legal, ...dataPolicy] },
+        { group: t('navigation.system'), items: [...logs, ...users, ...accountItems] },
+      ]
   const pricingRoutes = ['/admin/platform-fees']
   const reviewerRoutes = ['/reviewer/gate-1', '/reviewer/gate-2']
   const approvalRoutes = [
@@ -449,6 +474,7 @@ export function AdminLayout({
     '/admin/users',
     '/admin/legal',
     '/admin/users/locked',
+    '/admin/passkeys',
   ]
   const allowed = allGroups
     .map((g) => ({
@@ -481,9 +507,6 @@ export function AdminLayout({
   return <RoleShell nav={nav} {...page} />
 }
 
-// Admin routes mount separate shells. Keep each navigation pane's offset across those mounts.
-const sidebarScroll = { desktop: 0, drawer: 0 }
-
 interface RoleShellProps extends ShellPageProps {
   nav: NavGroup[]
   searchPlaceholder?: string
@@ -499,14 +522,8 @@ export function RoleShell({
   notifications = [],
   children,
 }: RoleShellProps) {
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useSidebarCollapsed('/admin')
   const drawer = useRef<HTMLDialogElement>(null)
-  const desktopNavigation = useRef<HTMLElement>(null)
-  const drawerNavigation = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    if (desktopNavigation.current)
-      desktopNavigation.current.scrollTop = sidebarScroll.desktop
-  }, [])
   useDialogMotion(drawer, 'drawer-left')
   const drawerTrigger = useRef<HTMLButtonElement>(null)
   const { t } = useTranslation(['common', 'admin'])
@@ -519,6 +536,7 @@ export function RoleShell({
     includeSensitiveAuditAlerts: true,
   })
   const user = useAuthStore((state) => state.user)
+  const staffState = useStaffState()
   const groups: SidebarGroup[] = nav.map(({ group, items }, groupIndex) => ({
     id: `admin-group-${groupIndex}`,
     label: group,
@@ -550,12 +568,13 @@ export function RoleShell({
   }, [pageTitle])
   const openDrawer = () => {
     drawer.current?.showModal()
-    if (drawerNavigation.current)
-      drawerNavigation.current.scrollTop = sidebarScroll.drawer
   }
   const closeDrawer = () => drawer.current?.close()
   return (
-    <div data-density="compact" className="bg-desk-2 text-fg min-h-svh">
+    <div
+      data-density="compact"
+      className="bg-desk-2 text-fg min-h-svh [&_h1:not(.legal-typeset_*)]:text-[30px]! max-sm:[&_h1:not(.legal-typeset_*)]:text-[27px]! [&_:is(h1,h2,h3):not(.legal-typeset_*)]:font-sans! [&_:is(h1,h2,h3):not(.legal-typeset_*)]:font-semibold!"
+    >
       <a
         href="#admin-main"
         className="focus:bg-paper sr-only z-50 focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:p-3"
@@ -569,11 +588,6 @@ export function RoleShell({
           groups={groups}
           navigationLabel={t('common:navigation.admin')}
           homeHref="/admin"
-          navigationRef={desktopNavigation}
-          onNavigationScroll={({ currentTarget }) => {
-            if (currentTarget.clientHeight)
-              sidebarScroll.desktop = currentTarget.scrollTop
-          }}
           collapsed={collapsed}
           onToggleCollapse={() => setCollapsed((value) => !value)}
         />
@@ -588,11 +602,6 @@ export function RoleShell({
           groups={groups}
           navigationLabel={t('common:navigation.admin')}
           homeHref="/admin"
-          navigationRef={drawerNavigation}
-          onNavigationScroll={({ currentTarget }) => {
-            if (currentTarget.clientHeight)
-              sidebarScroll.drawer = currentTarget.scrollTop
-          }}
           onNavigate={closeDrawer}
           onClose={closeDrawer}
         />
@@ -646,12 +655,12 @@ export function RoleShell({
           // Skip-link target only: clicking empty space focuses it, which must not draw a focus ring
           className="animate-enter min-w-0 px-4 pt-6 pb-12 outline-none md:px-6 md:pt-8 lg:px-8"
         >
-          {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && (
+          {staffState.data === 'VERIFIED' && (
             <StaffPasskeyPanel
               systemAdmin={hasAnyPermission(user, [Permission.UserManage])}
             />
           )}
-          {children}
+          <AdminEmptyStates>{children}</AdminEmptyStates>
         </main>
       </div>
     </div>

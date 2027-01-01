@@ -81,6 +81,7 @@ export function useExperts() {
     rows,
     {
       name: (e) => e.name,
+      status: (e) => e.serviceStatus,
       service: (e) => e.serviceName,
       fee: (e) => e.fee,
       activeCases: (e) => e.activeCases,

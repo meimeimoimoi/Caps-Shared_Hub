@@ -50,7 +50,7 @@ const groupTitles = new Map([
 ])
 
 const disclosureCls =
-  'flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left hover:bg-sunken/60 focus-visible:outline-none! focus-visible:shadow-none! focus-visible:bg-sunken focus-visible:underline motion-safe:transition-colors'
+  'flex w-full items-center gap-3 rounded-lg px-4 py-3 text-left data-row focus-visible:outline-none! focus-visible:shadow-none! focus-visible:bg-sunken focus-visible:underline'
 
 const inputCls =
   'bg-paper text-fg-strong focus:border-fg-muted h-11 w-full min-w-0 rounded-lg border border-border-control px-3 text-sm font-normal shadow-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-fg-muted/20'
@@ -437,14 +437,7 @@ function Editor({
       </section>
 
       <div className="paper mt-5 flex flex-wrap items-center justify-end gap-2 p-3 sm:gap-3 sm:p-4 [&_.btn]:h-10! [&_.btn]:rounded-lg [&_.btn]:text-sm [&_.btn]:shadow-none!">
-        {error && (
-          <p
-            role="alert"
-            className="text-danger max-h-16 w-full overflow-auto text-sm"
-          >
-            {error}
-          </p>
-        )}
+        {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
         <button
           type="button"
           disabled={busy}
@@ -508,7 +501,7 @@ function EntryList({
     })
 
   return (
-    <div className="bg-paper border-border-subtle min-w-0 overflow-hidden rounded-xl border">
+    <div className="bg-paper border-border-subtle min-w-0 overflow-hidden rounded-2xl border">
       <div className="border-border-subtle bg-sunken/50 border-b px-4 py-3 sm:px-5">
         <div className="mb-3 flex items-center gap-2">
           <span className="bg-accent-soft text-accent-text grid size-8 shrink-0 place-items-center rounded-lg">
@@ -596,7 +589,7 @@ function DisclosureArrow({ open }: { open: boolean }) {
     <ChevronDown
       size={16}
       aria-hidden="true"
-      className={`shrink-0 motion-safe:transition-transform motion-safe:duration-300 ${open ? 'rotate-180' : ''}`}
+      className={`shrink-0 motion-chevron ${open ? 'rotate-180' : ''}`}
     />
   )
 }
@@ -614,7 +607,7 @@ function DisclosurePanel({
     <div
       id={id}
       inert={!open}
-      className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+      className={`grid motion-disclosure ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
     >
       <div className="min-h-0 overflow-hidden">{children}</div>
     </div>
@@ -697,7 +690,7 @@ function TypePicker({
   return (
     <fieldset
       aria-labelledby={id}
-      className="bg-paper border-border-subtle min-w-0 overflow-hidden rounded-xl border text-sm"
+      className="bg-paper border-border-subtle min-w-0 overflow-hidden rounded-2xl border text-sm"
     >
       <div className="bg-sunken/50 border-border-subtle flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b px-3 py-2.5 sm:px-4">
         <div className="flex min-w-0 items-center gap-2">

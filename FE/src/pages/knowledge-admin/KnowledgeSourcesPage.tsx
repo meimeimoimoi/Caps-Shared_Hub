@@ -1,3 +1,4 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { KNOWLEDGE_WORKSPACE_CLASS } from '../../features/knowledgeAdmin-review-approval/constants'
 import {
   ListSearchInput,
@@ -12,15 +13,15 @@ import {
 } from '@/components/ui/feedback/toast-content'
 import { useCallback, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import {
   FilterX,
   CalendarClock,
   Hand,
-  ArrowRight,
   ArrowUpRight,
   Play,
+  Search,
   TriangleAlert,
 } from 'lucide-react'
 import { activateTableRow } from '@/components/ui/navigation/row-navigation'
@@ -33,12 +34,14 @@ import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { ScheduleCard } from '../../features/knowledgeAdmin-sources/components/ScheduleCard'
+import { VbplSearchDialog } from '../../features/knowledgeAdmin-sources/components/VbplSearchDialog'
 import { RunDialog } from '../../features/knowledgeAdmin-sources/components/RunDialog'
 import { KeywordSetCard } from '../../features/knowledgeAdmin-sources/components/KeywordSetCard'
 import { useKeywordSet } from '../../features/knowledgeAdmin-sources/hooks/useKeywordSet'
 import type {
   CollectionRun,
   RunInput,
+  VbplTitle,
 } from '../../features/knowledgeAdmin-sources/types'
 import {
   RUN_TRIGGER,
@@ -50,7 +53,7 @@ import { runResult } from '../../features/knowledgeAdmin-sources/api/mappers'
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap'
 const rowCls =
-  'border-border-subtle hover:bg-sunken/60 border-t transition-colors [&>td]:px-4 [&>td]:py-4'
+  'border-border-subtle bg-paper data-row border-t [&>td]:px-4 [&>td]:py-4'
 
 const triggerIcon = { MANUAL: Hand, SCHEDULED: CalendarClock } as const
 
@@ -108,6 +111,8 @@ export default function KnowledgeSourcesPage() {
     !collection.isLoading &&
     !running
 
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [selected, setSelected] = useState<VbplTitle[]>([])
   const [runOpen, setRunOpen] = useState(false)
   const runNow = () => {
     if (canRun) setRunOpen(true)
@@ -138,15 +143,25 @@ export default function KnowledgeSourcesPage() {
             duyệt. Văn bản không đổi được bỏ qua.
           </HelpTip>
         </div>
-        <button
-          type="button"
-          onClick={runNow}
-          disabled={!canRun}
-          className="btn btn-press btn-primary rounded-lg text-sm shadow-none"
-        >
-          <Play size={16} aria-hidden="true" />
-          {running ? 'Đang chạy…' : 'Chạy thu thập ngay'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="btn btn-press btn-secondary rounded-lg text-sm shadow-none"
+          >
+            <Search size={16} aria-hidden="true" />
+            Tìm kiếm và nạp{selected.length > 0 && ' (' + selected.length + ')'}
+          </button>
+          <button
+            type="button"
+            onClick={runNow}
+            disabled={!canRun}
+            className="btn btn-press btn-primary rounded-lg text-sm shadow-none"
+          >
+            <Play size={16} aria-hidden="true" />
+            {running ? 'Đang chạy…' : 'Chạy thu thập ngay'}
+          </button>
+        </div>
       </div>
 
       {!data ? (
@@ -208,7 +223,7 @@ export default function KnowledgeSourcesPage() {
                 {data.sources.map((source) => (
                   <li
                     key={source.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-5 py-4"
+                    className="data-row flex flex-wrap items-center justify-between gap-3 px-5 py-4"
                   >
                     <div className="min-w-0 flex-1">
                       <p
@@ -315,7 +330,7 @@ export default function KnowledgeSourcesPage() {
                   onClick={clearFilters}
                   aria-label="Xóa bộ lọc"
                   title="Xóa bộ lọc"
-                  className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="text-fg-muted action-hover focus-visible:outline-accent inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   <FilterX size={16} aria-hidden="true" /> Xóa bộ lọc
                 </button>
@@ -365,7 +380,7 @@ export default function KnowledgeSourcesPage() {
                     <col className="w-32" />
                     {countColumns.map(({ key }) => <col key={key} className={key === 'newVersions' ? 'w-32' : 'w-28'} />)}
                     <col />
-                    <col className="w-44" />
+                    <col className="w-28" />
                   </colgroup>
                   <thead>
                     <tr className={headCls}>
@@ -413,7 +428,7 @@ export default function KnowledgeSourcesPage() {
                               navigate(`/knowledge/sources/runs/${run.id}`)
                             )
                         }}
-                        className={`group ${rowCls} ${run.id ? 'focus-within:bg-sunken/60 cursor-pointer' : ''}`}
+                        className={`group ${rowCls} ${run.id ? 'focus-within:bg-row-hover cursor-pointer' : ''}`}
                       >
                         <td className="num text-fg-strong font-medium">
                           {formatDateTime(run.at)}
@@ -435,16 +450,13 @@ export default function KnowledgeSourcesPage() {
                         <td>
                           <RunMessage run={run} />
                         </td>
-                        <td className="bg-paper sticky right-0 z-10 text-right whitespace-nowrap transition-colors group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
+                        <td className="bg-inherit sticky right-0 z-10 text-right whitespace-nowrap">
                           {run.id && (
-                            <Link
+                            <RowAction
+                              label="Xem chi tiết"
                               to={`/knowledge/sources/runs/${run.id}`}
                               aria-label={`Xem chi tiết lượt thu thập lúc ${formatDateTime(run.at)}`}
-                              className="text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center gap-2 px-3 font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                            >
-                              Xem chi tiết{' '}
-                              <ArrowRight size={16} aria-hidden="true" />
-                            </Link>
+                            />
                           )}
                         </td>
                       </tr>
@@ -467,6 +479,18 @@ export default function KnowledgeSourcesPage() {
         </div>
       )}
 
+      {searchOpen && (
+        <VbplSearchDialog
+          selected={selected}
+          onSelect={setSelected}
+          onStarted={(id) => {
+            setSelected([])
+            setSearchOpen(false)
+            navigate('/knowledge/sources/runs/' + id)
+          }}
+          onClose={() => setSearchOpen(false)}
+        />
+      )}
       {runOpen && data && (
         <RunDialog
           sources={data.sources}

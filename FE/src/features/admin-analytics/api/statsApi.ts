@@ -45,14 +45,15 @@ export async function getRevenuePage(
   from: string,
   to: string,
   before: RevenueCursor,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  sort?: import('@/lib/table-sort').TableSort
 ) {
   if (isExpertDemo)
     return { items: [], nextAt: null, nextId: null } as RevenuePage
   const res = await api.get<Envelope<RevenuePage>>(
     '/api/v1/admin/billing/stats/revenue',
     {
-      params: { from, to, beforeAt: before?.at, beforeId: before?.id },
+      params: { from, to, beforeAt: before?.at, beforeId: before?.id, sortBy: sort?.key, descending: sort?.direction !== 'asc' },
       signal,
     }
   )

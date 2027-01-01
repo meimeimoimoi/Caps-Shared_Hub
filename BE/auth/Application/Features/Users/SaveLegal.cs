@@ -92,12 +92,13 @@ public sealed class SaveLegalHandler(ILegalStore store, TimeProvider clock, ILeg
                     command.RequireAcceptance,
                     command.Reason.Trim(),
                     command.Destination,
-                    target?.Version ?? 0
+                    target?.Version ?? 0,
+                    target?.RevisionNumber
                 )
             : command.Copy != null && command.EffectiveAt == null
                 ? LegalRevision.Draft(
                     command.Kind,
-                    (head?.Version ?? 0) + 1,
+                    1,
                     command.UserId,
                     command.Copy,
                     now,

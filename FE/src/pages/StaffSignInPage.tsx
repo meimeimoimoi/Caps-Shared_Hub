@@ -22,7 +22,7 @@ export default function StaffSignInPage() {
   const { user, isAuthenticated, logout, error } = useAuth()
   const { state } = useLocation()
   const home = user && staffHomePath(user)
-  const verification = useStaffState(!!home && isAuthenticated)
+  const verification = useStaffState(!!home && isAuthenticated, true)
   const [backupMode, setBackupMode] = useState(false)
   const title =
     verification.data === 'ENROLL'
@@ -35,7 +35,7 @@ export default function StaffSignInPage() {
     return <Navigate replace to="/login" state={state} />
   if (!home) return <Navigate replace to="/" />
   if (
-    import.meta.env.VITE_STAFF_VERIFICATION !== 'true' ||
+    verification.data === 'DISABLED' || verification.data === 'UNCONFIGURED' ||
     verification.data === 'VERIFIED'
   ) {
     return (

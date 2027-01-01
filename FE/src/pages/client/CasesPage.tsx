@@ -1,19 +1,18 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
-import { useId, useState } from 'react'
+import { useCallback, useId, useState } from 'react'
+import { Toast } from '@/components/ui/feedback/toast'
+import { useQuery } from '@tanstack/react-query'
+import { getErasureAvailability, getMyDocuments } from '@/features/review-case/api/reviewCaseApi'
+import { DocumentErasureDialog } from '@/features/review-case/components/DocumentErasureDialog'
+import { isExpertDemo } from '@/lib/expert-data-source'
 import { useTranslation } from 'react-i18next'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import {
-  ArrowRight,
-  FilterX,
-  RefreshCw,
-  FolderSearch,
-
-  Store,
-} from 'lucide-react'
+import { FilterX, RefreshCw, FolderSearch, Trash2, Store } from 'lucide-react'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { activateTableRow } from '@/components/ui/navigation/row-navigation'
@@ -22,6 +21,7 @@ import type { Tone } from '@/lib/constants'
 import { cn, foldVietnamese } from '@/lib/utils'
 import { useCaseUnread } from '@/features/review-case/hooks/useCaseChat'
 import { useClientCases } from '@/features/review-case/hooks/useReviewCases'
+import { useApprovedExpert } from '@/features/expert-context'
 import {
   ACTION_STATUSES,
   CLOSED_STATUSES,
@@ -90,6 +90,8 @@ const match = (f: Filter, c: ReviewCase) =>
 /** Client case history; URL filters preserve the selected view on shared links. */
 export default function CasesPage() {
   const { t } = useTranslation('reviewCase')
+  // An approved expert only follows the cases booked before; new bookings are closed to them
+  const approvedExpert = useApprovedExpert()
   const f = useCaseFormat()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
@@ -103,6 +105,21 @@ export default function CasesPage() {
   // ponytail: the API returns every case and the filters run here; add server paging if lists grow past a few hundred
   const { cases, isPending, isError, refetch } = useClientCases()
   const [refreshing, setRefreshing] = useState(false)
+  const [erasureOpen, setErasureOpen] = useState(false)
+  const [deleted, setDeleted] = useState(false)
+  const clearDeleted = useCallback(() => setDeleted(false), [])
+  const availability = useQuery({
+    queryKey: ['private', 'erasure-availability'],
+    queryFn: ({ signal }) => getErasureAvailability(signal),
+    enabled: import.meta.env.DEV && !isExpertDemo,
+    staleTime: 300_000,
+    retry: false,
+  })
+  const documents = useQuery({
+    queryKey: ['private', 'my-documents'],
+    queryFn: ({ signal }) => getMyDocuments(signal),
+    enabled: erasureOpen,
+  })
   const refresh = async () => {
     setRefreshing(true)
     try {
@@ -167,10 +184,18 @@ export default function CasesPage() {
         }
         actions={
           <>
-            <Link to="/marketplace" className="btn btn-primary">
-              <Store size={17} aria-hidden="true" />
-              {t('cases.new')}
-            </Link>
+            {!approvedExpert && (
+              <Link to="/marketplace" className="btn btn-primary">
+                <Store size={17} aria-hidden="true" />
+                {t('cases.new')}
+              </Link>
+            )}
+            {import.meta.env.DEV && !isExpertDemo && availability.data?.enabled && (
+              <button type="button" className="btn btn-secondary" onClick={() => setErasureOpen(true)}>
+                <Trash2 size={16} aria-hidden />
+                {t('request.erasure.open')}
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-secondary min-w-32"
@@ -192,6 +217,18 @@ export default function CasesPage() {
           </>
         }
       />
+      {deleted && <Toast message={t('request.erasure.personalDone')} onDone={clearDeleted} />}
+      {erasureOpen && (
+        <DocumentErasureDialog
+          initialDocumentId=""
+          documents={documents.data ?? []}
+          documentsLoading={documents.isPending}
+          documentsError={documents.isError}
+          onRefreshDocuments={() => void documents.refetch()}
+          onDeleted={() => setDeleted(true)}
+          onClose={() => setErasureOpen(false)}
+        />
+      )}
       {/* Search first, then compact dropdowns; the result count sits at the far end */}
       {/* Shown while loading too, so the list does not jump down when the toolbar appears */}
       {(isPending || cases.length > 0) && (
@@ -295,7 +332,7 @@ export default function CasesPage() {
 
       <div
         className={cn(
-          'border-border-subtle bg-paper rounded-xl border',
+          'border-border-subtle bg-paper rounded-2xl border',
           !cases.length && 'mt-6'
         )}
       >
@@ -367,7 +404,7 @@ export default function CasesPage() {
                   >
                     {t('cases.resetFilters')}
                   </button>
-                ) : (
+                ) : approvedExpert ? undefined : (
                   <Link to="/marketplace" className="btn btn-primary">
                     {t('cases.new')}
                   </Link>
@@ -378,7 +415,7 @@ export default function CasesPage() {
         ) : (
           <div className="min-w-0">
             {/* Only the table clips to the corners: clipping the card would cut off the page-size menu */}
-            <div className="overflow-x-auto rounded-t-xl">
+            <div className="overflow-x-auto rounded-t-2xl">
               <table className="w-full table-fixed text-[13px] max-xl:block">
                 <thead className="bg-sunken text-fg-muted text-left max-xl:sr-only">
                   <tr className="[&>th]:px-3 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
@@ -437,7 +474,7 @@ export default function CasesPage() {
                     >
                       {t('cases.cols.fee')}
                     </SortableTh>
-                    <th scope="col" className="w-[14%]">
+                    <th scope="col" className="w-[14%] text-right">
                       {t('cases.actions')}
                     </th>
                   </tr>
@@ -452,7 +489,7 @@ export default function CasesPage() {
                           navigate(`/cases/${c.id}`)
                         )
                       }
-                      className="border-border-subtle hover:bg-sunken/40 cursor-pointer border-t transition-colors max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-4 max-xl:p-4 [&>td]:px-3 [&>td]:py-[18px] max-xl:[&>td]:px-0 max-xl:[&>td]:py-2"
+                      className="border-border-subtle data-row cursor-pointer border-t max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-4 max-xl:p-4 [&>td]:px-3 [&>td]:py-[18px] max-xl:[&>td]:px-0 max-xl:[&>td]:py-2"
                     >
                       <td className="max-xl:col-span-2">
                         {/* Clients know a case by its title and service, not its internal code */}
@@ -489,15 +526,12 @@ export default function CasesPage() {
                       <td className="num text-fg-strong text-right font-semibold whitespace-nowrap max-xl:text-left">
                         {f.money(c.amount)}
                       </td>
-                      <td className="max-xl:text-right">
-                        <Link
+                      <td className="text-right">
+                        <RowAction
+                          label={t('cases.viewDetails')}
                           to={`/cases/${c.id}`}
                           aria-label={t('cases.openCase', { title: c.title })}
-                          className="text-accent-text focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 text-[13px] font-semibold whitespace-nowrap underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                        >
-                          {t('cases.viewDetails')}
-                          <ArrowRight size={15} aria-hidden="true" />
-                        </Link>
+                        />
                       </td>
                     </tr>
                   ))}

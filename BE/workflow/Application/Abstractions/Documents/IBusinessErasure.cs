@@ -6,6 +6,8 @@ namespace Caps.Workflow.Application.Abstractions.Documents;
 /// <summary>Operations for authenticated document erasure requests and case-scoped holds.</summary>
 public interface IBusinessErasure
 {
+    Task<bool> CanDeleteDirectlyAsync(Guid documentId, Guid actorId, CancellationToken ct);
+    Task DeletePersonalAsync(Guid documentId, Guid actorId, CancellationToken ct);
     Task<bool> IsExportBlockedAsync(Guid documentId, Guid versionId, CancellationToken ct);
     Task<bool> HasCaseHoldAsync(Guid caseId, CancellationToken ct);
     Task<DraftRetention> DraftAsync(
@@ -35,10 +37,9 @@ public interface IBusinessErasure
         bool restrictionsCleared,
         CancellationToken ct
     );
-    Task RecordExternalScopeAsync(
-        Guid documentId,
-        Guid actorId,
-        ExternalCopy[] copies,
-        CancellationToken ct
+    Task<(Request Request, ExternalLocation[] Absent, bool CaseFileOpened)> ReadExternalScopeAsync(
+        Guid documentId, Guid actorId, CancellationToken ct
     );
+    Task<Guid[]> DueRetriesAsync(CancellationToken ct);
+    Task<Request?> RetryScheduledAsync(Guid documentId, CancellationToken ct);
 }

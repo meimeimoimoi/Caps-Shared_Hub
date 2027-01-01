@@ -116,3 +116,32 @@ test('delete control opens its confirmation instead of navigating; row padding s
   await cell.click({ position: { x: 5, y: 5 } })
   await expect(page).toHaveURL(new RegExp(`/knowledge/documents/${id}$`))
 })
+
+test('an indirect VBPL match warns the reviewer in the queue and before approval', async ({ page }) => {
+  const related = { ...document, source: 'CRAWL_VBPL', isIndirectTndnMatch: true }
+  await page.route(/\/api\/v1\/knowledge\/documents(?:\?|$)/, (route) =>
+    route.fulfill({
+      json: { success: true, data: { items: [related], total: 1, page: 1, pageSize: 20 } },
+    })
+  )
+  await page.route('**/api/v1/knowledge/documents/' + id + '/preview', (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          ...related,
+          legalSourceId: 'source-1',
+          metadata: { scope: { classification: 'RELATED' } },
+          contentJson: { chapters: [{ number: null, title: 'Nội dung', articles: [
+            { number: '1', title: 'Kế toán', units: [{ id: 'u1', text: 'Kế toán doanh nghiệp' }] },
+          ] }] },
+        },
+      },
+    })
+  )
+  await page.goto('/knowledge/queue')
+  const row = page.getByRole('row').filter({ hasText: document.title })
+  await expect(row.getByText('Liên quan gián tiếp')).toBeVisible()
+  await row.getByText('Liên quan gián tiếp').click()
+  await expect(page.getByText(/Văn bản liên quan gián tiếp đến thuế TNDN/)).toBeVisible()
+})

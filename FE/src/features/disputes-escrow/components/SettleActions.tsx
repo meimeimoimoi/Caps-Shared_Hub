@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { formatVnd } from '@/lib/format-money'
@@ -29,7 +30,10 @@ export function SettleActions({
   const [fee, setFee] = useState(String(platformShare))
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [tried, setTried] = useState(false)
   const pct = Number(fee)
+  const invalidExpert = !GUID.test(expertId.trim())
+  const invalidFee = !fee.trim() || !Number.isInteger(pct) || pct < 0 || pct > 100
   const split = releaseSplit(amount, Number.isFinite(pct) ? pct : 0)
 
   const run = (action: () => Promise<unknown>) => {
@@ -41,14 +45,13 @@ export function SettleActions({
       .finally(() => setBusy(false))
   }
   const release = () => {
-    if (!GUID.test(expertId.trim()))
-      return setError(t('escrow.settle.expertIdInvalid'))
-    if (!Number.isInteger(pct) || pct < 0 || pct > 100)
-      return setError(t('escrow.settle.invalidFee'))
+    setTried(true)
+    if (invalidExpert || invalidFee) return
     run(() => onRelease(expertId.trim(), pct))
   }
   const cancel = () => {
     setMode(null)
+    setTried(false)
     setError(null)
   }
 
@@ -84,20 +87,24 @@ export function SettleActions({
               </HelpTip>
             </span>
             <input
+              aria-invalid={tried && invalidExpert}
               value={expertId}
               onChange={(e) => setExpertId(e.target.value)}
               placeholder="00000000-0000-0000-0000-000000000000"
               className={inputCls}
             />
+            {tried && invalidExpert && <span role="alert" className="text-danger text-sm">{t('escrow.settle.expertIdInvalid')}</span>}
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
             {t('escrow.settle.fee')}
             <input
               inputMode="numeric"
+              aria-invalid={tried && invalidFee}
               value={fee}
               onChange={(e) => setFee(e.target.value.replace(/\D/g, ''))}
               className={`${inputCls} max-w-32`}
             />
+            {tried && invalidFee && <span role="alert" className="text-danger text-sm">{t('escrow.settle.invalidFee')}</span>}
           </label>
           <p className="text-fg-strong text-sm">
             {t('escrow.settle.releaseSummary', {
@@ -111,11 +118,7 @@ export function SettleActions({
           {t('escrow.settle.refundSummary', { amount: formatVnd(amount) })}
         </p>
       )}
-      {error && (
-        <p role="alert" className="text-danger text-sm">
-          {error}
-        </p>
-      )}
+      {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
       <div className="flex flex-wrap justify-end gap-2">
         <button
           type="button"

@@ -18,6 +18,15 @@ public static class SessionRevocationSetup
         IConfiguration config
     )
     {
+        if (!string.IsNullOrWhiteSpace(config["Jwt:JwksUrl"]))
+        {
+            services
+                .AddHttpClient(nameof(RemoteStaffPolicy), c => c.Timeout = TimeSpan.FromSeconds(3))
+                .ConfigurePrimaryHttpMessageHandler(() =>
+                    new HttpClientHandler { AllowAutoRedirect = false }
+                );
+            services.TryAddScoped<IStaffPolicy, RemoteStaffPolicy>();
+        }
         var connection = config.GetConnectionString("Redis");
         if (string.IsNullOrWhiteSpace(connection))
             return services;

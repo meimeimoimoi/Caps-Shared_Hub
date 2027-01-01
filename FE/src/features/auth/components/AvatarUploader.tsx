@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Camera, Check, LoaderCircle } from 'lucide-react'
@@ -39,6 +40,7 @@ export function AvatarUploader({
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
 
   const run = (action: Promise<string | null>, message: string) => {
@@ -50,7 +52,7 @@ export function AvatarUploader({
         onChange(url)
         setNotice(message)
       })
-      .catch((e: Error) => setError(e.message))
+      .catch((e: Error) => setActionError(e.message))
       .finally(() => setBusy(false))
   }
 
@@ -112,6 +114,7 @@ export function AvatarUploader({
           <HelpTip label={t('avatar.upload')}>{t('avatar.hint')}</HelpTip>
         </div>
       </div>
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
       {error && (
         <p role="alert" className="text-danger text-caption mt-2">
           {error}

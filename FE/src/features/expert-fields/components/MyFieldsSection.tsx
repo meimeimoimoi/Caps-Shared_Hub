@@ -59,7 +59,7 @@ export function MyFieldsSection({ expertId }: { expertId: string }) {
           : null
 
   return (
-    <section className="border-border-subtle bg-paper min-w-0 rounded-xl border p-5 sm:p-6">
+    <section className="border-border-subtle bg-paper min-w-0 rounded-2xl border p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <h2 className="text-[17px] font-semibold">{t('title')}</h2>

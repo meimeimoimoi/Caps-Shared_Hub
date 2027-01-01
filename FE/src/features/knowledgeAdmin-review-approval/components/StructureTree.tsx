@@ -43,7 +43,7 @@ export function StructureTree({
                       'rounded-control flex w-full items-start gap-2 px-2 py-1 text-left',
                       a.id === selectedId
                         ? 'bg-accent-soft text-fg-strong font-semibold'
-                        : 'hover:bg-desk-2'
+                        : 'data-row'
                     )}
                   >
                     <span

@@ -11,7 +11,10 @@ public interface IReviewCaseLookup
         CancellationToken ct
     );
 
-    /// <summary>How many open cases the user is in, as the client and as the expert.</summary>
+    /// <summary>
+    /// How many open cases the user is in, as the client and as the expert; as the client a case with a
+    /// running compensation claim also counts.
+    /// </summary>
     Task<(int AsClient, int AsExpert)> CountOpenForUserAsync(Guid userId, CancellationToken ct);
 
     /// <summary>

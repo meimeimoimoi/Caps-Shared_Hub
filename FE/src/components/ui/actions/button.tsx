@@ -14,7 +14,8 @@ const buttonVariants = cva(
           'border border-border-control bg-transparent text-text hover:bg-surface-muted hover:text-text-strong',
         secondary: 'bg-surface-muted text-text shadow-sm hover:bg-desk',
         ghost: 'text-text hover:bg-surface-muted hover:text-text-strong',
-        link: 'text-accent-text underline-offset-4 hover:underline',
+        link: 'text-accent-text action-compact',
+        action: 'action-solid',
       },
       size: {
         default: 'h-9 px-4 py-2',

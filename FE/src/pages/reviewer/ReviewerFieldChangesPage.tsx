@@ -1,3 +1,9 @@
+import { useTableSort } from '@/hooks/useTableSort'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { RowAction } from '@/components/ui/actions/row-action'
+import { ClipboardCheck } from 'lucide-react'
+import { Pagination } from '@/components/ui/navigation/pagination'
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -31,36 +37,46 @@ export default function ReviewerFieldChangesPage() {
   })
   const [assessing, setAssessing] = useState<PendingFieldChange | null>(null)
   const rows = requests.data ?? []
+  const [page, setPage] = useState(1)
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const sorted = useTableSort(rows, { expert: (row) => row.expertName ?? row.expertEmail })
+  const onExpertSort = (key: string) => {
+    sorted.onSort(key)
+    setPage(1)
+  }
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)))
+  const start = (currentPage - 1) * pageSize
 
   return (
-    <>
+    <div className="tabular-nums [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[27px]!">
       <PageHeader
         title={t('review.title')}
         help={t('review.help')}
         helpLabel={t('review.title')}
         badge={
           requests.data && (
-            <span className="text-fg-muted num text-sm">
+            <span className="bg-accent-soft text-accent-text rounded-lg px-3 py-1.5 text-sm font-semibold">
               {t('review.count', { count: rows.length })}
             </span>
           )
         }
       />
-      <section className="bg-paper border-border-subtle mt-6 overflow-x-auto rounded-xl border">
-        <table className="w-full min-w-[760px] text-left text-sm">
-          <thead className="text-fg-muted border-border-subtle border-b text-xs">
+      <section className="bg-paper border-border-subtle mt-6 rounded-2xl border">
+        <div className="overflow-x-auto rounded-xl">
+        <table className="w-full min-w-[760px] text-left text-[13px]">
+          <thead className="bg-sunken text-fg-muted border-border-subtle border-b">
             <tr>
-              <th scope="col" className="px-4 py-3 font-medium">{t('review.expert')}</th>
-              <th scope="col" className="px-4 py-3 font-medium">{t('review.request')}</th>
-              <th scope="col" className="px-4 py-3 font-medium">{t('review.evidence')}</th>
-              <th scope="col" className="px-4 py-3 text-right font-medium">{t('review.actions')}</th>
+              <SortableTh column="expert" sort={sorted.sort} onSort={onExpertSort} className="px-4 py-3 font-semibold">{t('review.expert')}</SortableTh>
+              <th scope="col" className="px-4 py-3 font-semibold">{t('review.request')}</th>
+              <th scope="col" className="px-4 py-3 font-semibold">{t('review.evidence')}</th>
+              <th scope="col" className="px-4 py-3 text-right font-semibold">{t('review.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-border-subtle divide-y">
-            {rows.map((row) => {
+            {sorted.rows.slice(start, start + pageSize).map((row) => {
               const { request, previousRejection: previous } = row
               return (
-                <tr key={request.id} className="align-top">
+                <tr key={request.id} className="data-row align-middle [&>td]:py-4">
                   <td className="px-4 py-3">
                     <p className="text-fg-strong font-semibold">{row.expertName ?? '—'}</p>
                     <p className="text-fg-muted text-xs">{row.expertEmail}</p>
@@ -108,13 +124,11 @@ export default function ReviewerFieldChangesPage() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
+                    <RowAction
+                      label={t('review.assess')}
+                      icon={ClipboardCheck}
                       onClick={() => setAssessing(row)}
-                      className="btn btn-press btn-primary"
-                    >
-                      {t('review.assess')}
-                    </button>
+                    />
                   </td>
                 </tr>
               )
@@ -126,16 +140,31 @@ export default function ReviewerFieldChangesPage() {
                   {requests.isError ? (
                     <LoadError error={requests.error} />
                   ) : (
-                    <EmptyState title={t('review.empty')} />
+                    <EmptyState appearance="accent" title={t('review.empty')} />
                   )}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
+        </div>
+        {rows.length > 0 && (
+          <Pagination
+            page={currentPage}
+            pageSize={pageSize}
+            total={rows.length}
+            onPageChange={setPage}
+            pageSizeOptions={PAGE_SIZE_OPTIONS}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPage(1)
+            }}
+            label={t('review.title')}
+          />
+        )}
       </section>
       {assessing && <AssessDialog row={assessing} onClose={() => setAssessing(null)} />}
-    </>
+    </div>
   )
 }
 

@@ -1,4 +1,6 @@
+using Caps.Common.Application;
 using Caps.Common.Persistence;
+using Caps.Expert.Domain.Profiles;
 using Caps.Expert.Application.Abstractions;
 using Caps.Expert.Infrastructure.Ai;
 using Caps.Expert.Infrastructure.Jobs;
@@ -27,6 +29,13 @@ public static class DependencyInjection
             connectionString,
             "Expert",
             ExpertDbContext.Schema
+        );
+        services.AddRealtimeChanges<ExpertDbContext>(
+            (entity, send) =>
+            {
+                if (entity is ExpertViolation)
+                    send("expert.excuses", Permission.ExpertApprove);
+            }
         );
         services.AddScoped<IApplicantLock, ApplicantLock>();
         services.AddSingleton(sp => new DemoSigningSettings(

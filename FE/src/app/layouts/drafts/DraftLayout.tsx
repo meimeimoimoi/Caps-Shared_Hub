@@ -1,6 +1,7 @@
+import { useSidebarCollapsed } from '@/components/ui/layout/use-sidebar-collapsed'
 import { useDialogMotion } from '@/components/ui/motion'
 import { useTranslation } from 'react-i18next'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
 import { LogIn } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/store/authStore'
@@ -13,7 +14,8 @@ import { useUserNavigation } from '@/app/layouts/user/useUserNavigation'
 
 export function DraftLayout() {
   const { t } = useTranslation(['common', 'navigation'])
-  const [expanded, setExpanded] = useState(true)
+  const [collapsed, setCollapsed] = useSidebarCollapsed('/')
+  const expanded = !collapsed
   const drawer = useRef<HTMLDialogElement>(null)
   useDialogMotion(drawer, 'drawer-left')
   const drawerTrigger = useRef<HTMLButtonElement>(null)
@@ -63,7 +65,7 @@ export function DraftLayout() {
           groups={groups}
           navigationLabel={t('navigation:draftWorkspace')}
           collapsed={!expanded}
-          onToggleCollapse={() => setExpanded((value) => !value)}
+          onToggleCollapse={() => setCollapsed((value) => !value)}
         />
       </aside>
       <dialog

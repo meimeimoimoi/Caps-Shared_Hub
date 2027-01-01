@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useId, useState, type FormEvent, type ReactNode } from 'react'
 import { Trans, useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -1326,55 +1327,44 @@ function Rating({
         <legend className="text-fg-strong font-semibold">
           <span className="inline-flex items-center gap-2">
             {t('rating.title')}
-            <span className="text-danger" aria-hidden="true">
-              *
-            </span>
+            <RequiredMark />
             <HelpTip label={t('rating.title')}>{t('rating.hint')}</HelpTip>
           </span>
         </legend>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <div className="flex gap-1" onMouseLeave={() => setHovered(0)}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <label
-                key={n}
-                onMouseEnter={() => setHovered(n)}
-                className="has-[:focus-visible]:bg-accent-soft hover:bg-accent-soft relative grid size-11 cursor-pointer place-items-center rounded-lg transition-colors has-disabled:cursor-wait"
-              >
-                <input
-                  type="radio"
-                  required
-                  name={`${id}-stars`}
-                  value={n}
-                  checked={stars === n}
-                  onChange={() => {
-                    setStars(n)
-                    setError(false)
-                  }}
-                  className="sr-only"
-                />
-                <Star
-                  size={28}
-                  aria-hidden="true"
-                  className={
-                    n <= (hovered || stars)
-                      ? 'fill-accent text-accent-text'
-                      : 'text-border-control'
-                  }
-                />
-                <span className="sr-only">
-                  {t('rating.star', { count: n })}
-                </span>
-              </label>
-            ))}
-          </div>
-          <span
-            aria-live="polite"
-            className="text-accent-text text-sm font-semibold"
-          >
-            {(hovered || stars) > 0
-              ? t(`rating.levels.${(hovered || stars) as 1 | 2 | 3 | 4 | 5}`)
-              : t('rating.selectStars')}
-          </span>
+        <div className="flex gap-1" onMouseLeave={() => setHovered(0)}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <label
+              key={n}
+              onMouseEnter={() => setHovered(n)}
+              className="has-[:focus-visible]:bg-accent-soft relative grid size-11 cursor-pointer place-items-center rounded-lg transition-colors action-hover has-disabled:cursor-wait"
+            >
+              <input
+                type="radio"
+                required
+                name={`${id}-stars`}
+                value={n}
+                checked={stars === n}
+                onChange={() => {
+                  setStars(n)
+                  setError(false)
+                }}
+                className="sr-only"
+              />
+              <Star
+                size={28}
+                aria-hidden="true"
+                className={
+                  n <= (hovered || stars)
+                    ? 'fill-accent text-accent-text'
+                    : 'text-border-control'
+                }
+              />
+              <span className="sr-only">{t('rating.star', { count: n })}</span>
+            </label>
+          ))}
+        </div>
+        <span aria-live="polite" className="text-accent-text text-sm font-semibold">{(hovered || stars) > 0 ? t(`rating.levels.${(hovered || stars) as 1 | 2 | 3 | 4 | 5}`) : t('rating.selectStars')}</span>
         </div>
         {error && (
           <p

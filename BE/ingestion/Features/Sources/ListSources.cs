@@ -9,7 +9,7 @@ namespace Caps.Ingestion.Features.Sources;
 /// <summary>One page of the legal source catalog.</summary>
 /// <param name="Q">Part of the document number or title, case-insensitive.</param>
 /// <param name="DocType">Exact document type, e.g. Thông tư.</param>
-public sealed record ListSourcesQuery(string? Q, string? DocType, int Page, int PageSize);
+public sealed record ListSourcesQuery(string? Q, string? DocType, int Page, int PageSize, string SortBy = "number", bool Descending = false);
 
 /// <summary>Searches legal sources by number or title, ordered by document number.</summary>
 public sealed class ListSourcesHandler(IngestionDbContext db)
@@ -43,8 +43,15 @@ public sealed class ListSourcesHandler(IngestionDbContext db)
         }
 
         var total = await sources.CountAsync(ct);
-        var rows = await sources
-            .OrderBy(x => x.DocumentNumber)
+        var ordered = (query.SortBy, query.Descending) switch
+        {
+            ("authority", true) => sources.OrderByDescending(x => x.IssuingAuthority),
+            ("authority", false) => sources.OrderBy(x => x.IssuingAuthority),
+            (_, true) => sources.OrderByDescending(x => x.DocumentNumber),
+            _ => sources.OrderBy(x => x.DocumentNumber),
+        };
+        var rows = await ordered
+            .ThenBy(x => x.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(x => new

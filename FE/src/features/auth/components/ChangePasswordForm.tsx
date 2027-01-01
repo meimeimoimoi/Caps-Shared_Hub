@@ -1,3 +1,5 @@
+import { Toast } from '@/components/ui/feedback/toast'
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -34,7 +36,7 @@ function Field({
 }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
-      <span>{label}{required && <span className="text-danger ml-1" aria-hidden="true">*</span>}</span>
+      <span>{label}{required && <RequiredMark />}</span>
       {children}
       {error && (
         <span role="alert" className="text-danger text-caption font-normal">
@@ -257,11 +259,7 @@ export function ChangePasswordForm({ client = false }: { client?: boolean }) {
             </ul>
           </div>
         )}
-        {error && !confirming && (
-          <p role="alert" className="text-danger text-sm sm:col-span-2">
-            {error}
-          </p>
-        )}
+        {error && !confirming && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
         {done && (
           <p
             role="status"
@@ -336,7 +334,7 @@ export function ChangePasswordForm({ client = false }: { client?: boolean }) {
                   return <li key={String(key)} className="flex items-center gap-3 p-4"><span className={tone === 'success' ? 'bg-success-soft text-success grid size-9 shrink-0 place-items-center rounded-lg' : 'bg-accent-soft text-accent-text grid size-9 shrink-0 place-items-center rounded-lg'}><SessionIcon size={19} aria-hidden="true" /></span><span className="text-fg-strong text-sm font-medium">{t(`changePassword.${key}`)}</span></li>
                 })}
               </ul>
-              {error && <p role="alert" className="text-danger text-sm">{error}</p>}
+              {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
             </div>
           )}
         </Modal>

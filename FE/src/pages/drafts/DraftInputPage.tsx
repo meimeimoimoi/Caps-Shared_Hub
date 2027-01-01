@@ -143,7 +143,7 @@ function InputEditor({
           {fieldsToReview.length > 0 && (
             <section
               aria-label={t('batchReviewFields')}
-              className="border-border bg-paper [&_button:focus-visible]:bg-accent-soft sticky top-24 z-10 mb-5 space-y-3 rounded-xl border p-4 shadow-sm [&_:focus-visible]:!ring-0 [&_:focus-visible]:!outline-none"
+              className="border-border bg-paper [&_button:focus-visible]:bg-accent-soft sticky top-24 z-10 mb-5 space-y-3 rounded-2xl border p-4 shadow-sm [&_:focus-visible]:!ring-0 [&_:focus-visible]:!outline-none"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">
@@ -315,7 +315,7 @@ function InputEditor({
                 <li key={snapshot.id}>
                   <button
                     onClick={() => setSelected(snapshot)}
-                    className="text-accent-text min-h-11 text-left underline-offset-4 hover:underline"
+                    className="text-accent-text min-h-11 text-left action-compact"
                   >
                     {t('snapshotConfirmed', {
                       version: display.number(snapshot.version),
@@ -487,7 +487,7 @@ export default function DraftInputPage() {
   const version = useDraftVersion(fromVersion)
   if (
     workspace.isPending ||
-    (workspace.data && template.isPending) ||
+    (workspace.data?.templateVersionId && template.isPending) ||
     (fromVersion && version.isPending)
   )
     return <DraftLoading message={t('loadingWorkingInput')} />
@@ -497,10 +497,21 @@ export default function DraftInputPage() {
         error={workspace.error ?? template.error ?? version.error}
         retry={() => {
           void workspace.refetch()
-          void template.refetch()
+          if (workspace.data?.templateVersionId) void template.refetch()
           if (fromVersion) void version.refetch()
         }}
       />
+    )
+  if (workspace.data && !workspace.data.templateVersionId)
+    return (
+      <Paper>
+        <h2 className="text-lg font-semibold wrap-anywhere">{workspace.data.title}</h2>
+        <p className="my-4">{t('noInputTemplate')}</p>
+        <div className="flex flex-wrap gap-3">
+          <DraftLink to="/drafts">{t('backToMyDrafts')}</DraftLink>
+          <DraftLink to="/cases">{t('openReviewCases')}</DraftLink>
+        </div>
+      </Paper>
     )
   if (!workspace.data || !template.data || !template.data.fields.length)
     return (

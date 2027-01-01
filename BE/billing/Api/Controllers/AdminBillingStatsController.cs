@@ -54,12 +54,14 @@ public sealed class AdminBillingStatsController : ControllerBase
         [FromServices] IQueryHandler<ListRevenueQuery, RevenuePageResponse> handler,
         CancellationToken ct,
         [FromQuery] DateTimeOffset? beforeAt = null,
-        [FromQuery] Guid? beforeId = null
+        [FromQuery] Guid? beforeId = null,
+        [FromQuery, MaxLength(16)] string sortBy = "settledAt",
+        [FromQuery] bool descending = true
     )
     {
         var before =
             beforeAt is { } at && beforeId is { } id ? (at, id) : ((DateTimeOffset, Guid)?)null;
-        var page = await handler.HandleAsync(new(from, to, before), ct);
+        var page = await handler.HandleAsync(new(from, to, before, sortBy, descending), ct);
         return Ok(ApiResponse<RevenuePageResponse>.Ok(page));
     }
 

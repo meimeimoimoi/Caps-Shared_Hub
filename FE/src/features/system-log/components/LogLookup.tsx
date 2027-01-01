@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { Combobox } from '@/components/ui/forms/combobox'
+import { ListCombobox } from '@/components/ui/forms/list-toolbar'
+import { Search } from 'lucide-react'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { useFormatters } from '@/hooks/useFormatters'
 import { api } from '@/lib/api-client'
-import { logField, logInput } from './LogControls'
 
 type Dispute = {
   reviewCaseId: string
@@ -16,7 +16,9 @@ type Dispute = {
 }
 
 export function useLogLookup(
-  mode: 'account' | 'case' | 'scope' | 'alert' = 'account'
+  mode: 'account' | 'case' | 'scope' | 'alert' = 'account',
+  scoped = mode === 'scope',
+  onFilterChange?: () => void
 ) {
   const { t } = useTranslation('admin')
   const format = useFormatters()
@@ -36,22 +38,21 @@ export function useLogLookup(
     gcTime: 0,
   })
   const cases = useQuery({
-    queryKey: ['log-cases', mode, user?.id],
+    queryKey: ['log-cases', scoped ? 'scope' : mode, user?.id],
     enabled:
-      (mode === 'case' || mode === 'scope') &&
+      (mode === 'case' || scoped) &&
       hasAnyPermission(user, [Permission.DisputeResolve]),
     queryFn: async ({ signal }) => {
       const base = '/api/v1/admin/review-cases/disputes'
-      const scope =
-        mode === 'scope'
-          ? new Set(
-              (
-                await api.get<{ data: string[] }>(base + '/audit-scope', {
-                  signal,
-                })
-              ).data
-            )
-          : null
+      const scope = scoped
+        ? new Set(
+            (
+              await api.get<{ data: string[] }>(base + '/audit-scope', {
+                signal,
+              })
+            ).data
+          )
+        : null
       if (scope?.size === 0) return []
       const lists = await Promise.all(
         (scope ? [false] : [false, true]).map((closed) =>
@@ -136,14 +137,21 @@ export function useLogLookup(
     mode === 'alert' ? (
       <span className="py-3">{t('logLookup.alert')}</span>
     ) : (
-      <label className={logField}>
-        {people ? t('logLookup.account') : t('logLookup.cases')}
-        <Combobox
-          className={logInput}
+      <div className="relative min-w-0">
+        <Search
+          size={18}
+          aria-hidden
+          className="text-fg-muted pointer-events-none absolute top-3.5 left-3 z-10"
+        />
+        <ListCombobox
+          aria-label={people ? t('logLookup.account') : t('logLookup.cases')}
+          className="pl-10!"
           disabled={!people && !options.length}
-          menuClassName="sm:min-w-72 [&_li]:wrap-anywhere"
           value={value}
-          onChange={setValue}
+          onChange={(next) => {
+            setValue(next)
+            onFilterChange?.()
+          }}
           options={options.map((x) => x.label)}
           placeholder={
             source.isLoading
@@ -153,18 +161,11 @@ export function useLogLookup(
                 : !people && !options.length
                   ? t('logLookup.none')
                   : people
-                    ? t('logLookup.choose')
+                    ? t('authLog.searchAccount')
                     : t('logLookup.findCase')
           }
         />
-        {text && !id && (
-          <span className="text-danger text-xs">
-            {options.some((x) => x.label.toLowerCase().includes(text))
-              ? t('systemLog.choose')
-              : t('logLookup.missing')}
-          </span>
-        )}
-      </label>
+      </div>
     )
   return {
     roles: (id: string | null) =>
@@ -185,6 +186,8 @@ export function useLogLookup(
         </>
       )
     },
+    records,
+    cases,
     record,
     field,
     account,

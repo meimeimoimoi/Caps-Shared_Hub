@@ -10,8 +10,13 @@ export const USER_ROLES = [
 export const USER_STATUS = {
   ACTIVE: { label: 'users.status.ACTIVE', tone: 'success' },
   PENDING_VERIFICATION: { label: 'users.status.PENDING_VERIFICATION', tone: 'warning' },
+  LOCK_SCHEDULED: { label: 'users.status.LOCK_SCHEDULED', tone: 'warning' },
   LOCKED: { label: 'users.status.LOCKED', tone: 'danger' },
 } as const
+
+export function displayStatus(user: { status: keyof typeof USER_STATUS; lockScheduledAt?: string }) {
+  return user.status === 'ACTIVE' && user.lockScheduledAt ? 'LOCK_SCHEDULED' : user.status
+}
 
 export const ALL = 'ALL'
 

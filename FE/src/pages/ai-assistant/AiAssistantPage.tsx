@@ -12,6 +12,7 @@ import {
 import { DemoBanner } from '@/components/ui/feedback/demo-banner'
 import { AppHeader } from '@/components/ui/layout/app-header'
 import { AppSidebar } from '@/components/ui/layout/app-sidebar'
+import { useSidebarCollapsed } from '@/components/ui/layout/use-sidebar-collapsed'
 import { cn } from '@/lib/utils'
 import { useUserNavigation } from '@/app/layouts/user/useUserNavigation'
 import {
@@ -89,7 +90,7 @@ function AssistantSession() {
   const reducedMotion = useReducedMotion()
 
   // Trang này có cột lịch sử riêng nên menu chính mặc định thu thành dải icon (kiểu Slack/Linear)
-  const [sidebarExpanded, setSidebarExpanded] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useSidebarCollapsed('/')
   const [historyOpen, setHistoryOpen] = useState(false)
   // Desktop (lg+): cột lịch sử cố định, thu gọn được; dưới lg dùng ngăn kéo
   const [historyPanel, setHistoryPanel] = useState(true)
@@ -297,15 +298,15 @@ function AssistantSession() {
         {t('aiAssistant:skipToConversation')}
       </a>
 
-      {/* Điều hướng ứng dụng (desktop) */}
+      {/* Desktop navigation */}
       <aside
-        className={`sidebar-rail bg-sidebar border-sidebar hidden shrink-0 flex-col border-r py-6 md:flex ${sidebarExpanded ? 'w-60 px-4' : 'w-20 px-3'}`}
+        className={`sidebar-rail bg-sidebar border-sidebar hidden shrink-0 flex-col border-r py-6 md:flex ${sidebarCollapsed ? 'w-20 px-3' : 'w-60 px-4'}`}
       >
         <AppSidebar
           groups={groups}
           navigationLabel={t('aiAssistant:workspaceNavigation')}
-          collapsed={!sidebarExpanded}
-          onToggleCollapse={() => setSidebarExpanded((value) => !value)}
+          collapsed={sidebarCollapsed}
+          onToggleCollapse={() => setSidebarCollapsed((value) => !value)}
         />
       </aside>
 
@@ -425,7 +426,7 @@ function AssistantSession() {
                   onClick={openHistory}
                   aria-controls="assistant-history"
                   aria-expanded={historyOpen}
-                  className="motion-interactive bg-surface border-border text-text-strong hover:border-accent hover:bg-accent-soft focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
+                  className="motion-interactive bg-surface border-border text-text-strong hover:border-accent action-hover focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 rounded-lg border px-3 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
                 >
                   <PanelLeftOpen
                     size={17}

@@ -47,7 +47,7 @@ export function SettlementReceipt({
         className={
           bare
             ? 'border-border-subtle border-t pt-5'
-            : 'paper border-border-subtle rounded-xl border p-5 shadow-none md:p-6'
+            : 'paper border-border-subtle rounded-2xl border p-5 shadow-none md:p-6'
         }
         aria-labelledby="settlement-title"
       >

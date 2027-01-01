@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal } from '@/components/ui/feedback/modal'
 import type { Declaration } from '../../api/applicationApi'
@@ -228,10 +229,7 @@ export function SupportingDocuments({
                       ? t('documents.developmentTab')
                       : t(criterionKey(c)!)}
                     {(isRequired(c) || isDeclared(c)) && (
-                      <span className="text-danger" aria-hidden="true">
-                        {' '}
-                        *
-                      </span>
+                      <RequiredMark />
                     )}
                     {(isRequired(c) || isDeclared(c)) && (
                       <span className="sr-only">
@@ -284,21 +282,18 @@ export function SupportingDocuments({
           <div className="expert-pro-section-header">
             <h3 className="expert-pro-section-title">
               {title}
-              {!showIdentity && isRequired(selectedCriterion) && (
-                <span className="text-danger ml-1" aria-hidden="true">
-                  *
-                </span>
+              {isRequired(selectedCriterion) && (
+                <>
+                  <RequiredMark />
+                  <span className="sr-only"> ({t('documents.required')})</span>
+                </>
               )}
             </h3>
-            <span
-              className={`registration-evidence-badge ${showIdentity ? 'order-last ml-auto first-letter:uppercase' : ''} ${isRequired(selectedCriterion) ? 'text-accent-text bg-accent-soft' : 'text-fg-muted bg-sunken'}`}
-            >
-              {t(
-                isRequired(selectedCriterion)
-                  ? 'documents.required'
-                  : 'documents.optional'
-              )}
-            </span>
+            {!isRequired(selectedCriterion) && (
+              <span className={`registration-evidence-badge text-fg-muted bg-sunken ${showIdentity ? 'order-last ml-auto first-letter:uppercase' : ''}`}>
+                {t('documents.optional')}
+              </span>
+            )}
             {/* What this group needs (EV-01…EV-05); accepted document types follow the approved policy */}
             <HelpTip label={t('helpFor', { label: title })}>
               {helpKey && <p className="!text-ex-ink !mb-2">{t(helpKey)}</p>}
@@ -360,10 +355,7 @@ export function SupportingDocuments({
           <div className="flex items-center gap-1.5">
             <h3 id="evidence-commitment-heading">
               {t('commitment.sectionTitle')}
-              <span className="text-danger" aria-hidden="true">
-                {' '}
-                *
-              </span>
+              <RequiredMark />
               <span className="sr-only"> ({t('documents.required')})</span>
             </h3>
             <HelpTip
@@ -386,7 +378,7 @@ export function SupportingDocuments({
           {/* No checkbox: the commitment is accepted only from the dialog, after reading it */}
           <button
             type="button"
-            className="expert-commitment-read"
+            className="expert-commitment-read action-hover"
             data-primary={!conductAgreed || undefined}
             disabled={!conduct}
             aria-invalid={!!formErrors.conduct}

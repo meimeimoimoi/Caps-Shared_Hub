@@ -44,7 +44,7 @@ public sealed class ListPayoutsHandler(IPayoutRepository payouts, WorkCalendar c
                 : query.PayoutType.Trim().ToUpperInvariant()
         );
         var total = await payouts.CountAsync(filter, ct);
-        if (query.SortBy is not ("amount" or "createdAt"))
+        if (query.SortBy is not ("amount" or "createdAt" or "status" or "kind"))
         {
             // The deadline counts working days, which SQL does not know: order the matching payouts here.
             // ponytail: loads every matching payout; store due_at and sort in SQL if the queue reaches thousands
@@ -63,7 +63,7 @@ public sealed class ListPayoutsHandler(IPayoutRepository payouts, WorkCalendar c
             (query.Page - 1) * query.PageSize,
             query.PageSize,
             ct,
-            query.SortBy is "amount" or "createdAt" ? query.SortBy : "due",
+            query.SortBy,
             query.SortDescending
         );
         var items = page.Select(x => PayoutResponse.From(x, calendar)).ToArray();

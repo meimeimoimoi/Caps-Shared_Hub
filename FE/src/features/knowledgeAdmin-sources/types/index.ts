@@ -7,6 +7,12 @@ export interface CollectionSchedule {
   nextRunAt: string
 }
 
+export interface VbplTitle {
+  id: string
+  title: string
+  scope: 'DIRECT' | 'RELATED' | 'OUT_OF_SCOPE'
+}
+
 export interface CollectionSource {
   id: string
   name: string

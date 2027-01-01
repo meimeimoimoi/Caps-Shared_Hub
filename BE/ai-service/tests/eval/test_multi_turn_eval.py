@@ -114,6 +114,74 @@ class MultiTurnGoldenEvalTests(unittest.TestCase):
         self.assertEqual(len(result_frames), 1)
         return resp.json(), result_frames[0]
 
+    def test_employee_tax_switches_from_revenue_to_cost_without_carrying_article(self):
+        question = "thuế TNCN của nhân viên có bao gồm trong revenue để tính thuế TNDN không"
+        revenue = _hit(1, "Điều 8. Doanh thu\nNội dung: Doanh thu gồm tiền bán hàng, phụ thu, phụ trội.")
+        expense = _hit(12, "Điều 10. Các khoản chi không được trừ\nNội dung: Thuế thu nhập cá nhân, "
+                       "trừ trường hợp hợp đồng lao động quy định tiền lương không bao gồm thuế thu nhập cá nhân.",
+                       article="Điều 10", doc="320/2025/NĐ-CP")
+        with (
+            patch("app.modules.rag.query.router.llm_model") as scope,
+            patch("app.api.routes.TemporalRetriever.retrieve_for_chat", return_value=[revenue]) as retrieve,
+            patch("app.modules.rag.generation.generator.llm_model") as model,
+        ):
+            scope.invoke.return_value = SimpleNamespace(content=json.dumps({
+                "is_cit": True, "period_start": None, "period_end": None, "needs_clarification": True,
+                "intent_question": "Thu nhập của nhân viên có tính vào doanh thu không?",
+            }))
+            for result in self._post_both({"question": question}):
+                self.assertEqual(result["answer_status"], "NEED_CLARIFICATION")
+                self.assertIn("kỳ", result["answer"])
+                self.assertNotIn("Thu nhập của nhân viên", result["answer"])
+            preflight = self.client.post("/api/v1/chat/scope", json={"question": question},
+                                         headers={"X-Internal-Key": "eval-key"})
+            self.assertEqual(preflight.json()["answer"]["answer_status"], "NEED_CLARIFICATION")
+            self.assertIn("kỳ", preflight.json()["answer"]["answer"])
+            retrieve.assert_not_called()
+            for result in self._post_both({"question": question + "\nClarification: 2026"}):
+                self.assertEqual(result["scope_result"], "IN_SCOPE")
+                self.assertEqual(result["period_start"], "2026-01-01")
+                self.assertEqual(result["answer_status"], "REJECTED")
+                self.assertIn("TNCN", result["answer"])
+                self.assertFalse(result["citations"])
+            model.invoke.assert_not_called()
+
+            # Replay eligible history independently, as workflow omits rejected threads.
+            history = [
+                {"role": "user", "content": question},
+                {"role": "assistant", "content": "Doanh thu gồm phụ trội theo Điều 8, Khoản 1.",
+                 "period_start": "2026-01-01", "period_end": "2026-12-31"},
+                {"role": "user", "content": "phụ trội là gì"},
+                {"role": "assistant", "content": "Phụ trội theo Điều 8, Khoản 1.",
+                 "period_start": "2026-01-01", "period_end": "2026-12-31"},
+            ]
+            with patch("app.modules.rag.query.query_rewriter.invoke_chat_ollama") as rewrite:
+                rewrite.return_value = SimpleNamespace(content=json.dumps({
+                    "is_follow_up": True, "standalone_question": "Phụ trội là gì khi tính doanh thu TNDN?",
+                }))
+                scope.invoke.return_value = SimpleNamespace(content=json.dumps({
+                    "is_cit": True, "needs_clarification": False, "period_start": None, "period_end": None,
+                }))
+                for result in self._post_both({"question": "phụ trội là gì", "history": history[:2]}):
+                    self.assertEqual(result["scope_result"], "IN_SCOPE")
+                    self.assertEqual(result["period_start"], "2026-01-01")
+                    self.assertIn("liệt kê", result["answer"])
+            retrieve.return_value = [revenue, expense]
+            scope.invoke.side_effect = AssertionError("A clear tax treatment question must not ask the model to reclassify it.")
+            model.invoke.return_value = SimpleNamespace(content=json.dumps({
+                "answerable": True, "used_sources": [2],
+                "conclusion": "Không được trừ thuế TNCN, trừ trường hợp hợp đồng lao động quy định "
+                              "tiền lương không bao gồm thuế TNCN [2].",
+            }))
+            for subject in ("thuế TNCN của nhân viên", "thuế nhân viên phải đóng"):
+                followup = f"khi trừ cost ra để tính lợi nhuận chịu thuế thì có trừ {subject} ra không"
+                for result in self._post_both({"question": followup, "history": history}):
+                    self.assertEqual(result["answer_status"], "ANSWERED")
+                    self.assertEqual(result["period_start"], "2026-01-01")
+                    self.assertEqual(result["citations"][0]["clause"], "Khoản 12")
+                    self.assertNotIn("Điều 8", retrieve.call_args.args[0])
+                    self.assertIn("TNCN", retrieve.call_args.args[0])
+
     def test_scenario_1_followup_inherits_turn_1_period_and_suggests_transfer_to_draft(self):
         """Scenario 1: Turn 1 sets 2025; Turn 2 anaphoric follow-up omits year and inherits 2025."""
         history_2025 = [

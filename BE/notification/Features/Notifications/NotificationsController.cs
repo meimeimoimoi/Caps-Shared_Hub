@@ -16,7 +16,8 @@ public sealed class NotificationsController(
     ICurrentUser currentUser,
     NotificationDbContext db,
     TimeProvider clock,
-    AuditAccountNameClient accountNames
+    AuditAccountNameClient accountNames,
+    IRealtimeNotifier? realtime = null
 ) : ControllerBase
 {
     private const int PageSize = 20;
@@ -54,7 +55,8 @@ public sealed class NotificationsController(
             await mine.FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw CommonErrors.NotFound("Notification not found.");
         notification.MarkRead(clock.GetUtcNow());
-        await db.SaveChangesAsync(ct);
+        if (await db.SaveChangesAsync(ct) > 0 && realtime != null)
+            await realtime.ChangedAsync("notifications.read", [UserId], [], CancellationToken.None);
         return Ok(ApiResponse.Message("Marked as read."));
     }
 
@@ -65,8 +67,10 @@ public sealed class NotificationsController(
     {
         var now = clock.GetUtcNow();
         var mine = await VisibleNotificationsAsync(ct);
-        await mine.Where(x => x.ReadAt == null)
+        var changed = await mine.Where(x => x.ReadAt == null)
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.ReadAt, now), ct);
+        if (changed > 0 && realtime != null)
+            await realtime.ChangedAsync("notifications.read", [UserId], [], CancellationToken.None);
         return Ok(ApiResponse.Message("All marked as read."));
     }
 

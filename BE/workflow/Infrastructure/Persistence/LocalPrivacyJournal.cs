@@ -38,7 +38,7 @@ public sealed class LocalPrivacyJournal(
             rows.Any(c =>
                 c?.Input == null
                 || c.Author == Guid.Empty
-                || c.Reviewer == c.Author
+                || (c.Reviewer == c.Author && c.Rejected)
                 || c.Reviewer == Guid.Empty
                 || c.Reviewer.HasValue != c.ReviewedAt.HasValue
                 || (c.Rejected && !c.Reviewer.HasValue)
@@ -156,7 +156,8 @@ public sealed class LocalPrivacyJournal(
         Guid actor,
         Proposal input,
         bool preview,
-        IReadOnlyList<Sample>? inventory = null
+        IReadOnlyList<Sample>? inventory = null,
+        bool confirm = false
     )
     {
         if (!editors.Contains(actor))
@@ -176,7 +177,7 @@ public sealed class LocalPrivacyJournal(
             else
             {
                 if (
-                    input.Retroactive
+                    (confirm || input.Retroactive)
                     && (
                         !previews.TryGetValue(actor, out var viewed)
                         || viewed.Input != input
@@ -187,6 +188,8 @@ public sealed class LocalPrivacyJournal(
                 {
                     throw new InvalidOperationException("Preview the current inventory first.");
                 }
+                if (confirm)
+                    change = change with { Reviewer = actor, ReviewedAt = now };
                 rows.Add(change with { Inventory = input.Retroactive ? result : null });
                 Save(rows);
                 previews.Remove(actor);

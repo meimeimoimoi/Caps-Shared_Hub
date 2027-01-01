@@ -25,7 +25,8 @@ public sealed class RequestLocalClosureHandler(
     ISessionRevocationStore revocations,
     IUnitOfWork unitOfWork,
     AuthOptions options,
-    TimeProvider clock
+    TimeProvider clock,
+    IRealtimeNotifier? realtime = null
 ) : ICommandHandler<RequestLocalClosureCommand, ClosureProgress>
 {
     public async Task<ClosureProgress> HandleAsync(
@@ -72,6 +73,15 @@ public sealed class RequestLocalClosureHandler(
         await unitOfWork.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         await revocations.RevokeAllAsync(user.Id, user.TokenVersion, ct);
+        if (realtime != null)
+        {
+            await realtime.ChangedAsync(
+                "accounts.closure",
+                [],
+                [Permission.UserManage, Permission.AccountClosureApprove],
+                CancellationToken.None
+            );
+        }
         return progress;
     }
 }

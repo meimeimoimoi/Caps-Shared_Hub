@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { KNOWLEDGE_WORKSPACE_CLASS } from '../../features/knowledgeAdmin-review-approval/constants'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -109,7 +110,7 @@ export default function KnowledgeVersionPage() {
         />
       </div>
 
-      <div className="border-border-subtle bg-paper rounded-surface mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border p-4 text-sm">
+      <div className="border-border-subtle bg-paper rounded-2xl mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border p-4 text-sm">
         <span>
           <span className="num">{count('MODIFIED')}</span> Điều sửa
         </span>
@@ -147,13 +148,9 @@ export default function KnowledgeVersionPage() {
           </button>
         </div>
       </div>
-      {actionError && (
-        <p role="alert" className="text-danger mt-2 text-sm">
-          {actionError}
-        </p>
-      )}
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
 
-      <div className="border-border-subtle bg-paper rounded-surface mt-4 flex gap-3 border p-4 text-sm">
+      <div className="border-border-subtle bg-paper rounded-2xl mt-4 flex gap-3 border p-4 text-sm">
         <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
         <div>
           <p className="text-fg-strong font-semibold">

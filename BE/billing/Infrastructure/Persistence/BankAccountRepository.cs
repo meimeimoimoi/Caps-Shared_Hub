@@ -31,14 +31,24 @@ public sealed class BankAccountRepository(BillingDbContext db) : IBankAccountRep
         string? ownerKind,
         int skip,
         int take,
+        string? sortBy,
+        bool descending,
         CancellationToken ct
-    ) =>
-        await ByStatus(status, ownerKind)
-            .OrderByDescending(x => x.CreatedAt)
+    )
+    {
+        var records = ByStatus(status, ownerKind);
+        var sorted = sortBy switch
+        {
+            "holder" => descending ? records.OrderByDescending(x => x.AccountHolderName) : records.OrderBy(x => x.AccountHolderName),
+            "status" => descending ? records.OrderByDescending(x => x.Status) : records.OrderBy(x => x.Status),
+            _ => records.OrderByDescending(x => x.CreatedAt),
+        };
+        return await sorted
             .ThenByDescending(x => x.Id)
             .Skip(skip)
             .Take(take)
             .ToListAsync(ct);
+    }
 
     public Task<int> CountByStatusAsync(string? status, string? ownerKind, CancellationToken ct) =>
         ByStatus(status, ownerKind).CountAsync(ct);

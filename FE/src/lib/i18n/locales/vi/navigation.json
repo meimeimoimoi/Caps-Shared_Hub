@@ -1,5 +1,12 @@
 {
-  "expertRegistration": "Đăng ký chuyên gia",
+  "clientSidebar": {
+    "review": "Thẩm định hồ sơ",
+    "marketplace": "Tìm chuyên gia",
+    "cases": "Hồ sơ của tôi",
+    "wallet": "Thanh toán và hoàn tiền",
+    "account": "Tài khoản cá nhân"
+  },
+  "expertRegistration": "Hồ sơ đăng ký",
   "expertWork": "Công việc",
   "expertReadiness": "Hồ sơ và năng lực",
   "expertServiceOperations": "Vận hành dịch vụ",
@@ -66,7 +73,8 @@
   "availability": "Nhận hồ sơ & sức chứa",
   "income": "Thu nhập",
   "publicProfile": "Hồ sơ công khai",
-  "clientCases": "Hồ sơ khách",
+  "clientCases": "Hồ sơ khách hàng",
+  "ownBookings": "Hồ sơ tôi đã đặt",
   "servicesArea": "Dịch vụ",
   "sectionTabs": "Các trang trong mục",
   "tabs": {
@@ -101,10 +109,10 @@
   "accountGroup": "Tài khoản",
   "draftingGroup": "Soạn thảo",
   "reviewGroup": "Thẩm định",
-  "backToClient": "Về trang khách hàng",
+  "backToClient": "Về khu vực khách hàng",
   "expertProfileGroup": "Hồ sơ chuyên gia",
-  "expertSetupGroup": "Thiết lập hoạt động",
+  "expertSetupGroup": "Dịch vụ",
   "expertCompetency": "Năng lực chuyên môn",
-  "expertPricing": "Phí & thời gian bàn giao",
-  "expertAvailability": "Nhận hồ sơ & sức chứa"
+  "expertPricing": "Phí và thời hạn xử lý",
+  "expertAvailability": "Cài đặt nhận hồ sơ"
 }

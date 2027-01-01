@@ -1,9 +1,11 @@
 using Caps.Billing.Application.Abstractions;
+using Caps.Billing.Domain;
 using Caps.Billing.Infrastructure.Jobs;
 using Caps.Billing.Infrastructure.Messaging;
 using Caps.Billing.Infrastructure.Payments;
 using Caps.Billing.Infrastructure.Persistence;
 using Caps.Billing.Infrastructure.Security;
+using Caps.Common.Application;
 using Caps.Common.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -22,6 +24,43 @@ public static class DependencyInjection
     )
     {
         services.AddServiceDatabase<BillingDbContext>(connectionString, "Billing", "billing");
+        services.AddRealtimeChanges<BillingDbContext>(
+            (entity, send) =>
+            {
+                if (entity is BankAccount)
+                    send("billing.bank-review", Permission.PayoutManage);
+                if (entity is Escrow or PayoutTransaction)
+                    send("billing.escrows", Permission.PayoutManage);
+                if (entity is Dispute)
+                    send("workflow.disputes", Permission.DisputeResolve);
+                if (entity is PaymentTransaction or Settlement or PayoutTransaction)
+                    send("billing.stats", Permission.PayoutManage);
+            },
+            (entity, send) =>
+            {
+                switch (entity)
+                {
+                    case CreditLedger ledger:
+                        send("billing.credits", ledger.UserId);
+                        break;
+                    case CreditWallet wallet:
+                        send("billing.credits", wallet.UserId);
+                        break;
+                    case PaymentTransaction payment:
+                        send("billing.payment", payment.UserId);
+                        break;
+                    case BankAccount bank:
+                        send("billing.bank-account", bank.UserId);
+                        break;
+                    case PayoutTransaction payout:
+                        send("billing.payout", payout.RecipientUserId);
+                        break;
+                    case Escrow escrow:
+                        send("billing.payment", escrow.UserId);
+                        break;
+                }
+            }
+        );
         services.AddScoped<IBillingUserLock, BillingUserLock>();
         services.AddScoped<ICreditWalletRepository, CreditWalletRepository>();
         services.AddScoped<ICreditLedgerRepository, CreditLedgerRepository>();

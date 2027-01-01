@@ -23,7 +23,11 @@ public sealed class StaffVerificationController(
     public async Task<IActionResult> State(CancellationToken ct)
     {
         Response.Headers.CacheControl = "private, no-store";
-        var state = await passkeys.GetStateAsync(User, ct);
+        var policy = await StaffPolicy.ReadAsync(HttpContext);
+        var state =
+            policy.Enabled ? await passkeys.GetStateAsync(User, ct)
+            : policy.Version == 0 ? "UNCONFIGURED"
+            : "DISABLED";
         return Ok(ApiResponse<string>.Ok(state));
     }
 
@@ -57,7 +61,7 @@ public sealed class StaffVerificationController(
     [HttpPost("add-device"), RequireStaffAction]
     public async Task<IActionResult> AddDevice(CancellationToken ct)
     {
-        EnsureEnabled();
+        await EnsureEnabledAsync();
         var challenge = await passkeys.BeginAsync(User, true, true, null, null, ct);
         Response.Headers.CacheControl = "private, no-store";
         return Ok(ApiResponse<StaffChallenge>.Ok(challenge));
@@ -89,7 +93,7 @@ public sealed class StaffVerificationController(
     [HttpGet("my-recovery")]
     public async Task<IActionResult> MyRecovery(CancellationToken ct)
     {
-        EnsureEnabled();
+        await EnsureEnabledAsync();
         Response.Headers.CacheControl = "private, no-store";
         var state = await passkeys.MyRecoveryAsync(User, ct);
         return Ok(ApiResponse<string>.Ok(state));
@@ -103,7 +107,7 @@ public sealed class StaffVerificationController(
         CancellationToken ct
     )
     {
-        EnsureEnabled();
+        await EnsureEnabledAsync();
         var state = await passkeys.SubmitRecoveryAsync(User, body.Reason, ct);
         return Ok(ApiResponse<string>.Ok(state));
     }
@@ -116,7 +120,7 @@ public sealed class StaffVerificationController(
         [FromQuery, MaxLength(254)] string? search = null
     )
     {
-        EnsureEnabled();
+        await EnsureEnabledAsync();
         Response.Headers.CacheControl = "private, no-store";
         var matches = await passkeys.SearchRecoveryAsync(currentUser.RequireUserId(), search, ct);
         return Ok(ApiResponse<RecoveryCandidate[]>.Ok(matches));
@@ -134,7 +138,7 @@ public sealed class StaffVerificationController(
         CancellationToken ct
     )
     {
-        EnsureEnabled();
+        await EnsureEnabledAsync();
         var request = await passkeys.ReviewRecoveryAsync(
             requestId,
             currentUser.RequireUserId(),
@@ -150,19 +154,15 @@ public sealed class StaffVerificationController(
     [HttpPost("backup"), RequirePermission(Permission.UserManage), RequireStaffAction]
     public async Task<IActionResult> Backup(CancellationToken ct)
     {
-        EnsureEnabled();
+        await EnsureEnabledAsync();
         var code = await passkeys.IssueBackupAsync(currentUser.RequireUserId(), ct);
         Response.Headers.CacheControl = "private, no-store";
         return Ok(ApiResponse<string>.Ok(code));
     }
 
-    private void EnsureEnabled()
+    private async Task EnsureEnabledAsync()
     {
-        if (
-            !StaffVerification.Enabled(
-                HttpContext.RequestServices.GetRequiredService<IConfiguration>()
-            )
-        )
+        if (!(await StaffPolicy.ReadAsync(HttpContext)).Enabled)
         {
             throw StaffVerification.Required();
         }

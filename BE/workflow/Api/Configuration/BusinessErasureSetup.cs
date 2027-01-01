@@ -81,6 +81,7 @@ internal static partial class BusinessErasureSetup
         );
         builder.Services.AddSingleton(RetentionStart.ForFixture(builder.Configuration));
         builder.Services.AddScoped<IBusinessErasure, BusinessErasure>();
+        builder.Services.AddHostedService<ErasureRetryWorker>();
         if (builder.Configuration.GetValue<bool>("Fix06:Enabled"))
         {
             builder.Services.AddScoped<LocalOfficialArchive>();
@@ -106,8 +107,14 @@ internal static partial class BusinessErasureSetup
 
     internal static async Task InitializeBusinessErasureAsync(this WebApplication app)
     {
-        if (!app.Configuration.GetValue<bool>("D03:BusinessEnabled"))
+        if (
+            !app.Configuration.GetValue<bool>("D03:BusinessEnabled")
+            && !app.Services.GetRequiredService<IServiceProviderIsService>()
+                .IsService(typeof(ILocalPrivacyQueries))
+        )
+        {
             return;
+        }
 
         await using var scope = app.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();

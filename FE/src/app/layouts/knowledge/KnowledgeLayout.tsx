@@ -1,6 +1,8 @@
+import { useStaffState } from '@/features/auth/hooks/useStaffState'
+import { useSidebarCollapsed } from '@/components/ui/layout/use-sidebar-collapsed'
 import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import {
   BookOpen,
   Database,
@@ -61,11 +63,13 @@ export function KnowledgeLayout({
   className = KNOWLEDGE_WORKSPACE_CLASS,
 }: KnowledgeLayoutProps) {
   const { t } = useTranslation('common')
-  const [expanded, setExpanded] = useState(true)
+  const [collapsed, setCollapsed] = useSidebarCollapsed('/knowledge')
+  const expanded = !collapsed
   const drawer = useRef<HTMLDialogElement>(null)
   useDialogMotion(drawer, 'drawer-left')
   const drawerTrigger = useRef<HTMLButtonElement>(null)
   // Tài khoản thật hoặc minh họa; dùng chung với trang Tài khoản nên đổi ảnh là header đổi theo
+  const staffState = useStaffState()
   const account = useAccount('knowledge')
   const recoveryBell = useNotifications({ staffAccountPath: '/knowledge/account', staffRecoveryOnly: true })
 
@@ -180,7 +184,7 @@ export function KnowledgeLayout({
           navigationLabel="Kho tri thức"
           homeHref="/knowledge"
           collapsed={!expanded}
-          onToggleCollapse={() => setExpanded((v) => !v)}
+          onToggleCollapse={() => setCollapsed((v) => !v)}
         />
       </aside>
       <dialog
@@ -238,7 +242,7 @@ export function KnowledgeLayout({
           id="knowledge-main"
           className="px-4 pt-6 pb-12 md:px-6 md:pt-8 lg:px-8"
         >
-          {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && <StaffPasskeyPanel systemAdmin={false} />}
+          {staffState.data === 'VERIFIED' && <StaffPasskeyPanel systemAdmin={false} />}
           {children}
         </main>
       </div>

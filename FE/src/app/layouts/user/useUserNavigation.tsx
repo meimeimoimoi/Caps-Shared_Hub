@@ -82,18 +82,18 @@ export function useUserNavigation(
     },
     {
       id: 'experts',
-      label: t('reviewGroup'),
+      label: t('clientSidebar.review'),
       items: mark([
         {
           id: 'marketplace',
           to: '/marketplace',
-          label: t('marketplace'),
+          label: t('clientSidebar.marketplace'),
           icon: <Store size={18} />,
         },
         {
           id: 'cases',
           to: '/cases',
-          label: t('cases'),
+          label: t('clientSidebar.cases'),
           icon: <FolderCheck size={18} />,
           badge: waiting || undefined,
         },
@@ -106,13 +106,13 @@ export function useUserNavigation(
         {
           id: 'wallet',
           to: '/wallet',
-          label: t('wallet'),
+          label: t('clientSidebar.wallet'),
           icon: <Wallet size={18} />,
         },
         {
           id: 'account',
           to: '/account',
-          label: t('account'),
+          label: t('clientSidebar.account'),
           icon: <UserRound size={18} />,
         },
         {

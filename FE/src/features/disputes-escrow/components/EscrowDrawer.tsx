@@ -1,3 +1,5 @@
+import { Toast } from '@/components/ui/feedback/toast'
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -66,13 +68,14 @@ export function EscrowDrawer({
   const [ref, setRef] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   const confirmRefund = () => {
     if (!ref.trim()) return setError(t('escrow.refund.missingRef'))
     setBusy(true)
     setError(null)
     onMarkRefunded(ref.trim())
       .then(() => setConfirming(false))
-      .catch(() => setError(t('common:states.actionFailed')))
+      .catch(() => setActionError(t('common:states.actionFailed')))
       .finally(() => setBusy(false))
   }
 
@@ -388,7 +391,7 @@ export function EscrowDrawer({
         >
           <label className="mt-4 flex flex-col gap-2 text-sm font-semibold">
             <span className="flex items-center gap-2">
-              {t('escrow.refund.ref')}
+              <span>{t('escrow.refund.ref')}<RequiredMark /></span>
               <HelpTip label={t('escrow.refund.ref')}>
                 {t('escrow.refund.refHint')}
               </HelpTip>
@@ -396,13 +399,15 @@ export function EscrowDrawer({
             <input
               autoFocus
               value={ref}
+              aria-required="true"
               onChange={(ev) => setRef(ev.target.value)}
               aria-invalid={!!error}
               aria-describedby={error ? 'refund-ref-error' : undefined}
               className="border-border-control rounded-control shadow-control bg-paper h-control num aria-[invalid=true]:border-danger border px-3 text-base font-normal"
             />
           </label>
-          {error && (
+          {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
+      {error && (
             <p
               id="refund-ref-error"
               role="alert"

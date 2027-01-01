@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -24,7 +25,7 @@ export function MyViolationsSection() {
   if (!data) return null
 
   return (
-    <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
+    <section className="mt-6 rounded-2xl border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="inline-flex items-center gap-2">
           <h2 className="font-semibold text-[var(--ep-ink)]">{t('availabilityPage.violations.title')}</h2>
@@ -198,7 +199,7 @@ function Row({
           {v.excuseFiles.length > 0 && <MyExcuseFiles reviewCaseId={v.reviewCaseId} files={v.excuseFiles} />}
           <Link
             to={`/expert/cases/${v.reviewCaseId}`}
-            className="mt-4 inline-flex items-center gap-1 font-medium text-[var(--ep-accent-text)] underline-offset-2 hover:underline"
+            className="mt-4 inline-flex items-center gap-1 font-medium text-[var(--ep-accent-text)] action-compact"
           >
             {t('availabilityPage.violations.openCase', { id: code })}
             <ArrowRight size={14} aria-hidden="true" />
@@ -305,10 +306,11 @@ function ExcuseRequestForm({
       </summary>
       <form onSubmit={(e) => void submit(e)} className="mt-2 space-y-2">
         <label htmlFor={id} className="block font-semibold text-[var(--ep-ink)]">
-          {t('availabilityPage.violations.reason')}
+          {t('availabilityPage.violations.reason')}<RequiredMark />
         </label>
         <textarea
           id={id}
+          aria-required="true"
           rows={3}
           maxLength={1000}
           value={reason}

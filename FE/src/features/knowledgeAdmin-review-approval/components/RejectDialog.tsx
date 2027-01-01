@@ -1,3 +1,5 @@
+import { Toast } from '@/components/ui/feedback/toast'
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import { Modal } from '@/components/ui/feedback/modal'
 
@@ -17,13 +19,14 @@ export function RejectDialog({
   title,
   description,
   confirmLabel,
-  reasonLabel = 'Lý do từ chối (bắt buộc)',
+  reasonLabel = 'Lý do từ chối',
   onClose,
   onConfirm,
 }: RejectDialogProps) {
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
 
   return (
     <Modal
@@ -41,7 +44,7 @@ export function RejectDialog({
         setError(null)
         onConfirm(reason.trim()).catch((e: Error) => {
           setBusy(false)
-          setError(e.message)
+          setActionError(e.message)
         })
       }}
       footer={
@@ -64,7 +67,7 @@ export function RejectDialog({
       }
     >
       <label className="mt-5 flex flex-col gap-2 text-sm font-semibold">
-        {reasonLabel}
+        <span>{reasonLabel}<RequiredMark /></span>
         <textarea
           required
           rows={3}
@@ -73,6 +76,7 @@ export function RejectDialog({
           className="border-border-control rounded-control shadow-control bg-paper placeholder:text-fg-muted resize-y border px-3 py-2 text-base font-normal"
         />
       </label>
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
       {error && (
         <p role="alert" className="text-danger mt-2 text-sm">
           {error}

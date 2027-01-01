@@ -33,7 +33,7 @@ export function NextReviewBar({ currentId, gate }: { currentId: string; gate: Ga
   const queuePath = queueBackLink(context, gate)
 
   return (
-    <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3">
+    <div className="border-border bg-surface flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3">
       <p className="text-text-strong min-w-0 flex-1 text-sm font-medium">
         {isLoading ? t('loading') : error ? t('loadFailed') : next ? t('nextReviewName', { name: next.name }) : morePages ? t('nextNotFound') : t('queueDone')}
       </p>

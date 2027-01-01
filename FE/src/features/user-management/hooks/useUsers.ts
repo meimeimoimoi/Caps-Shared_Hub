@@ -13,7 +13,7 @@ import {
   setUserLocked,
 } from '../api/usersApi'
 import { usersKeys } from '../api/queryKeys'
-import { ALL } from '../constants'
+import { ALL, displayStatus } from '../constants'
 import type { ManagedUser, UserRole } from '../types'
 
 /** The account's open review cases, read only while the lock dialog is open. */
@@ -57,7 +57,7 @@ export function useUsers() {
   const rows = users.filter(
     (u) =>
       (role === ALL || (u.roles ?? [u.role]).includes(role)) &&
-      (status === ALL || u.status === status) &&
+      (status === ALL || displayStatus(u) === status) &&
       (!q ||
         foldVietnamese(u.name).includes(q) ||
         foldVietnamese(u.email).includes(q))
@@ -76,6 +76,7 @@ export function useUsers() {
     {
       name: (u) => u.name,
       email: (u) => u.email,
+      status: (u) => ['PENDING_VERIFICATION', 'ACTIVE', 'LOCK_SCHEDULED', 'LOCKED'].indexOf(displayStatus(u)),
       phone: (u) => u.phone,
       createdAt: (u) => Date.parse(u.createdAt),
     },

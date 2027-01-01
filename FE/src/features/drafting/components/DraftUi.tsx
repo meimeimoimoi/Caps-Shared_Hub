@@ -40,7 +40,7 @@ export function DraftLink({
   return (
     <Link
       to={href(to)}
-      className={`${primary ? 'rounded-control bg-accent hover:bg-accent-hover text-on-accent inline-flex min-h-11 items-center justify-center px-4 py-2.5 font-medium' : 'text-accent-text inline-flex min-h-11 items-center gap-2 underline-offset-4 hover:underline'} ${className}`}
+      className={`${primary ? 'rounded-control bg-accent hover:bg-accent-hover text-on-accent inline-flex min-h-11 items-center justify-center px-4 py-2.5 font-medium' : 'text-accent-text inline-flex min-h-11 items-center gap-2 action-compact'} ${className}`}
     >
       {children}
     </Link>
@@ -193,7 +193,7 @@ export function DraftLoading({ message }: { message?: string }) {
       />
       <div
         aria-hidden="true"
-        className="rounded-surface bg-paper h-40 motion-safe:animate-pulse"
+        className="rounded-2xl bg-paper h-40 motion-safe:animate-pulse"
       />
     </div>
   )

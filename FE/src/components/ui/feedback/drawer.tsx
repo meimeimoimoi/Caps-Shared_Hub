@@ -1,3 +1,4 @@
+import { DialogErrors } from './dialog-errors'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { useDialogMotion } from '@/components/ui/motion'
@@ -30,7 +31,7 @@ export function Drawer({ title, children, footer, onClose }: DrawerProps) {
       onClick={(e) => e.target === e.currentTarget && onClose()}
       aria-labelledby={titleId}
       tabIndex={-1}
-      className="bg-paper shadow-overlay text-fg backdrop:bg-ink/40 m-0 ml-auto h-dvh max-h-dvh w-full max-w-md p-0 focus:outline-none"
+      className="[&_[data-dialog-error]]:hidden! bg-paper shadow-overlay text-fg backdrop:bg-ink/40 m-0 ml-auto h-dvh max-h-dvh w-full max-w-md p-0 focus:outline-none"
     >
       <div className="flex h-full flex-col">
         <div className="border-border flex items-start justify-between gap-4 border-b px-5 py-4">
@@ -53,6 +54,7 @@ export function Drawer({ title, children, footer, onClose }: DrawerProps) {
           </div>
         )}
       </div>
+      <DialogErrors dialog={ref} />
     </dialog>
   )
 }

@@ -12,7 +12,7 @@ export const caseText = (key: string, options: object = {}) =>
     : null
 
 export const fieldClass =
-  'bg-paper border-border-control text-fg-strong placeholder:text-fg-muted rounded-control shadow-control aria-[invalid=true]:border-danger w-full border px-3 py-2.5 text-base transition-[border-color] focus:border-ink'
+  'bg-paper border-border-control text-fg-strong placeholder:text-fg-muted rounded-control shadow-control aria-[invalid=true]:border-danger w-full border px-3 py-2.5 text-base transition-[border-color] focus:border-accent'
 
 export function useCaseFormat() {
   const format = useFormatters()

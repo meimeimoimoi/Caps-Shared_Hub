@@ -28,24 +28,52 @@ public sealed class BillingStatsReader(BillingDbContext db) : IBillingStatsReade
         DateTimeOffset endBefore,
         (DateTimeOffset At, Guid Id)? before,
         int take,
+        string sortBy,
+        bool descending,
         CancellationToken ct
     )
     {
         var rows = db
             .Settlements.AsNoTracking()
             .Where(x => x.SettledAt >= start && x.SettledAt < endBefore);
-        if (before is { } b)
+        IQueryable<Caps.Billing.Domain.Settlement> ordered;
+        if (sortBy is "paid" or "refund" or "expert" or "fee")
         {
-            // Row comparison (settled_at, id) < (@at, @id): walks the index, so page 20 000 costs as much as page 1
-            rows = rows.Where(x =>
-                EF.Functions.LessThan(
-                    ValueTuple.Create(x.SettledAt, x.Id),
-                    ValueTuple.Create(b.At, b.Id)
-                )
-            );
+            var amounts = rows.Select(x => new
+            {
+                Row = x,
+                Amount = sortBy == "refund" ? x.UserRefundAmount
+                    : sortBy == "expert" ? x.ExpertPayoutAmount
+                    : sortBy == "fee" ? x.PlatformFeeAmount
+                    : x.UserRefundAmount + x.ExpertPayoutAmount + x.PlatformFeeAmount,
+            });
+            if (before is { } cursor)
+            {
+                var value = await amounts.Where(x => x.Row.Id == cursor.Id)
+                    .Select(x => (long?)x.Amount).SingleOrDefaultAsync(ct);
+                if (value is null)
+                    return [];
+                amounts = descending
+                    ? amounts.Where(x => EF.Functions.LessThan(ValueTuple.Create(x.Amount, x.Row.Id), ValueTuple.Create(value.Value, cursor.Id)))
+                    : amounts.Where(x => EF.Functions.GreaterThan(ValueTuple.Create(x.Amount, x.Row.Id), ValueTuple.Create(value.Value, cursor.Id)));
+            }
+            ordered = (descending
+                ? amounts.OrderByDescending(x => x.Amount).ThenByDescending(x => x.Row.Id)
+                : amounts.OrderBy(x => x.Amount).ThenBy(x => x.Row.Id)).Select(x => x.Row);
         }
-        return await rows.OrderByDescending(x => x.SettledAt)
-            .ThenByDescending(x => x.Id)
+        else
+        {
+            if (before is { } b)
+            {
+                rows = descending
+                    ? rows.Where(x => EF.Functions.LessThan(ValueTuple.Create(x.SettledAt, x.Id), ValueTuple.Create(b.At, b.Id)))
+                    : rows.Where(x => EF.Functions.GreaterThan(ValueTuple.Create(x.SettledAt, x.Id), ValueTuple.Create(b.At, b.Id)));
+            }
+            ordered = descending
+                ? rows.OrderByDescending(x => x.SettledAt).ThenByDescending(x => x.Id)
+                : rows.OrderBy(x => x.SettledAt).ThenBy(x => x.Id);
+        }
+        return await ordered
             .Take(take)
             .Select(x => new RevenueCaseResponse(
                 x.Id,

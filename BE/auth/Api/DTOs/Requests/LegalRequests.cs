@@ -18,3 +18,10 @@ public sealed record SaveLegalRequest(
 );
 
 public sealed record AcceptLegalRequest(Guid RevisionId, string Language);
+
+public sealed record LegalStatusRequest(
+    Guid RevisionId,
+    string Action,
+    string Reason,
+    Guid? Expected
+);

@@ -2,6 +2,7 @@ using Caps.Auth.Application.Abstractions.Email;
 using Caps.Auth.Application.Abstractions.Messaging;
 using Caps.Auth.Application.Abstractions.Persistence;
 using Caps.Auth.Application.Abstractions.Security;
+using Caps.Auth.Domain.Users;
 using Caps.Auth.Infrastructure.Email;
 using Caps.Auth.Infrastructure.Messaging;
 using Caps.Auth.Infrastructure.Persistence;
@@ -9,6 +10,7 @@ using Caps.Auth.Infrastructure.Persistence.Repositories;
 using Caps.Auth.Infrastructure.Security;
 using Caps.Common.Persistence;
 using Microsoft.Extensions.DependencyInjection;
+using Permission = Caps.Common.Application.Permission;
 
 namespace Caps.Auth.Infrastructure;
 
@@ -26,6 +28,13 @@ public static class DependencyInjection
     )
     {
         services.AddServiceDatabase<AuthDbContext>(connectionString, "Auth", AuthDbContext.Schema);
+        services.AddRealtimeChanges<AuthDbContext>(
+            (entity, send) =>
+            {
+                if (entity is User or UserRole)
+                    send("accounts.directory", Permission.UserManage);
+            }
+        );
         services.AddScoped<UserRepository>();
         services.AddSingleton<ILegalImports, LegalImports>();
         services.AddScoped<ILegalStore, LegalStore>();
@@ -51,6 +60,11 @@ public static class DependencyInjection
         services.AddSingleton<IAccessTokenIssuer, JwtAccessTokenIssuer>();
         services.AddSingleton<IGoogleIdTokenValidator, GoogleIdTokenValidator>();
         services.AddScoped<IStaffPasskeys, StaffPasskeys>();
+        services.AddScoped<StaffPolicyStore>();
+        services.AddScoped<Caps.Common.Security.IStaffPolicy>(sp =>
+            sp.GetRequiredService<StaffPolicyStore>()
+        );
+        services.AddScoped<IStaffPolicyWriter>(sp => sp.GetRequiredService<StaffPolicyStore>());
         return services;
     }
 }

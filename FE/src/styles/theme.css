@@ -4,6 +4,8 @@
   --ui-desk: #e8e7e2;
   --ui-surface: #ffffff;
   --ui-surface-muted: #f7f7f5;
+  --ui-row-hover: var(--ui-surface-muted);
+  --ui-row-duration: 150ms;
   --ui-switch-off: #949a9f;
   --ui-switch-on: var(--ui-accent);
   --ui-switch-thumb: #ffffff;
@@ -96,6 +98,10 @@
   --app-color-scheme: light;
   color-scheme: light;
 }
+@media (prefers-reduced-motion: reduce) {
+  :root { --ui-row-duration: 0ms; }
+}
+
 :root[data-theme='dark'] {
   --ui-chart-response: #f68a58;
   --ui-chart-ready: #ddbb75;
@@ -115,6 +121,7 @@
   --ui-desk: #161618;
   --ui-surface: #1c1c1e;
   --ui-surface-muted: #252527;
+  --ui-row-hover: var(--ui-surface-muted);
   --ui-switch-off: #626a70;
   --ui-switch-on: var(--ui-accent);
   --ui-header: #141416;

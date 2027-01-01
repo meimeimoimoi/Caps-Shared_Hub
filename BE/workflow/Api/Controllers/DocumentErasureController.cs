@@ -11,11 +11,30 @@ namespace Caps.Workflow.Api.Controllers;
 [RequirePermission(Permission.BusinessRead), RequirePermission(Permission.BusinessWrite)]
 public sealed class DocumentErasureController(
     ICurrentUser currentUser,
-    IEnumerable<IBusinessErasure> services
+    IEnumerable<IBusinessErasure> services,
+    IRealtimeNotifier? realtime = null
 ) : ControllerBase
 {
     private Guid UserId => currentUser.RequireUserId();
     private IBusinessErasure Erasure => services.SingleOrDefault() ?? throw CommonErrors.NotFound();
+
+    /// <summary>Reports whether the current host supports owner erasure requests.</summary>
+    /// <response code="200">Whether erasure is enabled.</response>
+    [HttpGet("~/api/v1/documents/erasure-enabled")]
+    public IActionResult Enabled() => Ok(new { enabled = services.Any() });
+
+    private async Task NotifyQueueAsync()
+    {
+        if (realtime != null)
+        {
+            await realtime.ChangedAsync(
+                "privacy.erasure",
+                [UserId],
+                [Permission.ExpertApprove],
+                CancellationToken.None
+            );
+        }
+    }
 
     /// <summary>Returns the retention window for a local draft owned by the caller.</summary>
     /// <response code="404">Not an eligible draft.</response>
@@ -35,6 +54,17 @@ public sealed class DocumentErasureController(
         return Ok(state);
     }
 
+    /// <summary>Checks whether the owner can delete a private draft directly.</summary>
+    /// <remarks>The delete action checks eligibility again under lock.</remarks>
+    /// <response code="200">The permitted deletion path.</response>
+    /// <response code="404">Document unavailable to the caller.</response>
+    [HttpGet("eligibility"), ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> Eligibility(Guid id, CancellationToken ct)
+    {
+        var direct = await Erasure.CanDeleteDirectlyAsync(id, UserId, ct);
+        return Ok(new { Direct = direct });
+    }
+
     /// <summary>Records one durable erasure request for the owned document.</summary>
     /// <response code="202">The request was recorded.</response>
     /// <response code="404">The document is unavailable to this caller.</response>
@@ -42,6 +72,7 @@ public sealed class DocumentErasureController(
     public async Task<IActionResult> Submit(Guid id, CancellationToken ct)
     {
         var request = await Erasure.SubmitAsync(id, UserId, ct);
+        await NotifyQueueAsync();
         return Accepted(ViewOf(request));
     }
 
@@ -61,6 +92,7 @@ public sealed class DocumentErasureController(
     public async Task<IActionResult> Retry(Guid id, CancellationToken ct)
     {
         var request = await Erasure.RetryAsync(id, UserId, ct);
+        await NotifyQueueAsync();
         return Ok(ViewOf(request));
     }
 

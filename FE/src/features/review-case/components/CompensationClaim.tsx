@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -530,9 +531,10 @@ function ClaimForm({ caseId, onDone }: { caseId: string; onDone: () => void }) {
         {t('claim.limitation')}
       </p>
       {error && (
-        <p role="alert" className="text-danger">
-          {error}
-        </p>
+        <Toast
+          message={{ tone: 'error', text: error }}
+          onDone={() => setError(null)}
+        />
       )}
       <div className="flex flex-wrap items-center justify-end gap-3">
         {/* An untouched form needs no list of what is missing */}
@@ -633,8 +635,10 @@ export function TextAction({
   const toMessage = useCaseError()
   const [text, setText] = useState('')
   const [error, setError] = useState<string | null>(null)
+  const [actionError, setActionError] = useState<string | null>(null)
   return (
     <div className="border-border-subtle space-y-3 border-t pt-4 print:hidden">
+      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
       <FormField label={label} htmlFor={id} error={error ?? undefined}>
         <textarea
           id={id}
@@ -642,7 +646,7 @@ export function TextAction({
           maxLength={4000}
           value={text}
           aria-invalid={Boolean(error)}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => { setText(e.target.value); setError(null) }}
           className={fieldClass}
         />
       </FormField>
@@ -654,7 +658,7 @@ export function TextAction({
             disabled={busy}
             onClick={() => {
               if (action.blocked) {
-                setError(action.blocked)
+                setActionError(action.blocked)
                 return
               }
               if (!text.trim() && !action.optional) {
@@ -664,7 +668,7 @@ export function TextAction({
               setError(null)
               run(() => action.run(text.trim()), {
                 onSuccess: () => setText(''),
-                onError: (e) => setError(toMessage(e)),
+                onError: (e) => setActionError(toMessage(e)),
               })
             }}
             className={`btn disabled:opacity-60 ${action.secondary ? 'btn-secondary' : 'btn-primary'}`}

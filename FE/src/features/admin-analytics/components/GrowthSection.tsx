@@ -1,3 +1,4 @@
+import { useStaffPasskeyEnabled } from '@/features/auth/hooks/useStaffState'
 import { RefreshCw, LoaderCircle, AlertTriangle, LockKeyhole } from 'lucide-react'
 import { requiresStaffVerification } from '@/lib/api-client'
 import { useQueryClient } from '@tanstack/react-query'
@@ -20,6 +21,7 @@ export function GrowthSection({
 }: {
   moneyUnavailable?: boolean
 }) {
+  const passkey = useStaffPasskeyEnabled()
   const { t } = useTranslation('admin')
   const f = useFormatters()
   const [granularity, setGranularity] = useState<Granularity>('month')
@@ -240,7 +242,7 @@ export function GrowthSection({
             </div>
           </div>
         </>
-      ) : requiresStaffVerification(stats.error) ? (
+      ) : passkey && requiresStaffVerification(stats.error) ? (
         <div className="paper text-fg-muted mt-4 flex items-center justify-center gap-3 p-6 text-sm">
           <LockKeyhole size={18} aria-hidden />
           {t('staffVerification.locked')}

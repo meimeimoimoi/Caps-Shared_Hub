@@ -1,3 +1,4 @@
+import { Toast } from '@/components/ui/feedback/toast'
 import { useId, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { useFileDrop } from '../hooks/useFileDrop'
@@ -253,11 +254,7 @@ export function CaseAttachments({
           presentation={uploadPresentation}
         />
       )}
-      {error && (
-        <p role="alert" className="text-danger mt-2 text-sm">
-          {error}
-        </p>
-      )}
+      {error && <Toast message={{ tone: 'error', text: error }} onDone={() => setError(null)} />}
       {viewAt >= 0 && (
         <FilePreview
           files={previewable}
@@ -447,7 +444,7 @@ export function CaseAttachments({
                 open ? g.filter((x) => x !== group) : [...g, group]
               )
             }
-            className="text-accent-text mt-2 min-h-8 text-sm font-medium underline-offset-4 hover:underline"
+            className="text-accent-text mt-2 min-h-8 text-sm font-medium action-compact"
           >
             {open
               ? t('live.files.showLess')

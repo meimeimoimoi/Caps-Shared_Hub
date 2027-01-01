@@ -1,3 +1,6 @@
+import { useTableSort } from '@/hooks/useTableSort'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { RowAction } from '@/components/ui/actions/row-action'
 import { onlineManager } from '@tanstack/react-query'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -66,6 +69,14 @@ export default function KnowledgeDashboardPage() {
       .filter((run) => run.id && run.status === 'SUCCEEDED')
       .map((run) => [run.id, run.unchanged])
   )
+  const sorted = useTableSort(runs, {
+    started: (run) => Date.parse(run.startedAt),
+    trigger: (run) => run.triggerType,
+    status: (run) => run.status,
+    documents: (run) => run.status === 'SUCCEEDED' ? run.newDocuments : null,
+    versions: (run) => run.status === 'SUCCEEDED' ? run.newVersions : null,
+    unchanged: (run) => unchangedById.get(run.id),
+  })
   const waiting = (min: number, max: number) =>
     ages
       .filter((item) => item.days >= min && item.days <= max)
@@ -397,19 +408,17 @@ export default function KnowledgeDashboardPage() {
                   <table className="w-full min-w-200 text-sm">
                     <thead className="bg-sunken text-fg-muted">
                       <tr className="[&>th]:px-5 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
-                        <th className="text-left">Thời điểm</th>
-                        <th className="text-left">Kiểu chạy</th>
-                        <th className="text-left">Trạng thái</th>
-                        <th scope="col" className="text-right">Văn bản mới</th>
-                        <th scope="col" className="text-right">Phiên bản mới</th>
-                        <th scope="col" className="text-right">Không đổi</th>
-                        <th>
-                          <span className="sr-only">Thao tác</span>
-                        </th>
+                        <SortableTh column="started" sort={sorted.sort} onSort={sorted.onSort} className="text-left">Thời điểm</SortableTh>
+                        <SortableTh column="trigger" sort={sorted.sort} onSort={sorted.onSort} className="text-left">Kiểu chạy</SortableTh>
+                        <SortableTh column="status" sort={sorted.sort} onSort={sorted.onSort} className="text-left">Trạng thái</SortableTh>
+                        <SortableTh column="documents" sort={sorted.sort} onSort={sorted.onSort} className="text-right">Văn bản mới</SortableTh>
+                        <SortableTh column="versions" sort={sorted.sort} onSort={sorted.onSort} className="text-right">Phiên bản mới</SortableTh>
+                        <SortableTh column="unchanged" sort={sorted.sort} onSort={sorted.onSort} className="text-right">Không đổi</SortableTh>
+                        <th scope="col" className="text-right">Thao tác</th>
                       </tr>
                     </thead>
                     <tbody>
-                      {runs.map((run) => {
+                      {sorted.rows.map((run) => {
                         const unchanged = run.unchanged ?? unchangedById.get(run.id)
                         return (
                           <tr
@@ -419,7 +428,7 @@ export default function KnowledgeDashboardPage() {
                                 navigate(`/knowledge/sources/runs/${run.id}`)
                               )
                             }
-                            className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-5 [&>td]:py-4"
+                            className="border-border-subtle data-row focus-within:bg-row-hover cursor-pointer border-t [&>td]:px-5 [&>td]:py-4"
                           >
                             <td className="num whitespace-nowrap">
                               {timestamp(run.startedAt)}
@@ -456,14 +465,11 @@ export default function KnowledgeDashboardPage() {
                               {run.status === 'SUCCEEDED' && unchanged != null ? f.number(unchanged) : '—'}
                             </td>
                             <td className="text-right whitespace-nowrap">
-                              <Link
+                              <RowAction
+                                label="Xem chi tiết"
                                 to={`/knowledge/sources/runs/${run.id}`}
                                 aria-label={`Xem lượt thu thập ${timestamp(run.startedAt)}`}
-                                className="text-accent-text hover:bg-accent/10 rounded-control inline-flex min-h-11 items-center gap-2 px-3 font-semibold no-underline"
-                              >
-                                Xem chi tiết{' '}
-                                <ArrowRight size={16} aria-hidden="true" />
-                              </Link>
+                              />
                             </td>
                           </tr>
                         )

@@ -350,7 +350,8 @@ public static class DocumentErasure
         Func<Request, CancellationToken, Task> saveAsync,
         CancellationToken ct,
         DateTimeOffset? attemptAt = null,
-        DateTimeOffset? deadline = null
+        DateTimeOffset? deadline = null,
+        bool scheduledOnly = false
     )
     {
         if (!request.IsSubmitted)
@@ -360,6 +361,8 @@ public static class DocumentErasure
         {
             ct.ThrowIfCancellationRequested();
             var copy = request.Copies[index];
+            if (scheduledOnly && !(copy.Status == CopyStatus.NeedsRetry && copy.NextAttempt <= attemptAt))
+                continue;
             if (
                 copy.Status
                 is CopyStatus.Confirmed

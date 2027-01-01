@@ -129,6 +129,8 @@
     "knowledge": "Search document number or title"
   },
   "notifications": {
+    "caseUnread_one": "{{code}} · {{count}} unread message",
+    "caseUnread_other": "{{code}} · {{count}} unread messages",
     "sensitiveDownloadAlert": "An account downloaded originals from at least five distinct records within ten minutes.",
     "sensitiveDownloadAlertSummary": "Account {{account}} downloaded originals from {{count}} records within ten minutes, as of {{at}}.",
     "sensitiveDownloadAlertUnknownAccount": "with an unavailable name",

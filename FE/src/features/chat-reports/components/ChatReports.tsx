@@ -1,8 +1,11 @@
+import { useTableSort } from '@/hooks/useTableSort'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { RowAction } from '@/components/ui/actions/row-action'
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, FilterX, RefreshCw } from 'lucide-react'
+import { FilterX, RefreshCw } from 'lucide-react'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
@@ -31,7 +34,12 @@ export function ChatReports() {
     refetchInterval: status === 'open' ? 60000 : false,
   })
   const rows = list.data ?? []
-  const paged = usePagination(rows, JSON.stringify([status, reason]))
+  const sorted = useTableSort(rows, {
+    created: (report) => Date.parse(report.createdAt),
+    reason: (report) => t(`aiAssistant:report.reasons.${report.reason}`),
+    status: (report) => t(`chatReports.status.${report.status}`),
+  })
+  const paged = usePagination(sorted.rows, JSON.stringify([status, reason, sorted.sort]))
   const selectedId = params.get('report')
   const filtered = status !== 'open' || !!reason
   const clear = () => {
@@ -149,10 +157,10 @@ export function ChatReports() {
                 </colgroup>
                 <thead>
                   <tr className="bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold [&>th]:whitespace-nowrap">
-                    <th scope="col">{t('chatReports.created')}</th>
-                    <th scope="col">{t('chatReports.reason')}</th>
+                    <SortableTh column="created" sort={sorted.sort} onSort={sorted.onSort}>{t('chatReports.created')}</SortableTh>
+                    <SortableTh column="reason" sort={sorted.sort} onSort={sorted.onSort}>{t('chatReports.reason')}</SortableTh>
                     <th scope="col">{t('chatReports.details')}</th>
-                    <th scope="col">{t('disputes.col.status')}</th>
+                    <SortableTh column="status" sort={sorted.sort} onSort={sorted.onSort}>{t('disputes.col.status')}</SortableTh>
                     <th scope="col" className="!text-right">
                       {t('disputes.col.actions')}
                     </th>
@@ -162,7 +170,7 @@ export function ChatReports() {
                   {paged.rows.map((report) => (
                     <tr
                       key={report.id}
-                      className="border-border-subtle hover:bg-sunken/60 border-t transition-colors [&>td]:px-4 [&>td]:py-5"
+                      className="border-border-subtle data-row border-t [&>td]:px-4 [&>td]:py-5"
                     >
                       <td className="text-fg-muted whitespace-nowrap tabular-nums">
                         {formatDate(report.createdAt)}
@@ -188,13 +196,10 @@ export function ChatReports() {
                         />
                       </td>
                       <td className="text-right">
-                        <Link
+                        <RowAction
+                          label={t('disputes.view')}
                           to={href(report.id)}
-                          className="text-accent-text rounded-control hover:bg-accent-soft focus-visible:bg-accent-soft -mr-3 inline-flex items-center gap-2 px-3 py-2 font-semibold whitespace-nowrap no-underline focus-visible:outline-none"
-                        >
-                          {t('disputes.view')}
-                          <ArrowRight size={16} aria-hidden="true" />
-                        </Link>
+                        />
                       </td>
                     </tr>
                   ))}

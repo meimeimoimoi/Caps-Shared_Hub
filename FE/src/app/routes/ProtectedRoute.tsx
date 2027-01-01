@@ -38,16 +38,14 @@ export function PermissionRoute({
   const scope = useAuthStore(s => s.sessionScope)
   if (gate) return gate
   if (!hasAnyPermission(user, anyOf)) return <ForbiddenPage />
-  return import.meta.env.VITE_STAFF_VERIFICATION === 'true'
-    ? <StaffGate key={scope} />
-    : <Outlet key={scope} />
+  return <StaffGate key={scope} />
 }
 
 function StaffGate() {
-  const state = useStaffState()
+  const state = useStaffState(true, true)
   const location = useLocation()
   if (state.isPending) return null
-  if (state.data === 'VERIFIED') return <Outlet />
+  if (state.data === 'VERIFIED' || state.data === 'DISABLED' || state.data === 'UNCONFIGURED') return <Outlet />
   return (
     <Navigate
       replace

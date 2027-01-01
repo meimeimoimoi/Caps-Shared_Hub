@@ -32,10 +32,12 @@ public sealed class KnowledgeSourcesController : ControllerBase
         [FromQuery, MaxLength(200)] string? q = null,
         [FromQuery, MaxLength(128)] string? docType = null,
         [FromQuery] int page = 1,
-        [FromQuery] int pageSize = 20
+        [FromQuery] int pageSize = 20,
+        [FromQuery, MaxLength(16)] string sortBy = "number",
+        [FromQuery] bool descending = false
     )
     {
-        var sources = await handler.HandleAsync(new(q, docType, page, pageSize), ct);
+        var sources = await handler.HandleAsync(new(q, docType, page, pageSize, sortBy, descending), ct);
         return Ok(ApiResponse<PageResponse<LegalSourceResponse>>.Ok(sources));
     }
 

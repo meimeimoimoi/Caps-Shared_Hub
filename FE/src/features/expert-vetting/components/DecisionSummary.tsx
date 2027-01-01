@@ -61,7 +61,7 @@ const verdict: Partial<
 }
 
 /* Same frame as the reference panel beside it (radius, border, no hover lift), so the two read as one row */
-const CARD = 'border-border bg-surface flex flex-col rounded-lg border p-5'
+const CARD = 'border-border bg-surface flex flex-col rounded-2xl border p-5'
 
 /* Latest Gate 1 result: per-requirement results and notes as the applicant sees them */
 export function DecisionCard({
@@ -124,7 +124,7 @@ export function DecisionCard({
         {criterion.note && <p className="!mt-1 !mb-0 whitespace-pre-line pl-7 text-sm leading-relaxed text-fg-muted">{criterion.note}</p>}
       </li>
     })}</ul>
-    return <section className={cn('rounded-xl border border-border bg-surface p-5', className)}>
+    return <section className={cn('rounded-2xl border border-border bg-surface p-5', className)}>
       <div className="flex items-center justify-between gap-3"><h2 className="!m-0 !font-sans !text-base font-semibold">{t('eligibility.resultTitle')}</h2><span className="text-xs tabular-nums text-fg-muted">{t('eligibility.summary', { met, total })}</span></div>
       <div className="my-4 flex flex-wrap items-center justify-between gap-3"><ReviewerStatusBadge code={detail.status} gate="GATE_1" />{detail.decidedAt && <time dateTime={detail.decidedAt} className="text-xs tabular-nums text-fg-muted">{t('eligibility.decidedAt', { time: formatDateTime(detail.decidedAt) })}</time>}</div>
       {nextStepKey && <p className="!m-0 border-t border-border-subtle pt-4 text-sm leading-relaxed text-fg-strong">{t(nextStepKey)}</p>}
@@ -132,6 +132,8 @@ export function DecisionCard({
       {attention.length > 0 && <div className="mt-4 border-t border-border-subtle pt-2">{renderRows(attention)}</div>}
       {passed.length > 0 && <details className="motion-details mt-4 border-t border-border-subtle pt-1"><summary className="!flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 !border-0 !bg-transparent !px-0 text-sm font-medium !shadow-none !outline-none hover:!text-accent-text [&::-webkit-details-marker]:hidden">{t('reviewer:passedCriteria', { count: passed.length })}<ChevronDown size={16} aria-hidden="true" /></summary>{renderRows(passed)}</details>}
       {detail.earliestReapplyAt && <p className="!mb-0 !mt-4 flex items-center gap-2 text-sm text-fg-muted"><CalendarClock size={16} aria-hidden="true" />{t('eligibility.reapplyAt', { date: formatDate(detail.earliestReapplyAt) })}</p>}
+      {/* Waiting for the applicant; once this passes the review form opens again (EligibilityReview) */}
+      {detail.rounds?.supplementDueAt && <p className="!mb-0 !mt-4 flex items-center gap-2 text-sm text-fg-muted"><CalendarClock size={16} aria-hidden="true" />{t('rounds.due', { date: formatDateTime(detail.rounds.supplementDueAt) })}</p>}
     </section>
   }
 
@@ -240,6 +242,12 @@ export function DecisionCard({
           {t('eligibility.reapplyAt', {
             date: formatDate(detail.earliestReapplyAt),
           })}
+        </p>
+      )}
+      {detail.rounds?.supplementDueAt && (
+        <p className="text-fg-muted mt-3 inline-flex items-center gap-1.5 text-sm">
+          <CalendarClock size={14} aria-hidden="true" />
+          {t('rounds.due', { date: formatDateTime(detail.rounds.supplementDueAt) })}
         </p>
       )}
     </section>

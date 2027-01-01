@@ -89,7 +89,7 @@ export function MyPayoutsSection() {
           {stats.map((stat) => (
             <div
               key={stat.label}
-              className="rounded-xl border border-border-subtle bg-paper p-5 sm:p-6"
+              className="rounded-2xl border border-border-subtle bg-paper p-5 sm:p-6"
             >
               <div className="flex items-center gap-2 text-sm font-medium text-fg-muted">
                 <stat.icon size={17} aria-hidden="true" className="text-accent-text" /> <span>{stat.label}</span><HelpTip label={stat.label}>{stat.help}</HelpTip>
@@ -109,7 +109,7 @@ export function MyPayoutsSection() {
 
       {rows.length === 0 ? (
         <div
-          className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-xl border border-border-subtle bg-paper px-5 py-6 text-center text-sm"
+          className="flex min-h-36 flex-col items-center justify-center gap-3 rounded-2xl border border-border-subtle bg-paper px-5 py-6 text-center text-sm"
           role={error ? 'alert' : undefined}
         >
           <span className="grid size-10 place-items-center rounded-xl bg-accent-soft text-accent-text"><Clock size={20} aria-hidden="true" /></span>
@@ -130,8 +130,8 @@ export function MyPayoutsSection() {
                   <th scope="col">{t('payouts.case')}</th>
                   <th scope="col">{t('payouts.account')}</th>
                   <SortableTh column="amount" sort={sort} onSort={onSort} className="text-right">{t('amount')}</SortableTh>
-                  <th scope="col">{t('status')}</th>
-                  <th scope="col">{t('payouts.paidOn')}</th>
+                  <SortableTh column="status" sort={sort} onSort={onSort}>{t('status')}</SortableTh>
+                  <SortableTh column="completedAt" sort={sort} onSort={onSort}>{t('payouts.paidOn')}</SortableTh>
                 </tr>
               </thead>
               <tbody>
@@ -166,7 +166,7 @@ export function MyPayoutsSection() {
             {rows.map((row) => (
               <li
                 key={row.payout.id}
-                className="rounded-lg border border-[var(--ep-line)] bg-[var(--ep-surface)] p-4"
+                className="data-row rounded-2xl border border-[var(--ep-line)] bg-[var(--ep-surface)] p-4"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0"><span className="text-sm font-semibold">{row.payout.reviewCaseId ? caseCode(row.payout.reviewCaseId) : '—'}</span><div className="mt-1 text-xs text-fg-muted break-words">{row.account}</div></div>

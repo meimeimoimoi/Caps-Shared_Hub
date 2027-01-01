@@ -104,7 +104,7 @@ export default function DraftHistoryPage() {
                         if ((event.target as HTMLElement).closest('a')) return
                         navigate(href)
                       }}
-                      className="group hover:bg-sunken/60 flex cursor-pointer items-center gap-4 px-5 py-4"
+                      className="group data-row flex cursor-pointer items-center gap-4 px-5 py-4"
                     >
                       <span
                         aria-hidden="true"
@@ -116,7 +116,7 @@ export default function DraftHistoryPage() {
                         <div className="flex flex-wrap items-center gap-2">
                           <Link
                             to={href}
-                            className="text-fg-strong font-serif text-lg leading-tight hover:underline"
+                            className="text-fg-strong font-serif text-lg leading-tight action-inline"
                           >
                             {t('draftVersion', {
                               version: display.number(draft.version),

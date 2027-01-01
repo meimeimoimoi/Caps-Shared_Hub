@@ -1,3 +1,4 @@
+import { errorToast, type ToastContent } from '@/components/ui/feedback/toast-content'
 import { CaseDisclosure } from './CaseDisclosure'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -111,7 +112,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
     | 'stopFieldRevoked'
     | null
   >(openPay ? 'pay' : null)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<ToastContent | null>(null)
   const [focusedField, setFocusedField] = useState<string | undefined>()
   const changedIds = new Set(
     dto?.sourceContent && dto?.revisedContent
@@ -210,7 +211,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
       },
       onError: (e) => {
         setDialog(null)
-        setToast(toMessage(e))
+        setToast(errorToast(toMessage(e)))
       },
     })
 
@@ -252,7 +253,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
   const SettlementContainer = c.status === 'COMPLETED' ? CaseDisclosure : 'div'
 
   return (
-    <div className="[&_.paper]:border-border-subtle min-w-0 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none [&_h2]:font-sans [&_h3]:font-sans">
+    <div className="[&_.paper]:border-border-subtle min-w-0 [&_.paper]:border [&_.paper]:shadow-none [&_h2]:font-sans [&_h3]:font-sans">
       <nav
         aria-label={t('nav.cases')}
         className="text-fg-muted mb-6 flex items-center gap-2 text-sm"
@@ -571,7 +572,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             />
           )}
         </div>
-        <div className="[&_.paper]:border-border min-w-0 space-y-5 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:p-5 [&_.paper]:shadow-none">
+        <div className="[&_.paper]:border-border min-w-0 space-y-5 [&_.paper]:border [&_.paper]:p-5 [&_.paper]:shadow-none">
           <div id="case-files" className="scroll-mt-24">
             <CaseAttachments
               party={c.result ? 'client' : undefined}
@@ -666,13 +667,13 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
                               `${(dto.sourceFileName ?? c.title).replace(/\.[^.]+$/, '')} (${t('live.delivery.revisedSuffix')}).docx`
                             )
                           )
-                          .catch((e: unknown) => setToast(toMessage(e)))
+                          .catch((e: unknown) => setToast(errorToast(toMessage(e))))
                     : null
               }
             />
           </div>
           {dto.revisedContent && (
-            <div className="[&_.paper]:border-border min-w-0 xl:sticky xl:top-24 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:p-5 [&_.paper]:shadow-none">
+            <div className="[&_.paper]:border-border min-w-0 xl:sticky xl:top-24 [&_.paper]:border [&_.paper]:p-5 [&_.paper]:shadow-none">
               <RevisedContentView
                 source={dto.sourceContent}
                 revised={dto.revisedContent}

@@ -191,7 +191,7 @@ function CitationMarker({
         }
       }}
       className={cn(
-        'hover:bg-accent/15 focus-visible:outline-accent no-underline transition-colors focus-visible:outline-2',
+        'action-hover focus-visible:outline-accent no-underline transition-colors focus-visible:outline-2',
         inline
           ? 'font-num bg-accent-soft text-accent-text mx-0.5 inline-block rounded px-1 align-super text-[0.6875rem] leading-4 font-semibold'
           : cn(referenceBadgeClass, 'mt-0.5 justify-self-start')
@@ -463,7 +463,7 @@ function CitationSource({
             onClick={returnToAnswer}
             className={cn(
               actionButtonClass,
-              'text-accent-text hover:bg-accent-soft hover:text-accent-text justify-self-start px-2.5 text-xs font-semibold'
+              'text-accent-text action-hover justify-self-start px-2.5 text-xs font-semibold'
             )}
           >
             <ArrowUp size={14} aria-hidden="true" />
@@ -680,7 +680,7 @@ function Answer({
                 className={cn(
                   'motion-interactive focus-visible:outline-accent inline-flex min-h-9 cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-left text-xs font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-50 [&>svg]:shrink-0',
                   isDraftAction
-                    ? 'border-accent/40 bg-accent-soft text-accent-text hover:bg-accent/15'
+                    ? 'border-accent/40 bg-accent-soft text-accent-text action-hover'
                     : 'border-border bg-surface text-text-strong hover:bg-surface-muted'
                 )}
               >
@@ -733,7 +733,7 @@ function Answer({
                 onClick={() => onTransferDraft(message.id)}
                 className={cn(
                   actionButtonClass,
-                  'text-accent-text hover:bg-accent-soft hover:text-accent-text px-2.5 text-xs font-semibold'
+                  'text-accent-text action-hover px-2.5 text-xs font-semibold'
                 )}
               >
                 <FilePenLine size={14} aria-hidden="true" />

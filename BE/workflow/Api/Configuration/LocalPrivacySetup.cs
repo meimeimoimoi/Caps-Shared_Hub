@@ -15,11 +15,56 @@ internal static class LocalPrivacySetup
     )
     {
         var section = builder.Configuration.GetSection("Fix06");
-        if (!builder.Environment.IsDevelopment() || !section.GetValue<bool>("Enabled"))
+        if (!builder.Environment.IsDevelopment())
             return;
-        // FIX-06.17: the policy history lives in the disposable D03 database, never in a shared one.
+        var shared = section.GetValue<bool>("LocalPolicyEnabled");
+        if (!shared && !section.GetValue<bool>("Enabled"))
+            return;
         var pg = new NpgsqlConnectionStringBuilder(connection);
-        if (
+        if (shared)
+        {
+            if (
+                section.GetValue<bool>("Enabled")
+                || builder.Configuration.GetValue<bool>("D03:BusinessEnabled")
+                || pg.Host is not ("localhost" or "127.0.0.1" or "::1")
+                || pg.Database != "shared_hub_db"
+                || pg.Username != "caps_workflow"
+            )
+            {
+                throw new InvalidOperationException(
+                    "Local policy requires the development Workflow database."
+                );
+            }
+
+            builder.Services.AddScoped<ILocalPrivacyQueries, LocalPrivacyQueries>();
+            if (
+                Uri.TryCreate(builder.Configuration["Storage:ServiceUrl"], UriKind.Absolute, out var storage)
+                && storage.IsLoopback
+                && storage.Scheme == Uri.UriSchemeHttp
+            )
+            {
+                builder.Services.AddSingleton(
+                    new BusinessErasure.BusinessErasureReviewers(
+                        new HashSet<Guid>(),
+                        new Dictionary<Guid, IReadOnlySet<Guid>>(),
+                        (section.GetSection("Editors").Get<Guid[]>() ?? []).ToHashSet()
+                    )
+                );
+                builder.Services.AddScoped<IBusinessErasure, BusinessErasure>();
+                builder.Services.AddHostedService<ErasureRetryWorker>();
+                if (section.GetValue<bool>("RunMaintenance"))
+                {
+                    var start = section.GetValue<DateTimeOffset>("RetentionStartsAt");
+                    if (start == default)
+                        throw new InvalidOperationException("Configure a local retention start first.");
+                    builder.Services.AddSingleton(RetentionStart.ForSharedLocal(start));
+                    // Keep archive and account-closure operations out of the shared database.
+                    builder.Services.AddScoped<LocalRetention>();
+                    builder.Services.AddHostedService<LocalRetentionWorker>();
+                }
+            }
+        }
+        else if (
             !IPAddress.TryParse(pg.Host, out var host)
             || !IPAddress.IsLoopback(host)
             || !BusinessErasureSetup.FixtureName().IsMatch(pg.Database ?? string.Empty)
@@ -32,7 +77,7 @@ internal static class LocalPrivacySetup
         var editors = section.GetSection("Editors").Get<Guid[]>() ?? [];
         var approvers = section.GetSection("Approvers").Get<Guid[]>() ?? [];
         var fixture = section.GetValue<Guid>("FixtureId");
-        if (fixture != Guid.Empty && section.GetValue<bool>("ChatFixtureClock"))
+        if (!shared && fixture != Guid.Empty && section.GetValue<bool>("ChatFixtureClock"))
         {
             builder.Services.AddSingleton<ITemporaryChatStore>(provider =>
             {
@@ -43,7 +88,7 @@ internal static class LocalPrivacySetup
                 );
             });
         }
-        else
+        else if (!shared)
         {
             builder.Services.AddSingleton<ITemporaryChatStore, TemporaryChatStore>();
         }
@@ -54,7 +99,7 @@ internal static class LocalPrivacySetup
                 editors,
                 approvers,
                 provider.GetRequiredService<TimeProvider>(),
-                section.GetSection("Operators").Get<Guid[]>(),
+                shared ? [] : section.GetSection("Operators").Get<Guid[]>(),
                 provider.GetService<LocalFixturePolicy>()
             );
             journal.RefreshDistribution();

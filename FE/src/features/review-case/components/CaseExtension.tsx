@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useId, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CalendarClock, LoaderCircle, Send } from 'lucide-react'
@@ -87,9 +88,7 @@ export function ExtensionForm({
           className="text-fg-strong block text-sm font-semibold"
         >
           {t('extension.reasonLabel')}{' '}
-          <span className="text-danger" aria-hidden="true">
-            *
-          </span>
+          <RequiredMark />
         </label>
         <textarea
           id={`${id}-reason`}
@@ -161,7 +160,7 @@ export function ExtensionStatus({
     <div
       className={cn(
         'space-y-4 text-sm',
-        !bare && 'paper border-border-subtle rounded-xl border p-5 md:p-6'
+        !bare && 'paper border-border-subtle rounded-2xl border p-5 md:p-6'
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">

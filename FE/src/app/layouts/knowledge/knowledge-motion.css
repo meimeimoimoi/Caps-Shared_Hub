@@ -28,7 +28,6 @@
 .knowledge-workspace main :where(tbody > tr) {
   animation: knowledge-content-in var(--motion-feedback)
     var(--motion-ease-enter);
-  transition: background-color var(--motion-feedback) ease;
 }
 
 .knowledge-workspace :where(nav a[aria-current='page'])::before {
@@ -39,7 +38,7 @@
 .knowledge-workspace main :where([role='tab'], summary) {
   transition:
     color var(--motion-feedback) ease,
-    background-color var(--motion-feedback) ease,
+    background-color var(--row-transition-duration, var(--motion-feedback)) ease,
     border-color var(--motion-feedback) ease;
 }
 

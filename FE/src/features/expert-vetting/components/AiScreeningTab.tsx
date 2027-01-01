@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -148,7 +149,7 @@ export function AiScreeningTab({
                 type="button"
                 disabled={busy}
                 onClick={() => void onRetry()}
-                className="border-border-control text-text-strong hover:bg-accent-soft inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+                className="border-border-control text-text-strong action-hover inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
               >
                 <RotateCcw size={13} aria-hidden="true" />
                 {t('detail.aiScreening.retry')}
@@ -245,7 +246,7 @@ export function AiScreeningTab({
                 <li
                   key={point.id}
                   className={cn(
-                    compact ? 'flex flex-col rounded-xl border border-border-subtle p-4 [&>div]:order-3 [&>div]:!pl-0 [&>div]:!ml-0' : 'py-4',
+                    compact ? 'flex flex-col rounded-2xl border border-border-subtle p-4 [&>div]:order-3 [&>div]:!pl-0 [&>div]:!ml-0' : 'py-4',
                     isOpen
                       ? 'text-text-strong'
                       : 'text-text-muted'
@@ -281,7 +282,7 @@ export function AiScreeningTab({
                         <button
                           type="button"
                           onClick={() => onOpenDocument(docKey)}
-                          className="text-text-muted hover:bg-accent-soft hover:text-accent-text inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent"
+                          className="text-text-muted action-hover inline-flex min-h-8 items-center gap-1 rounded-md px-2 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent"
                         >
                           <Eye size={13} aria-hidden="true" />
                           {compact ? documents.find((file) => documentKey(file) === docKey)?.name ?? t('detail.documents.view') : t('detail.documents.view')}
@@ -370,7 +371,7 @@ export function AiScreeningTab({
                         type="button"
                         disabled={busy}
                         onClick={() => startChecking(point.id)}
-                        className="bg-surface-muted text-text-strong hover:bg-accent-soft inline-flex min-h-9 items-center rounded-md px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+                        className="bg-surface-muted text-text-strong action-hover inline-flex min-h-9 items-center rounded-md px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                       >
                         {t('detail.aiScreening.markChecked')}
                       </button>
@@ -378,7 +379,7 @@ export function AiScreeningTab({
                         type="button"
                         disabled={busy}
                         onClick={() => void onUseForSupplement(point)}
-                        className="text-accent-text hover:bg-accent-soft inline-flex min-h-9 items-center rounded-md px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
+                        className="text-accent-text action-hover inline-flex min-h-9 items-center rounded-md px-3 text-xs font-medium focus-visible:outline-2 focus-visible:outline-accent disabled:opacity-40"
                       >
                         {t('detail.aiScreening.useForSupplement')}
                       </button>
@@ -388,7 +389,7 @@ export function AiScreeningTab({
                   {canResolve && isOpen && isEditingReason && (
                     <div className="mt-3 space-y-2 pl-6">
                       <label className="text-text-strong block text-xs font-medium">
-                        {t('detail.aiScreening.reasonLabel')}
+                        <span>{t('detail.aiScreening.reasonLabel')}<RequiredMark /></span>
                         <textarea
                           autoFocus
                           required
@@ -469,7 +470,7 @@ export function AiScreeningTab({
               return (
                 <article
                   key={ext.evidenceId}
-                  className="border-border bg-surface rounded-lg border p-4 text-sm"
+                  className="border-border bg-surface rounded-2xl border p-4 text-sm"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">

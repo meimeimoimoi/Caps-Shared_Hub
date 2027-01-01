@@ -61,7 +61,8 @@ public sealed class ExpertSigning(
     IExpertAgreements agreements,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
-    ILegalPublicationReader? publications = null
+    ILegalPublicationReader? publications = null,
+    IRealtimeNotifier? realtime = null
 )
 {
     public async Task<AgreementView> ExecuteAsync(
@@ -172,6 +173,8 @@ public sealed class ExpertSigning(
         await tx.CommitAsync(ct);
         if (!valid)
             throw ExpertErrors.AgreementCode();
+        if (!command.RequestCode && agreement.SignedAt != null && realtime != null)
+            await realtime.ChangedAsync("legal.experts", [], [Permission.UserManage], ct);
         return view with
         {
             SignedAt = agreement.SignedAt,

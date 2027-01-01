@@ -32,9 +32,19 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.Entity<LegalStatusChange>(e =>
+        {
+            e.ToTable("legal_status_change");
+            e.HasKey(x => x.Id);
+            e.HasOne<LegalRevision>()
+                .WithMany()
+                .HasForeignKey(x => x.RevisionId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
         modelBuilder.Entity<LegalRevision>(e =>
         {
             e.ToTable("legal_revision");
+            e.Property(x => x.LastChangeId).IsConcurrencyToken();
             e.HasOne<LegalSource>()
                 .WithMany()
                 .HasForeignKey(x => x.SourceViId)
@@ -52,7 +62,10 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
                 .HasForeignKey(x => x.AppendixTo)
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasKey(x => x.Id);
-            e.HasIndex(x => new { x.Kind, x.Version }).IsUnique();
+            e.HasIndex(x => new { x.Kind, x.RevisionNumber }).IsUnique();
+            e.HasIndex(x => new { x.Kind, x.Version })
+                .IsUnique()
+                .HasFilter("\"PublishedAt\" IS NOT NULL");
             e.Property(x => x.Content).HasColumnType("jsonb");
         });
         modelBuilder.Entity<LegalSource>(e =>

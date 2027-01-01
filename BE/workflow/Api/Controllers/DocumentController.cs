@@ -151,6 +151,7 @@ public sealed class DocumentController(ICurrentUser currentUser) : ControllerBas
     /// <response code="404">The document does not exist.</response>
     /// <response code="409">The document is in use or must be handled by an erasure request.</response>
     [HttpDelete("{id:guid}")]
+    [RequireSessionCheck]
     [RequirePermission(Permission.BusinessWrite)]
     [ProducesResponseType(typeof(ApiResponse<object>), StatusCodes.Status200OK)]
     public async Task<IActionResult> Delete(

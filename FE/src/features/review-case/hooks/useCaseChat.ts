@@ -43,10 +43,10 @@ export function useCaseChat(caseId: string) {
 }
 
 /** Unread counts per case the signed-in user takes part in. */
-export function useCaseUnread() {
+export function useCaseUnread(enabled = true) {
   return useQuery({
     queryKey: caseUnreadKey,
     queryFn: ({ signal }) => getUnreadCaseMessages(signal),
-    enabled: !isExpertDemo,
+    enabled: enabled && !isExpertDemo,
   })
 }

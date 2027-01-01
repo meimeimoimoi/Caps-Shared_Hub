@@ -12,7 +12,7 @@ export function ExpertPanel({
     <section
       ref={motion}
       className={cn(
-        'border-[var(--ep-border)] min-w-0 overflow-hidden rounded-xl border bg-[var(--ep-surface)] bg-none [&_.ep-state]:p-6',
+        'border-[var(--ep-border)] min-w-0 overflow-hidden rounded-2xl border bg-[var(--ep-surface)] bg-none [&_.ep-state]:p-6',
         className
       )}
       {...props}

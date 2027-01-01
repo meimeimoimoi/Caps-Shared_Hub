@@ -39,7 +39,7 @@ export function OverviewActivity({
         </div>
         {activity.status === 'available' && activity.data.events.length > 4 && (
           <button
-            className="eo-text-link inline-flex items-center gap-[5px] border-0 min-h-11 [padding:5px_0] [font-family:inherit] text-[12px] whitespace-nowrap text-[var(--ep-accent-text)]! [background:none] [&:hover]:underline [&:hover]:underline-offset-1"
+            className="eo-text-link inline-flex items-center gap-[5px] border-0 min-h-11 [padding:5px_0] [font-family:inherit] text-[12px] whitespace-nowrap text-[var(--ep-accent-text)]! [background:none] action-compact"
             aria-expanded={expanded}
             onClick={() => setExpanded(!expanded)}
           >

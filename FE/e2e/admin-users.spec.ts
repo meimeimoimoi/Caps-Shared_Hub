@@ -39,6 +39,9 @@ test('user and locked-account lists support filtering, details and truthful empt
   await page.route('**/api/v1/users/me', (route) =>
     route.fulfill({ json: { success: true, data: backend } })
   )
+  await page.route('**/api/v1/auth/staff-verification/state', (route) =>
+    route.fulfill({ json: { success: true, data: 'VERIFIED' } })
+  )
   let includeLocked = true
   let longContent = false
   await page.route('**/api/v1/admin/users?*', (route) => {
@@ -116,11 +119,12 @@ test('user and locked-account lists support filtering, details and truthful empt
     })
   ).toBeVisible()
   await page.getByRole('dialog').getByRole('textbox').fill('abc')
-  await page
+  const sendEmail = page
     .getByRole('dialog')
     .getByRole('button', { name: 'Gửi email', exact: true })
-    .click()
-  await expect(page.getByRole('dialog').getByRole('alert')).toBeVisible()
+  await expect(sendEmail).toBeDisabled()
+  await page.getByRole('dialog').getByRole('textbox').fill('Check password reset')
+  await expect(sendEmail).toBeEnabled()
   await page.screenshot({ path: 'test-results/admin-user-reset-confirm.png' })
   await page
     .getByRole('dialog')
@@ -147,7 +151,14 @@ test('user and locked-account lists support filtering, details and truthful empt
     fullPage: true,
   })
   await page.goto('/admin/users/locked')
-  await expect(page.getByRole('heading', { name: /Trần Anh/ })).toBeVisible()
+  const lockedRow = page.getByRole('row').filter({ hasText: 'anh@example.test' })
+  await expect(lockedRow).toContainText('Chưa gửi giải trình')
+  await lockedRow.getByRole('button', { name: 'Xem chi tiết Trần Anh' }).click()
+  const lockDetails = page.getByRole('dialog')
+  await expect(lockDetails).toContainText('Cần xác minh thông tin tài khoản')
+  await expect(lockDetails.getByRole('button', { name: 'Mở khóa' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(lockDetails).toBeHidden()
   await page
     .getByRole('searchbox', { name: 'Tìm theo tên hoặc email', exact: true })
     .fill('missing-user')

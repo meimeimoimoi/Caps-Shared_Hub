@@ -1,13 +1,13 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { useQuery } from '@tanstack/react-query'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
-import { ArrowRight, FilterX, RefreshCw } from 'lucide-react'
+import { FilterX, RefreshCw } from 'lucide-react'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
-import { formatVnd } from '@/lib/format-money'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -101,8 +101,8 @@ export default function AdminDisputesPage() {
   const tableSort = useTableSort(
     rows,
     {
+      status: (d) => d.resolvedAt ? 2 : d.escalatedAt ? 1 : 0,
       caseId: (d) => d.code ?? d.id,
-      amount: (d) => d.fee,
       openedAt: (d) => Date.parse(d.openedAt),
       resolvedAt: (d) => (d.resolvedAt ? Date.parse(d.resolvedAt) : null),
       deadline: (d) =>
@@ -159,16 +159,13 @@ export default function AdminDisputesPage() {
       </span>
     )
   const viewLink = (d: DisputeRow) => (
-    <Link
+    <RowAction
+      label={t('disputes.view')}
       to={`/admin/disputes/${d.id}`}
       aria-label={t('disputes.viewLabel', {
         id: d.code ?? (d.id.startsWith('HS-') ? d.id : '—'),
       })}
-      className="text-accent-text rounded-control hover:bg-accent-soft focus-visible:bg-accent-soft -mr-3 inline-flex items-center gap-2 px-3 py-2 font-semibold whitespace-nowrap no-underline focus-visible:outline-none"
-    >
-      {t('disputes.view')}
-      <ArrowRight size={16} aria-hidden="true" />
-    </Link>
+    />
   )
   return (
     <AdminLayout {...nav} section="disputes" breadcrumb={t('disputes.title')}>
@@ -185,7 +182,7 @@ export default function AdminDisputesPage() {
               onClick={() => void refetch()}
               disabled={isFetching}
               aria-busy={isFetching}
-              className="btn btn-secondary min-w-32"
+              className="btn btn-primary min-w-32"
             >
               <RefreshCw
                 size={16}
@@ -280,17 +277,14 @@ export default function AdminDisputesPage() {
             ) : (
               <>
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[960px] table-fixed text-sm">
+                  <table className="w-full min-w-[820px] table-fixed text-sm">
                     <caption className="sr-only">{t('disputes.title')}</caption>
                     <colgroup>
-                      <col className="w-[13%]" />
-                      <col className="w-[11%]" />
-                      <col className="w-[11%]" />
-                      <col className="w-[12%]" />
+                      <col className="w-[17%]" />
+                      <col className="w-[32%]" />
+                      <col className="w-[20%]" />
                       <col className="w-[14%]" />
-                      <col className="w-[15%]" />
-                      <col className="w-[10%]" />
-                      <col className="w-[14%]" />
+                      <col className="w-[17%]" />
                     </colgroup>
                     <thead>
                       <tr className="bg-sunken text-fg-muted [&>th]:px-3 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold [&>th]:whitespace-nowrap">
@@ -301,17 +295,8 @@ export default function AdminDisputesPage() {
                         >
                           {t('disputes.col.caseId')}
                         </SortableTh>
-                        <th scope="col">{t('disputes.meta.client')}</th>
-                        <th scope="col">{t('disputes.meta.expert')}</th>
                         <th scope="col">{t('disputes.col.ground')}</th>
-                        <SortableTh
-                          column="amount"
-                          sort={tableSort.sort}
-                          onSort={tableSort.onSort}
-                        >
-                          {t('disputes.meta.fee')}
-                        </SortableTh>
-                        <th scope="col">{t('disputes.col.status')}</th>
+                        <SortableTh column="status" sort={tableSort.sort} onSort={tableSort.onSort}>{t('disputes.col.status')}</SortableTh>
                         <SortableTh
                           column="deadline"
                           sort={tableSort.sort}
@@ -346,7 +331,7 @@ export default function AdminDisputesPage() {
                               return
                             navigate(`/admin/disputes/${d.id}`)
                           }}
-                          className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-3 [&>td]:py-4"
+                          className="border-border-subtle data-row focus-within:bg-row-hover cursor-pointer border-t [&>td]:px-3 [&>td]:py-4"
                         >
                           <td>
                             <Link
@@ -356,23 +341,10 @@ export default function AdminDisputesPage() {
                               {d.code ?? (d.id.startsWith('HS-') ? d.id : '—')}
                             </Link>
                           </td>
-                          <td>
-                            <span className="block truncate" title={d.client}>
-                              {d.client ?? '—'}
-                            </span>
-                          </td>
-                          <td>
-                            <span className="block truncate" title={d.expert}>
-                              {d.expert ?? '—'}
-                            </span>
-                          </td>
                           <td className="text-fg">
-                            <span className="block truncate" title={d.ground}>
+                            <span className="block break-words leading-relaxed">
                               {d.ground}
                             </span>
-                          </td>
-                          <td className="num whitespace-nowrap">
-                            {formatVnd(d.fee)}
                           </td>
                           <td>{statusBadge(d)}</td>
                           <td>{deadline(d)}</td>

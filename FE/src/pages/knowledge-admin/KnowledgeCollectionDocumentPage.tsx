@@ -44,8 +44,8 @@ function ChunkCard({ chunk, index }: { chunk: CollectionChunk; index: number }) 
   ].filter(Boolean).join(' · ')
 
   return (
-    <details className="group border-border-subtle bg-paper overflow-hidden rounded-xl border">
-      <summary className="hover:bg-sunken/50 focus-visible:outline-accent cursor-pointer list-none px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:px-5 [&::-webkit-details-marker]:hidden">
+    <details className="group border-border-subtle bg-paper overflow-hidden rounded-2xl border">
+      <summary className="data-row focus-visible:outline-accent cursor-pointer list-none px-4 py-4 focus-visible:outline-2 focus-visible:-outline-offset-2 sm:px-5 [&::-webkit-details-marker]:hidden">
         <span className="flex items-center gap-3">
           <span className="text-accent-text bg-accent/10 num shrink-0 rounded px-2 py-1 text-xs font-medium">
             #{chunk.chunkIndex ?? index}

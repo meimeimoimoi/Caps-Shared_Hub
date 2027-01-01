@@ -1,3 +1,4 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
@@ -168,7 +169,7 @@ export function RefundAccountAlert({
 export function MyRefundsTable() {
   const { t } = useTranslation('reviewCase')
   const format = useFormatters()
-  const { data, isLoading, error, page, setPage, pageSize, setPageSize } =
+  const { data, isLoading, error, page, setPage, pageSize, setPageSize, sort, onSort } =
     useMyPayouts()
   const stage = useRefundStage()
 
@@ -193,19 +194,15 @@ export function MyRefundsTable() {
             <th scope="col" className="py-3 pr-4 font-semibold">
               {t('wallet.refunds.case')}
             </th>
-            <th scope="col" className="py-3 pr-4 font-semibold">
-              {t('wallet.status')}
-            </th>
-            <th scope="col" className="py-3 text-right font-semibold">
-              {t('wallet.amount')}
-            </th>
+            <SortableTh column="status" sort={sort} onSort={onSort} className="py-3 pr-4 font-semibold">{t('wallet.status')}</SortableTh>
+            <SortableTh column="amount" sort={sort} onSort={onSort} className="py-3 text-right font-semibold">{t('wallet.amount')}</SortableTh>
           </tr>
         </thead>
         <tbody>
           {data.items.map((p) => {
             const s = stage(p)
             return (
-              <tr key={p.id} className="border-border-subtle border-t">
+              <tr key={p.id} className="data-row border-border-subtle border-t">
                 <td className="py-3 pr-4">
                   {p.reviewCaseId ? (
                     <Link

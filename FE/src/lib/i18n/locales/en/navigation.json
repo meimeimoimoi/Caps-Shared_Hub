@@ -1,5 +1,12 @@
 {
-  "expertRegistration": "Expert registration",
+  "clientSidebar": {
+    "review": "Expert review",
+    "marketplace": "Find an expert",
+    "cases": "My review cases",
+    "wallet": "Payments and refunds",
+    "account": "Personal account"
+  },
+  "expertRegistration": "Registration file",
   "expertWork": "Work",
   "expertReadiness": "Application and qualifications",
   "expertServiceOperations": "Service operations",
@@ -67,6 +74,7 @@
   "income": "Income",
   "publicProfile": "Public profile",
   "clientCases": "Client cases",
+  "ownBookings": "Cases I booked",
   "servicesArea": "Services",
   "sectionTabs": "Pages in this section",
   "tabs": {
@@ -101,10 +109,10 @@
   "accountGroup": "Account",
   "draftingGroup": "Drafting",
   "reviewGroup": "Review",
-  "backToClient": "Back to customer home",
+  "backToClient": "Back to customer area",
   "expertProfileGroup": "Expert profile",
-  "expertSetupGroup": "Operating setup",
+  "expertSetupGroup": "Services",
   "expertCompetency": "Professional competency",
-  "expertPricing": "Fee & delivery time",
-  "expertAvailability": "Requests & capacity"
+  "expertPricing": "Fees and turnaround time",
+  "expertAvailability": "Case intake settings"
 }

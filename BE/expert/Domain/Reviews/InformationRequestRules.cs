@@ -17,6 +17,21 @@ public static class InformationRequestRules
         string needMoreInformation
     ) => history.Count(x => x.FromStatus != null && x.ToStatus == needMoreInformation);
 
+    /// <summary>
+    /// When the applicant should have sent what the latest round asked for; null when no round was asked.
+    /// Only meaningful while the application still waits for the applicant.
+    /// </summary>
+    public static DateTimeOffset? SupplementDueAt(
+        IEnumerable<(string? FromStatus, string ToStatus, DateTimeOffset At)> history,
+        string needMoreInformation,
+        int supplementDays
+    ) =>
+        history
+            .Where(x => x.FromStatus != null && x.ToStatus == needMoreInformation)
+            .Select(x => (DateTimeOffset?)x.At)
+            .LastOrDefault()
+            ?.AddDays(supplementDays);
+
     /// <summary>True while one more round can still be asked for.</summary>
     public static bool CanRequest(int roundsSoFar, int maxRounds) => roundsSoFar < maxRounds;
 

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { CircleAlert } from 'lucide-react'
+import { RequiredMark } from './required-mark'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { cn } from '@/lib/utils'
 import { useTranslation } from 'react-i18next'
@@ -44,7 +45,7 @@ export function FormField({
             !htmlFor && 'flex-1'
           )}
         >
-          <span>{label}{required && <span className="text-danger ml-1" aria-hidden="true">*</span>}</span>
+          <span>{label}{required && <RequiredMark />}</span>
           {!htmlFor && children}
         </label>
         {help && (

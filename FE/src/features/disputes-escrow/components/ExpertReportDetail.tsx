@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -144,7 +145,7 @@ export function ExpertReportDetail({
                     {label === t('reports.reporter') && reporter ? (
                       <Link
                         to={`/admin/users?user=${report.reporterUserId}`}
-                        className="hover:text-accent-text no-underline hover:underline"
+                        className="no-underline action-inline"
                       >
                         {name}
                       </Link>
@@ -255,7 +256,7 @@ export function ExpertReportDetail({
                     htmlFor={`${id}-outcome`}
                     className="text-fg-strong text-sm font-semibold"
                   >
-                    {t('reports.ui.resultLabel')}
+                    {t('reports.ui.resultLabel')}<RequiredMark />
                   </label>
                   <HelpTip label={t('reports.outcome')}>
                     {t('reports.outcomeShort', { min: MIN_OUTCOME })}
@@ -263,6 +264,7 @@ export function ExpertReportDetail({
                 </div>
                 <textarea
                   id={`${id}-outcome`}
+                  aria-required="true"
                   rows={5}
                   maxLength={2000}
                   value={outcome}
