@@ -1,3 +1,4 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { useDraftPresentation } from '@/features/drafting/hooks/useDraftPresentation'
@@ -11,6 +12,8 @@ import {
   Info,
   MessageSquare,
   FilterX,
+  FilePenLine,
+  Eye,
 } from 'lucide-react'
 import {
   useDraftContext,
@@ -105,7 +108,7 @@ function TemplateRow({
           navigate(href(`/drafts/templates/${current.id}`))
         )
       }
-      className="border-border-subtle hover:bg-sunken/40 cursor-pointer border-t transition-colors max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-4 max-xl:p-4 [&>td]:px-3 [&>td]:py-[18px] max-xl:[&>td]:px-0 max-xl:[&>td]:py-2"
+      className="border-border-subtle data-row cursor-pointer border-t max-xl:grid max-xl:grid-cols-2 max-xl:gap-x-4 max-xl:p-4 [&>td]:px-3 [&>td]:py-[18px] max-xl:[&>td]:px-0 max-xl:[&>td]:py-2"
     >
       <td className="max-xl:col-span-2">
         <div className="flex items-center gap-2">
@@ -158,20 +161,18 @@ function TemplateRow({
           onClick={onHistory}
           title={t('versionHistory', { count: versions.length })}
           aria-label={t('versionHistory', { count: versions.length })}
-          className="!text-fg-muted hover:!text-fg-strong focus-visible:outline-accent inline-flex min-h-11 items-center gap-1.5 rounded text-[13px] font-medium whitespace-nowrap hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="!text-fg-muted focus-visible:outline-accent inline-flex min-h-11 items-center gap-1.5 rounded text-[13px] font-medium whitespace-nowrap action-compact focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <History size={16} aria-hidden="true" />
           {t('history')}
         </button>
       </td>
-      <td className="max-xl:text-right">
-        <DraftLink
-          to={`/drafts/templates/${current.id}`}
-          className="focus-visible:outline-accent !min-h-11 gap-2 text-[13px] font-semibold whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2"
-        >
-          {ready ? t('startDrafting') : t('viewTemplate')}
-          <ArrowRight size={15} aria-hidden="true" />
-        </DraftLink>
+      <td className="text-right">
+        <RowAction
+          label={ready ? t('startDrafting') : t('viewTemplate')}
+          icon={ready ? FilePenLine : Eye}
+          to={href(`/drafts/templates/${current.id}`)}
+        />
       </td>
     </tr>
   )
@@ -225,7 +226,7 @@ function TemplateHistory({
           const inUse = version.status === 'ACTIVE'
           const last = index === versions.length - 1
           return (
-            <li key={version.id} className="relative flex gap-4 pb-5 last:pb-0">
+            <li key={version.id} className="data-row relative flex gap-4 pb-5 last:pb-0">
               {!last && (
                 <span
                   aria-hidden="true"
@@ -469,7 +470,7 @@ export default function DraftTemplatePage() {
               onClick={reset}
               aria-label={t('listUiReset')}
               title={t('listUiReset')}
-              className="text-fg-muted hover:bg-accent-soft hover:text-accent-text focus-visible:outline-accent grid size-11 shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="text-fg-muted action-hover focus-visible:outline-accent grid size-11 shrink-0 place-items-center rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <FilterX size={19} aria-hidden="true" />
             </button>
@@ -478,7 +479,7 @@ export default function DraftTemplatePage() {
       )}
       <div
         className={cn(
-          'border-border-subtle bg-paper rounded-xl border',
+          'border-border-subtle bg-paper rounded-2xl border',
           !query.data?.length && 'mt-6'
         )}
       >
@@ -494,7 +495,7 @@ export default function DraftTemplatePage() {
                 retry={() => void query.refetch()}
               />
             )}
-            <div className="overflow-x-auto rounded-t-xl">
+            <div className="overflow-x-auto rounded-t-2xl">
               <table className="w-full table-fixed text-[13px] max-xl:block">
                 <thead className="bg-sunken text-fg-muted text-left max-xl:sr-only">
                   <tr className="[&>th]:px-3 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap">
@@ -545,7 +546,7 @@ export default function DraftTemplatePage() {
                     <th scope="col" className="w-[12%]">
                       {t('history')}
                     </th>
-                    <th scope="col" className="w-[16%]">
+                    <th scope="col" className="w-[16%] text-right">
                       {t('listUiActions')}
                     </th>
                   </tr>

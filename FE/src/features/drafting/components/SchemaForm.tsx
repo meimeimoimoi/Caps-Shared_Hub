@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronsUpDown } from 'lucide-react'
@@ -62,7 +63,7 @@ export function SchemaForm({
           <button
             type="button"
             onClick={() => setOpenGroups(allOpen ? new Set() : new Set(groups))}
-            className="text-accent-text hover:bg-accent-soft focus-visible:ring-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
+            className="text-accent-text action-hover focus-visible:ring-accent inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-semibold focus-visible:ring-2 focus-visible:outline-none"
           >
             <ChevronsUpDown size={14} aria-hidden="true" />
             {allOpen ? t('collapseAllGroups') : t('expandAllGroups')}
@@ -88,7 +89,7 @@ export function SchemaForm({
                   aria-expanded={open}
                   aria-controls={panelId}
                   onClick={() => toggle(group)}
-                  className="hover:bg-sunken/60 focus-visible:bg-sunken flex w-full items-center gap-3 py-3 text-left transition-colors !outline-none"
+                  className="data-row focus-visible:bg-sunken flex w-full items-center gap-3 py-3 text-left transition-colors !outline-none"
                 >
                   <span className="text-fg-strong min-w-0 flex-1 font-serif text-base leading-snug">
                     {group}
@@ -151,12 +152,7 @@ export function SchemaForm({
                       >
                         {field.label}
                         {field.required && (
-                          <span
-                            aria-hidden="true"
-                            className="text-accent-text ml-1"
-                          >
-                            *
-                          </span>
+                          <RequiredMark />
                         )}
                       </label>
                       <div className="flex flex-col gap-1.5">

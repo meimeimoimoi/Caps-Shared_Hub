@@ -48,7 +48,7 @@ export function ConfirmInputSummary({
           type="button"
           aria-expanded={showAll}
           onClick={() => setShowAll((open) => !open)}
-          className="text-accent-text hover:bg-accent-soft focus-visible:bg-accent-soft -mr-2 inline-flex h-8 items-center gap-1 rounded-lg px-2 text-sm font-semibold !outline-none"
+          className="text-accent-text action-hover focus-visible:bg-accent-soft -mr-2 inline-flex h-8 items-center gap-1 rounded-lg px-2 text-sm font-semibold !outline-none"
         >
           {showAll ? t('confirmHideValues') : t('confirmShowValues')}
           <ChevronDown
@@ -143,7 +143,7 @@ function EmptyFields({
                       onClick={() =>
                         setExpanded((prev) => new Set(prev).add(group))
                       }
-                      className="text-accent-text hover:bg-accent-soft focus-visible:bg-accent-soft font-num rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums !outline-none"
+                      className="text-accent-text action-hover focus-visible:bg-accent-soft font-num rounded-md px-1.5 py-0.5 text-xs font-semibold tabular-nums !outline-none"
                     >
                       +{hidden}
                     </button>

@@ -151,7 +151,7 @@ export function ReadinessPanel({
               setSelectedSeverity(severity)
               setPage(0)
             }}
-            className="bg-sunken text-fg-strong hover:bg-accent-soft focus-visible:bg-accent-soft mt-3 flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium focus-visible:!outline-none"
+            className="bg-sunken text-fg-strong action-hover focus-visible:bg-accent-soft mt-3 flex min-h-12 w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-medium focus-visible:!outline-none"
           >
             <span
               className={
@@ -332,7 +332,7 @@ export function ReadinessPanel({
                     {issue.citationId && (
                       <button
                         type="button"
-                        className="text-accent-text hover:bg-accent-soft mt-3 min-h-11 rounded-lg px-3 text-sm font-medium"
+                        className="text-accent-text action-hover mt-3 min-h-11 rounded-lg px-3 text-sm font-medium"
                         onClick={() => {
                           setSelectedSeverity(null)
                           onCitation(issue.citationId!)

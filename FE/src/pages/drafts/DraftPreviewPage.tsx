@@ -227,7 +227,7 @@ function Preview({
                   <div className="flex items-center gap-2 px-2">
                     <button
                       type="button"
-                      className="text-accent-text hover:bg-accent-soft focus-visible:bg-accent-soft min-h-11 rounded-md px-2 text-sm font-medium focus-visible:!outline-none"
+                      className="text-accent-text action-hover focus-visible:bg-accent-soft min-h-11 rounded-md px-2 text-sm font-medium focus-visible:!outline-none"
                       onClick={() => setShowSnapshot(true)}
                     >
                       {t('viewDraftInput')}
@@ -440,7 +440,7 @@ export default function DraftPreviewPage() {
   if (
     query.isPending ||
     workspace.isPending ||
-    (query.data && template.isPending)
+    (query.data?.templateVersionId && template.isPending)
   )
     return (
       <DraftLoading message={t('loadingThisDraftVersionAndItsReferences')} />
@@ -452,7 +452,7 @@ export default function DraftPreviewPage() {
         retry={() => {
           void query.refetch()
           void workspace.refetch()
-          void template.refetch()
+          if (query.data?.templateVersionId) void template.refetch()
         }}
       />
     )

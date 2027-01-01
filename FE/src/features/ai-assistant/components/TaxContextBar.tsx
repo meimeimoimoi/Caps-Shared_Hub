@@ -438,7 +438,7 @@ export function TaxContextBar({
             aria-label={t('taxProfile.clearOverride')}
             title={t('taxProfile.clearOverride')}
             onClick={() => onPeriodOverrideChange(null)}
-            className="motion-interactive border-accent/40 bg-accent-soft text-accent-text hover:bg-accent/15 focus-visible:ring-accent inline-flex h-8 items-center justify-center rounded-r-full border border-l-0 pr-2.5 pl-1.5 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-55"
+            className="motion-interactive border-accent/40 bg-accent-soft text-accent-text action-hover focus-visible:ring-accent inline-flex h-8 items-center justify-center rounded-r-full border border-l-0 pr-2.5 pl-1.5 focus-visible:ring-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-55"
           >
             <X size={13} aria-hidden="true" />
           </button>
