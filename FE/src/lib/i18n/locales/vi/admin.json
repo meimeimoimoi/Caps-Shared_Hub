@@ -432,6 +432,23 @@
     "completeCurrent": "Hoàn tất tiêu chí hiện tại",
     "continueReview": "Tiếp tục đánh giá"
   },
+  "sidebar": {
+    "experts": "Chuyên gia",
+    "eligibility": "Duyệt điều kiện tham gia",
+    "expertList": "Danh sách chuyên gia",
+    "reportsAboutExperts": "Báo cáo về chuyên gia",
+    "payments": "Chi trả và hoàn tiền",
+    "payoutAccounts": "Tài khoản nhận chi trả",
+    "refundAccounts": "Tài khoản nhận hoàn tiền",
+    "templates": "Xét duyệt biểu mẫu",
+    "personal": "Tài khoản cá nhân",
+    "legal": "Văn bản pháp lý và hợp đồng",
+    "documentList": "Danh sách văn bản",
+    "reports": "Khiếu nại và báo cáo",
+    "finance": "Tài chính",
+    "documents": "Tài liệu",
+    "security": "Người dùng và bảo mật"
+  },
   "navigation": {
     "overview": "Tổng quan",
     "expertReview": "Xét duyệt chuyên gia",

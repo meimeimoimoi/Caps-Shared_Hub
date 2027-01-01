@@ -432,6 +432,23 @@
     "completeCurrent": "Complete the current criterion",
     "continueReview": "Continue assessment"
   },
+  "sidebar": {
+    "experts": "Experts",
+    "eligibility": "Review eligibility",
+    "expertList": "Expert directory",
+    "reportsAboutExperts": "Reports about experts",
+    "payments": "Payouts and refunds",
+    "payoutAccounts": "Payout accounts",
+    "refundAccounts": "Refund accounts",
+    "templates": "Template review",
+    "personal": "Personal account",
+    "legal": "Legal documents and contracts",
+    "documentList": "Document list",
+    "reports": "Complaints and reports",
+    "finance": "Finance",
+    "documents": "Documents",
+    "security": "Users and security"
+  },
   "navigation": {
     "overview": "Overview",
     "expertReview": "Expert Review",
