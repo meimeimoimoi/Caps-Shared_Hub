@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react'
+import { useSidebarCollapsed } from '@/components/ui/layout/use-sidebar-collapsed'
+import { useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation } from 'react-router-dom'
 import { DemoBanner } from '@/components/ui/feedback/demo-banner'
@@ -30,7 +31,8 @@ export function ClientLayout() {
   const bell = useNotifications({ bankAccountsPath: '/wallet' })
   const location = useLocation()
   const path = location.pathname
-  const [expanded, setExpanded] = useState(true)
+  const [collapsed, setCollapsed] = useSidebarCollapsed('/')
+  const expanded = !collapsed
   const drawer = useRef<HTMLDialogElement>(null)
   const drawerTrigger = useRef<HTMLButtonElement>(null)
   useDialogMotion(drawer, 'drawer-left')
@@ -56,7 +58,7 @@ export function ClientLayout() {
           groups={groups}
           navigationLabel={t('nav.label')}
           collapsed={!expanded}
-          onToggleCollapse={() => setExpanded((v) => !v)}
+          onToggleCollapse={() => setCollapsed((v) => !v)}
         />
       </aside>
       <dialog

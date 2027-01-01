@@ -1,6 +1,7 @@
+import { useSidebarCollapsed } from '@/components/ui/layout/use-sidebar-collapsed'
 import { DemoBanner } from '@/components/ui/feedback/demo-banner'
 import { useTheme } from '@/hooks/useTheme'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Outlet, useSearchParams, useLocation } from 'react-router-dom'
 import { isExpertDemo } from '@/lib/expert-data-source'
 import { PATHS } from '@/lib/paths'
@@ -36,7 +37,7 @@ export function ExpertLayout() {
   useDialogMotion(drawer, 'drawer-left')
   const trigger = useRef<HTMLElement | null>(null)
   const [params, setParams] = useSearchParams()
-  const [isCollapsed, setIsCollapsed] = useState(false)
+  const [isCollapsed, setIsCollapsed] = useSidebarCollapsed('/expert')
   const { isDark } = useTheme()
 
   const close = () => drawer.current?.close()

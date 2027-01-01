@@ -153,13 +153,21 @@ test('review, approval and assignment API requests carry server sorting and canc
 
 test('escrow retrieval includes every server page before sorting', async () => {
   const pages = []
-  const { getEscrows } = load('features/disputes-escrow/api/disputesApi.ts', {
+  let partyCalls = 0
+  const { getEscrows, getEscrowStatuses, getDisputeDeadlines } = load('features/disputes-escrow/api/disputesApi.ts', {
     '@/lib/api-client': {
       ApiError: Error,
       api: {
         get: async (url, { params }) => {
           // Each escrow page also asks workflow who the parties are; none here
-          if (url.endsWith('/parties')) return { data: [] }
+          if (url.endsWith('/parties')) {
+            partyCalls++
+            return { data: [] }
+          }
+          if (url.endsWith('/disputes')) {
+            assert.equal(params.closed, false)
+            return { data: [{ expertProfileId: 'unlisted', dispute: { decideBy: 'tomorrow' } }] }
+          }
           pages.push(params.page)
           const start = (params.page - 1) * 100
           const items = Array.from(
@@ -178,7 +186,12 @@ test('escrow retrieval includes every server page before sorting', async () => {
     '@/features/review-case/mapper': { caseCode: (id) => id },
     './escrowMappers': { toEscrow: (row) => row },
   })
+  assert.equal((await getDisputeDeadlines())[0].decideBy, 'tomorrow')
+  assert.equal((await getEscrowStatuses()).length, 245)
+  assert.equal(partyCalls, 0)
+  pages.length = 0
   const rows = await getEscrows()
+  assert.equal(partyCalls, 3)
   assert.deepEqual(pages, [1, 2, 3])
   assert.equal(rows.length, 245)
   assert.equal(sortRows(rows, (r) => r.amount, 'desc')[0].amount, 245)

@@ -24,7 +24,7 @@ export function Toast({ message, onDone, duration = 4000, placement = 'top' }: T
   const error = typeof message !== 'string' && message.tone === 'error'
   const text = typeof message === 'string' ? message : message.text
   const popover = useRef<HTMLDivElement>(null)
-  const motion = useMotion({ preset: 'reveal', replayKey: text })
+  const motion = useMotion({ preset: 'toast', replayKey: text })
   const [hovered, setHovered] = useState(false)
   const [focused, setFocused] = useState(false)
   const paused = hovered || focused

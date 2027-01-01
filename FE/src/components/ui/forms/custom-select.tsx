@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next'
 import { useMotion } from '@/components/ui/motion'
 import { useFloatingControl } from '@/hooks/useFloatingControl'
 import { scrollActiveOption } from './form-control'
+import { RequiredMark } from './required-mark'
 
 export interface SelectOption<T extends string = string> {
   value: T
@@ -28,6 +29,7 @@ export interface CustomSelectProps<T extends string = string> {
   label: string
   placeholder?: string
   name?: string
+  required?: boolean
   disabled?: boolean
   error?: string
   className?: string
@@ -53,6 +55,7 @@ export function CustomSelect<T extends string>({
   label,
   placeholder,
   name,
+  required = false,
   disabled = false,
   error,
   className,
@@ -190,12 +193,13 @@ export function CustomSelect<T extends string>({
         if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
       }}
     >
-      <span id={`${id}-label`}>{label}</span>
+      <span id={`${id}-label`}>{label}{required && <RequiredMark />}</span>
       <button
         disabled={disabled || !options.length}
         ref={trigger}
         type="button"
         role="combobox"
+        aria-required={required || undefined}
         aria-expanded={open}
         aria-haspopup="listbox"
         // Point at the listbox only while it is in the DOM
@@ -224,7 +228,7 @@ export function CustomSelect<T extends string>({
           size={18}
           aria-hidden="true"
           className={cn(
-            'text-text-muted shrink-0 transition-transform duration-[var(--motion-feedback)] motion-reduce:transition-none',
+            'text-text-muted shrink-0 motion-chevron',
             open && 'rotate-180'
           )}
         />

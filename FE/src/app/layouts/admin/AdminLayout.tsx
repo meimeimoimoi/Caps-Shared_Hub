@@ -1,9 +1,9 @@
+import { useStaffState } from '@/features/auth/hooks/useStaffState'
+import { useSidebarCollapsed } from '@/components/ui/layout/use-sidebar-collapsed'
 import { AdminEmptyStates } from '@/components/ui/feedback/empty-state'
 import {
   useEffect,
-  useLayoutEffect,
   useRef,
-  useState,
   type ReactNode,
 } from 'react'
 import {
@@ -120,6 +120,7 @@ interface AdminLayoutProps extends ShellPageProps {
     | 'reviewChecklists'
     | 'users'
     | 'lockedAccounts'
+    | 'passkeyPolicy'
     | 'sensitiveAudit'
     | 'account'
   pendingCount: number
@@ -417,12 +418,17 @@ export function AdminLayout({
           badge: appealCount,
         },
         {
+          label: t('passkeyPolicy.title'),
+          icon: ShieldQuestion,
+          to: '/admin/passkeys',
+          active: section === 'passkeyPolicy',
+        },
+        {
           label: t('navigation.accounts'),
           icon: UserRound,
           to: '/admin/account',
           active: section === 'account',
         },
-        // ponytail: bỏ mục Cài đặt (chưa có trang, hiện mờ dễ tưởng lỗi); thêm lại khi có màn cấu hình hệ thống
       ],
     },
   ]
@@ -450,6 +456,7 @@ export function AdminLayout({
     '/admin/users',
     '/admin/legal',
     '/admin/users/locked',
+    '/admin/passkeys',
   ]
   const allowed = allGroups
     .map((g) => ({
@@ -482,9 +489,6 @@ export function AdminLayout({
   return <RoleShell nav={nav} {...page} />
 }
 
-// Admin routes mount separate shells. Keep each navigation pane's offset across those mounts.
-const sidebarScroll = { desktop: 0, drawer: 0 }
-
 interface RoleShellProps extends ShellPageProps {
   nav: NavGroup[]
   searchPlaceholder?: string
@@ -500,14 +504,8 @@ export function RoleShell({
   notifications = [],
   children,
 }: RoleShellProps) {
-  const [collapsed, setCollapsed] = useState(false)
+  const [collapsed, setCollapsed] = useSidebarCollapsed('/admin')
   const drawer = useRef<HTMLDialogElement>(null)
-  const desktopNavigation = useRef<HTMLElement>(null)
-  const drawerNavigation = useRef<HTMLElement>(null)
-  useLayoutEffect(() => {
-    if (desktopNavigation.current)
-      desktopNavigation.current.scrollTop = sidebarScroll.desktop
-  }, [])
   useDialogMotion(drawer, 'drawer-left')
   const drawerTrigger = useRef<HTMLButtonElement>(null)
   const { t } = useTranslation(['common', 'admin'])
@@ -520,6 +518,7 @@ export function RoleShell({
     includeSensitiveAuditAlerts: true,
   })
   const user = useAuthStore((state) => state.user)
+  const staffState = useStaffState()
   const groups: SidebarGroup[] = nav.map(({ group, items }, groupIndex) => ({
     id: `admin-group-${groupIndex}`,
     label: group,
@@ -551,8 +550,6 @@ export function RoleShell({
   }, [pageTitle])
   const openDrawer = () => {
     drawer.current?.showModal()
-    if (drawerNavigation.current)
-      drawerNavigation.current.scrollTop = sidebarScroll.drawer
   }
   const closeDrawer = () => drawer.current?.close()
   return (
@@ -573,11 +570,6 @@ export function RoleShell({
           groups={groups}
           navigationLabel={t('common:navigation.admin')}
           homeHref="/admin"
-          navigationRef={desktopNavigation}
-          onNavigationScroll={({ currentTarget }) => {
-            if (currentTarget.clientHeight)
-              sidebarScroll.desktop = currentTarget.scrollTop
-          }}
           collapsed={collapsed}
           onToggleCollapse={() => setCollapsed((value) => !value)}
         />
@@ -592,11 +584,6 @@ export function RoleShell({
           groups={groups}
           navigationLabel={t('common:navigation.admin')}
           homeHref="/admin"
-          navigationRef={drawerNavigation}
-          onNavigationScroll={({ currentTarget }) => {
-            if (currentTarget.clientHeight)
-              sidebarScroll.drawer = currentTarget.scrollTop
-          }}
           onNavigate={closeDrawer}
           onClose={closeDrawer}
         />
@@ -650,7 +637,7 @@ export function RoleShell({
           // Skip-link target only: clicking empty space focuses it, which must not draw a focus ring
           className="animate-enter min-w-0 px-4 pt-6 pb-12 outline-none md:px-6 md:pt-8 lg:px-8"
         >
-          {import.meta.env.VITE_STAFF_VERIFICATION === 'true' && (
+          {staffState.data === 'VERIFIED' && (
             <StaffPasskeyPanel
               systemAdmin={hasAnyPermission(user, [Permission.UserManage])}
             />

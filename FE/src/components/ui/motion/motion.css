@@ -12,10 +12,51 @@
 .motion-marker {
   animation: motion-marker var(--motion-enter) var(--motion-ease-enter);
 }
+@keyframes motion-popup-enter {
+  from { opacity: 0; transform: translateY(var(--motion-popup-offset)) scale(var(--motion-popup-scale)); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-popup-enter {
+    animation: motion-popup-enter var(--motion-popup) var(--motion-ease-popup);
+  }
+  .motion-disclosure {
+    transition-property: grid-template-rows, opacity, translate;
+    transition-duration: var(--motion-popup);
+    transition-timing-function: var(--motion-ease-popup);
+  }
+  .motion-disclosure.opacity-0 { translate: 0 -4px; }
+  /* Stagger only the rows of the panel being opened, including nested lists. */
+  .sidebar-rows > * {
+    --row-step: 0;
+    transition: opacity var(--motion-feedback) var(--motion-ease-popup),
+      translate var(--motion-feedback) var(--motion-ease-popup),
+      color var(--motion-feedback) ease, background-color var(--motion-feedback) ease;
+  }
+  .sidebar-rows > :nth-child(2) { --row-step: 1; }
+  .sidebar-rows > :nth-child(3) { --row-step: 2; }
+  .sidebar-rows > :nth-child(4) { --row-step: 3; }
+  .sidebar-rows > :nth-child(n+5) { --row-step: 4; }
+  .sidebar-disclosure:not([inert]) > .sidebar-rows > *,
+  .sidebar-disclosure:not([inert]) > div > ul.sidebar-rows > * {
+    --row-delay: calc(var(--motion-popup) * var(--row-step) / 10);
+    transition-delay: var(--row-delay), var(--row-delay), 0s, 0s;
+  }
+  .sidebar-disclosure[inert] > .sidebar-rows > *,
+  .sidebar-disclosure[inert] > div > ul.sidebar-rows > * {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+  .motion-chevron {
+    transition: transform var(--motion-popup) var(--motion-ease-popup), rotate var(--motion-popup) var(--motion-ease-popup);
+  }
+}
+
 .motion-interactive,
 [data-motion-page] :where(button, a.btn, a[role='button']) {
   transition:
-    background-color var(--motion-feedback) ease,
+    background-color var(--row-transition-duration, var(--motion-feedback)) ease,
     border-color var(--motion-feedback) ease,
     color var(--motion-feedback) ease,
     box-shadow var(--motion-feedback) ease,

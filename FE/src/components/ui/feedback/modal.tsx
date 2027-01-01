@@ -1,3 +1,4 @@
+import { DialogErrors } from './dialog-errors'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -22,7 +23,7 @@ interface ModalProps {
   closeLabel?: string
   showCloseButton?: boolean
   /** md: confirm dialogs/short forms; lg: list-like content needing width; xl: multi-column detail views */
-  size?: 'md' | 'lg' | 'xl'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
 }
 
 /* Native <dialog>: trình duyệt lo focus trap, phím Esc và backdrop.
@@ -78,8 +79,8 @@ export function Modal({
   const body = (
     <>
       <div className={`min-h-0 overflow-y-auto p-5 md:p-6 ${bodyClassName}`}>
-        <div className="flex items-start justify-between gap-4">
-          <div className="flex min-w-0 items-center gap-2">
+        <div className={size === 'sm' ? 'relative flex justify-center text-center' : 'flex items-start justify-between gap-4'}>
+          <div className={size === 'sm' ? 'flex min-w-0 items-center gap-2 px-7' : 'flex min-w-0 items-center gap-2'}>
             <h2 id={titleId} className="text-h2">
               {title}
             </h2>
@@ -91,7 +92,7 @@ export function Modal({
               onClick={onClose}
               aria-label={closeLabel ?? t('actions.close')}
               disabled={preventClose}
-              className="btn btn-ghost -mt-1 -mr-2 px-2"
+              className={`btn btn-ghost -mt-1 -mr-2 px-2 ${size === "sm" ? "absolute top-0 right-0" : ""}`}
             >
               <X size={18} aria-hidden="true" />
             </button>
@@ -131,7 +132,7 @@ export function Modal({
       }}
       aria-labelledby={titleId}
       tabIndex={-1}
-      className={`bg-paper border-hairline rounded-overlay shadow-overlay text-fg backdrop:bg-ink/40 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] ${size === 'xl' ? 'max-w-4xl' : size === 'lg' ? 'max-w-3xl' : 'max-w-lg'} overflow-hidden border p-0 focus:outline-none [&[open]]:flex [&[open]]:flex-col`}
+      className={`[&_[data-dialog-error]]:hidden! bg-paper border-hairline rounded-overlay shadow-overlay text-fg backdrop:bg-ink/40 m-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] ${size === 'sm' ? 'max-w-sm' : size === 'xl' ? 'max-w-4xl' : size === 'lg' ? 'max-w-3xl' : 'max-w-lg'} overflow-hidden border p-0 focus:outline-none [&[open]]:flex [&[open]]:flex-col`}
     >
       {onSubmit ? (
         <form
@@ -147,6 +148,7 @@ export function Modal({
       ) : (
         <div className="flex min-h-0 flex-col">{body}</div>
       )}
+      <DialogErrors dialog={ref} />
     </dialog>
   )
 }

@@ -44,7 +44,7 @@ export function Pagination({
 
   return (
     <nav
-      className="shared-pagination rounded-b-overlay @container flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-[var(--pager-line)] bg-[var(--pager-surface)] px-4 py-4 text-[13px] text-[var(--pager-ink)] tabular-nums [--pager-hover:var(--ui-surface-muted)] [--pager-ink:var(--ui-text-strong)] [--pager-line:var(--ui-border)] [--pager-muted:var(--ui-text-muted)] [--pager-surface:var(--ui-surface)] sm:px-5 [.ep-cases-table-wrapper+&]:border [.ep-cases-table-wrapper+&]:border-t-0"
+      className="shared-pagination rounded-b-2xl @container flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-t border-[var(--pager-line)] bg-[var(--pager-surface)] px-4 py-4 text-[13px] text-[var(--pager-ink)] tabular-nums [--pager-hover:var(--ui-surface-muted)] [--pager-ink:var(--ui-text-strong)] [--pager-line:var(--ui-border)] [--pager-muted:var(--ui-text-muted)] [--pager-surface:var(--ui-surface)] sm:px-5 [.ep-cases-table-wrapper+&]:border [.ep-cases-table-wrapper+&]:border-t-0"
       aria-label={label ?? t('pagination.label')}
     >
       <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-3 @max-[40rem]:w-full @max-[40rem]:justify-between">
@@ -69,7 +69,7 @@ export function Pagination({
             }))}
             label={t('pagination.rows')}
             className="flex items-center gap-2 !text-[var(--pager-ink)] @min-[40rem]:border-l @min-[40rem]:border-[var(--pager-line)] @min-[40rem]:pl-5 [&>span]:whitespace-nowrap [&>span]:text-[var(--pager-muted)]"
-            triggerClassName="!w-20 !bg-[var(--pager-surface)] !text-[var(--pager-ink)] !border-[var(--pager-line)] !shadow-none hover:!border-[var(--ui-accent)] focus-visible:!border-[var(--ui-accent)] focus-visible:!shadow-[0_0_0_2px_var(--ui-accent)]"
+            triggerClassName="!w-20 !bg-[var(--pager-surface)] !text-[var(--pager-ink)] !border-[var(--pager-line)] !shadow-none hover:!border-[var(--pager-muted)] focus-visible:!border-[var(--pager-ink)]"
             menuClassName="!left-auto !bottom-full !top-auto !mt-0 !mb-2 !w-20 !bg-[var(--pager-surface)] !text-[var(--pager-ink)] !border-[var(--pager-line)] [&_[role=option]]:min-h-10 [&_[role=option][data-active=true]]:!bg-[var(--pager-hover)] [&_[role=option][aria-selected=true]]:font-semibold"
           />
         )}

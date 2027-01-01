@@ -1,5 +1,31 @@
+@layer field-focus, theme, base, components, utilities;
 @import 'tailwindcss';
 @import './theme.css';
+
+/* Give text fields one visible focus border across role-specific styles. */
+@layer field-focus {
+  :where(textarea, input:not([type]), input:is([type="text"], [type="search"], [type="email"], [type="password"], [type="tel"], [type="url"], [type="number"], [type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"])):focus {
+    border: 1px solid var(--ui-accent) !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Compound controls draw their focus border around the whole field. */
+  :is(.compound-field, .expert-phone-field, .expert-profile-phone):has(:is(input, textarea):focus) {
+    border: 1px solid var(--ui-accent) !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  :is(.compound-field, .expert-phone-field, .expert-profile-phone) :is(input, textarea):focus {
+    border-color: transparent !important;
+  }
+
+  :is(input, textarea)[aria-invalid="true"]:focus,
+  :is(.compound-field, .expert-phone-field, .expert-profile-phone):has([aria-invalid="true"]:focus) {
+    border-color: var(--ui-danger) !important;
+  }
+}
 
 /* Keep shared dropdown scrollbar chrome hidden, including inside role themes. */
 .custom-select-menu.hide-scrollbar {
@@ -54,6 +80,7 @@
   --color-desk-2: var(--ui-canvas);
   --color-paper: var(--ui-surface);
   --color-sunken: var(--ui-surface-muted);
+  --color-row-hover: var(--ui-row-hover);
   --color-ink: var(--ui-text-strong);
   --color-ink-2: var(--ui-text);
 
@@ -151,8 +178,16 @@
 :root { --control-h: 44px; }
 [data-density="compact"] { --control-h: 36px; }
 
-/* Màu vòng focus; vùng nền tối dùng class="on-ink" */
+/* Use the accent for text entry and a light ring on dark surfaces. */
 :root { --focus-ring: var(--color-ink); }
+:where(
+  input:not([type]),
+  input:is([type='text'], [type='search'], [type='email'], [type='tel'], [type='url'], [type='password'], [type='number']),
+  textarea,
+  [contenteditable='true']
+) {
+  --focus-ring: var(--ui-accent-text);
+}
 .on-ink { --focus-ring: var(--ui-sidebar-foreground); }
 @theme inline {
   --spacing-control: var(--control-h);
@@ -543,7 +578,7 @@
 .expert-application .expert-personal-heading p { margin-top: 8px; font-size: 15px; }
 .expert-application .expert-pro-section { padding-top: 20px; }
 .expert-application .expert-wizard .expert-form-field { margin-bottom: 16px; }
-.expert-progress-rail { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 20px; padding: 22px 22px 20px; border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-surface); }
+.expert-progress-rail { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 20px; padding: 22px 22px 20px; border: 1px solid var(--ui-border); border-radius: var(--radius-2xl); background: var(--ui-surface); }
 .expert-rail-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .expert-progress-rail .expert-rail-title { margin: 0; font-family: inherit; font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.3; color: var(--ui-text-strong); }
 .expert-rail-count { font-size: 12px; font-weight: 500; color: var(--ui-text-muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -557,7 +592,7 @@
 .expert-rail-steps li[data-state='done']:not(:last-child)::after { width: 2px; left: 13px; background: var(--ui-accent); }
 .expert-rail-steps button { display: flex; align-items: flex-start; gap: 12px; width: 100%; min-height: 44px; padding: 2px 8px 6px 0; border: 0; border-radius: 8px; background: none; color: var(--ui-text-muted); font-size: 14px; text-align: left; cursor: pointer; opacity: 1; }
 .expert-rail-steps button:disabled { cursor: default; color: var(--ui-text-muted); opacity: 1; }
-.expert-rail-steps button:not(:disabled):hover .expert-rail-step-label { text-decoration: underline; text-underline-offset: 3px; }
+.expert-rail-steps button:not(:disabled):hover .expert-rail-step-label { color: var(--ui-accent-text); }
 .expert-rail-steps button:focus-visible { outline: 2px solid var(--ui-accent-text); outline-offset: 2px; }
 .expert-rail-bubble { position: relative; z-index: 1; display: grid; place-items: center; flex-shrink: 0; width: 28px; height: 28px; border: 1px solid var(--ui-border-control); border-radius: 50%; background: var(--ui-surface); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .expert-rail-step-text { display: flex; flex-direction: column; gap: 1px; padding-top: 4px; min-width: 0; }
@@ -1035,9 +1070,9 @@
   border-radius: 8px;
   background: var(--ui-surface);
   margin-bottom: 8px;
-  transition: background var(--motion-feedback) var(--motion-ease-enter);
+  transition: background-color var(--ui-row-duration) ease;
 }
-.expert-file-item:hover { background: var(--ui-surface-muted); }
+.expert-file-item:hover { background: var(--ui-row-hover); }
 .expert-file-item-icon {
   display: flex;
   align-items: center;
@@ -1255,7 +1290,7 @@
 }
 .expert-validation-summary button strong { min-width: 155px; }
 .expert-validation-summary button span:last-child { margin-left: auto; }
-.expert-validation-summary button:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.expert-validation-summary button:hover strong { color: var(--ui-accent-text); }
 .expert-validation-summary button:focus-visible { outline: 2px solid var(--ui-accent-text); outline-offset: 4px; border-radius: 3px; }
 .expert-validation-message { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 0; font-size: 14px; line-height: 1.5; color: var(--ui-accent-text); }
 .expert-validation-message svg { flex: none; margin-top: 2px; }
@@ -1408,7 +1443,7 @@
 @utility paper {
   background: var(--color-paper);
   border: 1px solid var(--color-hairline);
-  border-radius: var(--radius-surface);
+  border-radius: var(--radius-2xl);
   box-shadow: var(--shadow-paper);
 }
 /* Wide data table that becomes one stacked card per row on phones: the column name comes from
@@ -1437,6 +1472,15 @@
   &:hover { transform: translateY(-2px); }
 }
 
+@utility data-row {
+  --row-transition-duration: var(--ui-row-duration);
+  transition: background-color var(--ui-row-duration) ease;
+  &:hover {
+    background-color: var(--ui-row-hover);
+    > td { background-color: inherit; }
+  }
+}
+
 @utility doc-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 220px;
@@ -1456,6 +1500,28 @@
 @utility mnote-label {
   font-size: var(--text-caption); font-weight: 700;
   letter-spacing: .04em; text-transform: uppercase;
+}
+
+@utility action-inline {
+  @apply cursor-pointer rounded-control no-underline motion-safe:transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent;
+  &:not(:disabled):hover {
+    @apply text-accent-text! no-underline;
+  }
+}
+
+@utility action-hover {
+  &:not(:disabled):not([aria-disabled="true"]):not(:has(> input:disabled)):hover {
+    @apply bg-accent! border-accent! text-on-accent! no-underline;
+    & :where(svg, span, strong) { color: inherit !important; }
+  }
+}
+
+@utility action-compact {
+  @apply action-inline action-hover px-2 py-1;
+}
+
+@utility action-solid {
+  @apply action-inline action-hover inline-flex min-h-9 items-center justify-center gap-2 px-3 font-semibold whitespace-nowrap text-accent-text;
 }
 
 @utility para-ai     { border-left: 2px dashed var(--color-ai-border); padding-left: 16px; }
@@ -1739,7 +1805,7 @@ html,body,#root{height:100%}
   .expert-wizard .expert-photo-upload:hover svg { transform: rotate(-8deg); }
   .expert-wizard .expert-photo-upload svg { transition: transform var(--motion-feedback) var(--motion-ease-enter); }
   .expert-wizard .expert-registration-summary dl > div:hover { background-color: transparent; }
-  .expert-wizard .expert-file-item:hover { background-color: var(--ui-surface-muted); }
+  .expert-wizard .expert-file-item:hover { background-color: var(--ui-row-hover); }
   .expert-wizard .expert-footer-back:hover svg { transform: translateX(-3px); }
   .expert-wizard .expert-footer-continue:hover svg:last-child { transform: translateX(3px); }
 }
@@ -1831,7 +1897,7 @@ html,body,#root{height:100%}
   .expert-account-form:hover { box-shadow: 0 30px 64px -18px color-mix(in srgb, var(--ui-accent-text) 18.82%, transparent) !important; }
   :is(.expert-welcome, .expert-application) .expert-form-field:hover > label { color: var(--ui-accent-text); }
   :is(.expert-welcome, .expert-application) .expert-form-field input:hover:not(:focus-visible) { background-color: var(--ui-surface-muted); border-color: var(--ui-border-control); }
-  .expert-password-toggle:hover { background: var(--ui-accent-soft); }
+  .expert-password-toggle { @apply action-hover; }
   .expert-header-logo { transition: transform var(--motion-feedback) var(--motion-ease-enter); }
   .expert-header-logo:hover { transform: scale(1.035); }
 }
@@ -2519,7 +2585,7 @@ html,body,#root{height:100%}
 .expert-pro-review .expert-registration-summary {
   display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 28px 40px; margin-bottom: 24px; padding: 28px;
-  background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: 12px;
+  background: var(--ui-surface); border: 1px solid var(--ui-border); border-radius: var(--radius-2xl);
 }
 .expert-review-secondary { display: contents; }
 .expert-pro-review .expert-registration-summary .expert-pro-section {
@@ -2933,7 +2999,6 @@ html,body,#root{height:100%}
   font-size: 13px; font-weight: 600; cursor: pointer;
   transition: background-color var(--motion-exit) ease;
 }
-.expert-summary-edit:hover { background: var(--ui-accent-soft); }
 .expert-summary-edit:focus-visible { outline: 2px solid var(--ui-accent-text); outline-offset: 2px; }
 
 /* Upload quota: remaining room before verification, and the locked state once it is used up */
@@ -2972,14 +3037,14 @@ html,body,#root{height:100%}
 .expert-doc-group-head .expert-doc-commitment[data-accepted] { color: var(--ui-success); font-weight: 600; }
 .expert-doc-group:has(> ul) .expert-doc-group-head { padding-bottom: 4px; }
 .expert-doc-group ul { margin: 0 -8px; padding: 0 0 8px; list-style: none; }
-.expert-doc-row { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 8px; }
-.expert-doc-row:hover { background: var(--ui-surface-muted); }
+.expert-doc-row { transition: background-color var(--ui-row-duration) ease; display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 8px; }
+.expert-doc-row:hover { background: var(--ui-row-hover); }
 .expert-doc-icon { display: grid; place-items: center; flex-shrink: 0; width: 32px; height: 32px; border-radius: 8px; background: var(--ui-accent-soft); color: var(--ui-accent-text); }
 .expert-doc-info { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .expert-doc-name { overflow: hidden; font-size: 14px; font-weight: 500; color: var(--ui-text-strong); text-overflow: ellipsis; white-space: nowrap; }
 .expert-doc-meta { font-size: 12px; color: var(--ui-text-muted); }
 .expert-doc-error { font-size: 12px; color: var(--ui-danger); }
-.expert-doc-open { display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 32px; padding: 4px 10px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--ui-accent-text); font-size: 13px; font-weight: 600; cursor: pointer; }
+.expert-doc-open { @apply action-hover; display: inline-flex; align-items: center; gap: 6px; flex-shrink: 0; min-height: 32px; padding: 4px 10px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--ui-accent-text); font-size: 13px; font-weight: 600; cursor: pointer; }
 .expert-doc-open:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ui-border-control) 45%, var(--ui-border)); background: var(--ui-surface); }
 .expert-doc-open:focus-visible { outline: 2px solid var(--ui-accent-text); outline-offset: 2px; }
 .expert-doc-open:disabled { opacity: .5; cursor: default; }
@@ -2995,7 +3060,7 @@ html,body,#root{height:100%}
 
 /* Evidence groups: one navigation panel with a status mark per group instead of a stack of cards */
 .expert-application .expert-pro-tabs-container { grid-template-columns: 280px minmax(0, 1fr); gap: 24px; align-items: start; }
-.expert-doc-nav { padding: 8px; border: 1px solid var(--ui-border); border-radius: 12px; background: var(--ui-surface); }
+.expert-doc-nav { padding: 8px; border: 1px solid var(--ui-border); border-radius: var(--radius-2xl); background: var(--ui-surface); }
 .expert-doc-nav .expert-doc-nav-summary { margin: 4px 8px 8px !important; max-width: none; color: var(--ui-text-muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .expert-application .expert-doc-nav .expert-pro-tab-list { gap: 2px; }
 .expert-application .expert-doc-nav .expert-pro-tab {
@@ -3019,7 +3084,7 @@ html,body,#root{height:100%}
 .expert-evidence-progress .expert-doc-nav-summary { margin: 0 !important; color: var(--ui-text-strong); font-size: 13px; font-weight: 600; }
 .expert-evidence-section-label { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; color: var(--ui-text-strong); }
 .expert-evidence-section-label h3 { margin: 0; font-size: 16px; font-weight: 600; }
-.expert-evidence-commitment { margin-top: 28px; padding: 24px; border: 1px solid var(--ui-border); border-radius: 14px; background: var(--ui-surface); }
+.expert-evidence-commitment { margin-top: 28px; padding: 24px; border: 1px solid var(--ui-border); border-radius: var(--radius-2xl); background: var(--ui-surface); }
 .expert-evidence-commitment-heading { display: flex; align-items: center; gap: 12px; }
 .expert-evidence-commitment-heading > svg { flex-shrink: 0; color: var(--ui-accent-text); }
 .expert-evidence-commitment-heading > div { flex: 1; min-width: 0; }
@@ -3041,14 +3106,12 @@ html,body,#root{height:100%}
 .expert-application .expert-doc-nav-heading h3 { font-size: 14px; }
 .expert-evidence-commitment[data-accepted] .expert-evidence-commitment-heading > svg { color: var(--ui-success); }
 .expert-commitment-read { display: inline-flex; justify-content: center; align-items: center; gap: 8px; min-height: 44px; padding: 10px 14px; border: 1px solid var(--ui-border-control); border-radius: 8px; background: var(--ui-surface); color: var(--ui-accent-text); font-size: 13px; font-weight: 600; }
-.expert-commitment-read:hover { background: var(--ui-accent-soft); }
 .expert-commitment-read[data-primary] { border-color: var(--ui-accent); background: var(--ui-accent); color: var(--ui-on-accent); }
 .expert-commitment-read[data-primary]:hover { background: var(--ui-accent-hover); }
 /* Accepted: a quiet confirmation and a text action instead of a badge beside a framed button */
 .expert-evidence-commitment[data-accepted] { border-color: color-mix(in srgb, var(--ui-success) 35%, var(--ui-border)); }
 .expert-commitment-done { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; color: var(--ui-success); font-size: 13px; font-weight: 600; }
 .expert-evidence-commitment[data-accepted] .expert-commitment-read { min-height: 36px; padding: 6px 10px; border-color: transparent; background: none; }
-.expert-evidence-commitment[data-accepted] .expert-commitment-read:hover { background: var(--ui-accent-soft); }
 .expert-commitment-read[aria-invalid='true'] { outline: 2px solid var(--ui-danger); outline-offset: 2px; }
 /* Footer note while the accept button waits for the end of the text */
 .expert-commitment-read-hint { margin: 0 auto 0 0 !important; align-self: center; color: var(--ui-text-muted); font-size: 13px; }
@@ -3094,7 +3157,7 @@ html:has(dialog:modal) { overflow: hidden; }
 .expert-pro-documents .expert-evidence-panel { display: flex; flex-direction: column; }
 .expert-evidence-panel .expert-file-uploader { display: flex; flex: 1; flex-direction: column; }
 .expert-evidence-panel .expert-file-dropzone { flex: 1; }
-.expert-pro-documents .expert-doc-nav { padding: 8px; border-radius: 14px; }
+.expert-pro-documents .expert-doc-nav { padding: 8px; border-radius: var(--radius-2xl); }
 .expert-doc-nav-heading { padding: 12px 12px 16px; margin-bottom: 8px; border-bottom: 1px solid var(--ui-border); }
 .expert-doc-nav-heading .expert-doc-nav-summary { margin: 0 0 10px !important; line-height: 1.5; }
 .expert-doc-nav-progress { display: block; width: 100%; height: 4px; border: 0; border-radius: 4px; overflow: hidden; appearance: none; background: var(--ui-border); color: var(--ui-accent); }
@@ -3106,7 +3169,7 @@ html:has(dialog:modal) { overflow: hidden; }
 .expert-pro-documents .expert-pro-tab[aria-selected='true'] .expert-doc-nav-mark { color: var(--ui-accent-text); }
 .expert-pro-documents .expert-doc-nav-label { font-size: 14px; line-height: 1.45; text-wrap: balance; }
 .expert-pro-documents .expert-doc-nav-count { grid-column: 2; text-align: left; font-size: 12px; font-weight: 400; line-height: 1.35; }
-.expert-application .expert-pro-documents .expert-evidence-panel { min-width: 0; padding: 24px !important; border: 1px solid var(--ui-border) !important; border-radius: 14px; background: var(--ui-surface); }
+.expert-application .expert-pro-documents .expert-evidence-panel { min-width: 0; padding: 24px !important; border: 1px solid var(--ui-border) !important; border-radius: var(--radius-2xl); background: var(--ui-surface); }
 .expert-evidence-panel .expert-pro-section-header { margin-bottom: 20px; }
 .expert-evidence-panel .expert-file-uploader { margin-bottom: 0; }
 .expert-evidence-panel .expert-file-dropzone { min-height: 220px; padding: 28px 20px; background: var(--ui-surface-muted); border-color: var(--ui-border-control); border-radius: 10px; }
@@ -3148,7 +3211,7 @@ html:has(dialog:modal) { overflow: hidden; }
 .expert-status-stage.is-current > span { box-shadow: 0 0 0 4px color-mix(in srgb, var(--ui-accent) 16%, transparent); }
 .expert-status-stage.is-current small { color: var(--ui-accent-text) !important; font-weight: 500; }
 
-.expert-status-action { padding: 28px !important; border: 1px solid var(--ui-border); border-radius: 14px !important; box-shadow: 0 1px 2px color-mix(in srgb, var(--ui-shadow) 5%, transparent) !important; }
+.expert-status-action { padding: 28px !important; border: 1px solid var(--ui-border); border-radius: var(--radius-2xl) !important; box-shadow: 0 1px 2px color-mix(in srgb, var(--ui-shadow) 5%, transparent) !important; }
 .expert-status-pill { display: inline-flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 4px 12px 4px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--ui-accent-soft); color: var(--ui-accent-text); }
 .expert-status-pill-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
 .expert-status-pill[data-tone='progress'] .expert-status-pill-dot { animation: expert-status-pulse 1.8s ease-in-out infinite; }
@@ -3170,10 +3233,10 @@ html:has(dialog:modal) { overflow: hidden; }
 .expert-status-activity li:not(:last-child)::after { content: ''; position: absolute; left: 7.5px; top: 18px; bottom: 2px; width: 1px; background: var(--ui-border); }
 .expert-status-activity li:first-child { color: var(--ui-text-strong); }
 
-.expert-status-profile { align-self: stretch !important; padding: 24px !important; border: 1px solid var(--ui-border); border-radius: 14px !important; background: var(--ui-surface) !important; }
+.expert-status-profile { align-self: stretch !important; padding: 24px !important; border: 1px solid var(--ui-border); border-radius: var(--radius-2xl) !important; background: var(--ui-surface) !important; }
 .expert-status-profile-heading h3 { font-size: 20px !important; }
 .expert-status-applicant { padding: 20px 0 !important; }
-.expert-status-dossier { padding: 0 24px; border: 1px solid var(--ui-border) !important; border-radius: 14px; background: var(--ui-surface); }
+.expert-status-dossier { padding: 0 24px; border: 1px solid var(--ui-border) !important; border-radius: var(--radius-2xl); background: var(--ui-surface); }
 .expert-status-dossier > summary { padding: 20px 0 !important; font-size: 17px !important; cursor: pointer; }
 
 
@@ -3193,7 +3256,7 @@ html:has(dialog:modal) { overflow: hidden; }
 .expert-documents-heading { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
 .expert-documents-heading .expert-wizard-heading { margin: 0; padding: 0; }
 .expert-application .expert-pro-documents .expert-doc-nav .expert-pro-tab:focus-visible { outline-color: var(--ui-accent) !important; }
-.expert-application .expert-pro-documents .expert-evidence-commitment { padding: 14px 16px; border-radius: 10px; margin-top: 20px; }
+.expert-application .expert-pro-documents .expert-evidence-commitment { padding: 14px 16px; border-radius: var(--radius-2xl); margin-top: 20px; }
 .expert-application .expert-pro-documents .expert-evidence-commitment-heading { gap: 8px; }
 .expert-application .expert-pro-documents .expert-evidence-commitment-heading h3 { font-size: 14px; }
 .expert-application .expert-pro-documents .expert-commitment-read { min-height: 36px; padding: 6px 10px; font-size: 13px; }
@@ -3263,9 +3326,9 @@ html:has(dialog:modal) { overflow: hidden; }
 .notification-popover {
   transform-origin: top right;
   opacity: 0;
-  transform: translateY(-10px) scale(0.98);
-  transition: opacity 300ms ease-out, transform 300ms ease-out,
-    display 300ms allow-discrete, overlay 300ms allow-discrete;
+  transform: translateY(var(--motion-popup-offset)) scale(var(--motion-popup-scale));
+  transition: opacity var(--motion-popup) var(--motion-ease-popup), transform var(--motion-popup) var(--motion-ease-popup),
+    display var(--motion-popup) allow-discrete, overlay var(--motion-popup) allow-discrete;
 }
 .notification-popover:not(:popover-open) { pointer-events: none; }
 .notification-popover:popover-open {
@@ -3275,7 +3338,7 @@ html:has(dialog:modal) { overflow: hidden; }
 @starting-style {
   .notification-popover:popover-open {
     opacity: 0;
-    transform: translateY(-10px) scale(0.98);
+    transform: translateY(var(--motion-popup-offset)) scale(var(--motion-popup-scale));
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3322,19 +3385,19 @@ html:has(dialog:modal) { overflow: hidden; }
 .ea-page .expert-status-header { display: flex; align-items: center; gap: 16px; padding-bottom: 0 !important; border: 0; }
 .ea-page .expert-status-header h1 { margin-bottom: 0 !important; }
 .ea-page .expert-status-layout { gap: 24px !important; grid-template-columns: minmax(0, 6fr) minmax(0, 4fr); align-items: start !important; animation: none; }
-.ea-page .expert-status-timeline { padding: 24px; border: 1px solid var(--ui-border-subtle); border-radius: 12px; background: var(--ui-surface); margin: 0 !important; }
-.ea-page .expert-status-action { padding: 24px !important; border-color: var(--ui-border-subtle); border-radius: 12px !important; box-shadow: none !important; }
+.ea-page .expert-status-timeline { padding: 24px; border: 1px solid var(--ui-border-subtle); border-radius: var(--radius-2xl); background: var(--ui-surface); margin: 0 !important; }
+.ea-page .expert-status-action { padding: 24px !important; border-color: var(--ui-border-subtle); border-radius: var(--radius-2xl) !important; box-shadow: none !important; }
 .ea-page .expert-status-action h2 { font-size: 20px !important; }
 .ea-page .expert-status-action p { color: var(--ui-text-strong); font-size: 14px !important; }
 .ea-page .expert-status-pill { border-radius: 6px; padding: 5px 9px; font-size: 12px; margin-bottom: 14px; }
-.ea-page .expert-status-profile { align-self: start !important; border-color: var(--ui-border-subtle); border-radius: 12px !important; }
+.ea-page .expert-status-profile { align-self: start !important; border-color: var(--ui-border-subtle); border-radius: var(--radius-2xl) !important; }
 .ea-page .expert-status-profile-heading h3 { font-size: 17px !important; }
-.ea-page .expert-status-dossier { border-color: var(--ui-border-subtle) !important; border-radius: 12px; }
+.ea-page .expert-status-dossier { border-color: var(--ui-border-subtle) !important; border-radius: var(--radius-2xl); }
 .ea-page .expert-status-dossier > summary { text-decoration: none !important; }
 .ea-page .expert-status-dossier > summary:focus:not(:focus-visible) { outline: none; }
 .ea-page .expert-status-activity { margin-top: 20px; padding-top: 20px; }
 .ea-page .expert-status-activity h3 { font-size: 17px !important; }
-.ea-page .expert-wizard { border-radius: 12px; box-shadow: none; }
+.ea-page .expert-wizard { border-radius: var(--radius-2xl); box-shadow: none; }
 .ea-page .expert-wizard-heading-title { font-size: 24px !important; }
 @media (max-width: 1023px) { .ea-page .expert-status-layout { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) { .ea-page h1 { font-size: 27px !important; } .ea-page .expert-status-header { flex-wrap: wrap; } .ea-page .expert-status-timeline { padding: 20px; } .ea-page .expert-status-stage:not(:last-child)::after { display: none; } }
@@ -3378,7 +3441,7 @@ html:has(dialog:modal) { overflow: hidden; }
 .ei-page :is(h1,h2,h3) { font-family: var(--font-sans) !important; }
 .ei-page h1 { font-size: 30px !important; }
 .ei-page :is(h2,h3) { font-size: 17px !important; }
-.ei-page .ep-cases-table-wrapper { border: 1px solid var(--ui-border-subtle); border-radius: 12px; background: var(--ui-surface); animation: none; }
+.ei-page .ep-cases-table-wrapper { border: 1px solid var(--ui-border-subtle); border-radius: var(--radius-2xl); background: var(--ui-surface); animation: none; }
 .ei-page .ep-cases-table th { background: var(--ui-surface-muted); font-size: 13px; white-space: nowrap; text-transform: none; letter-spacing: normal; }
 .ei-page .ep-cases-table td { font-size: 14px; }
 .ei-page .ep-status::before { display: none; }
@@ -3476,7 +3539,7 @@ html:has(dialog:modal) { overflow: hidden; }
   .shared-table-frame {
     overflow: hidden;
     border: 1px solid var(--ui-border-subtle);
-    border-radius: 12px;
+    border-radius: var(--radius-2xl);
     background: var(--ui-surface);
   }
   .ei-page .shared-table-frame > .ep-cases-table-wrapper {
@@ -3484,7 +3547,7 @@ html:has(dialog:modal) { overflow: hidden; }
     border-radius: 0;
   }
   .shared-table-frame > .shared-pagination { border-inline: 0; border-bottom: 0; border-radius: 0; margin-top: 0; }
-  :is(section, div):has(> table):has(+ ul + .shared-table-footer) { border-radius: 12px 12px 0 0; border-bottom: 0; }
+  :is(section, div):has(> table):has(+ ul + .shared-table-footer) { border-radius: var(--radius-2xl) var(--radius-2xl) 0 0; border-bottom: 0; }
   .shared-table-footer { margin-top: 0 !important; }
   .shared-table-footer > .shared-pagination { border: 1px solid var(--ui-border-subtle); }
 }
@@ -3559,11 +3622,11 @@ html:has(dialog:modal) { overflow: hidden; }
 
 /* Shared popup exits keep controls inert while their closing motion completes. */
 [data-popup-open] {
-  transition: opacity 160ms ease-out, transform 160ms ease-out;
+  transition: opacity var(--motion-popup) var(--motion-ease-popup), transform var(--motion-popup) var(--motion-ease-popup);
 }
 [data-popup-open='false'] {
   opacity: 0;
-  transform: translateY(-4px) scale(.99);
+  transform: translateY(var(--motion-popup-offset)) scale(var(--motion-popup-scale));
   pointer-events: none;
 }
 
@@ -3597,7 +3660,7 @@ html:has(dialog:modal) { overflow: hidden; }
   height: 0;
   opacity: 0;
   overflow: clip;
-  transition: height 260ms ease-out, opacity 200ms ease-out, content-visibility 260ms allow-discrete;
+  transition: height var(--motion-popup) var(--motion-ease-popup), opacity var(--motion-popup) var(--motion-ease-popup), content-visibility var(--motion-popup) allow-discrete;
 }
 :is(.client-portal, .expert-portal) details[open]:not([data-help-tip])::details-content,
 .ai-citation-disclosure[open]::details-content {

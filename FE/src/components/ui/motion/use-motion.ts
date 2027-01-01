@@ -66,7 +66,7 @@ export function useMotion<T extends Element = HTMLDivElement>({
           ? motionTokens.duration.reduced
           : Math.max(0, duration ?? motionDuration(preset)),
         delay: reduced ? 0 : Math.max(0, delay + sequenceDelay),
-        easing: motionTokens.easing.enter,
+        easing: preset === 'popover' || preset === 'toast' ? motionTokens.easing.popup : motionTokens.easing.enter,
       })
     }
     let observer: IntersectionObserver | undefined

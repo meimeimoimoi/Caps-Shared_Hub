@@ -1,5 +1,6 @@
 import { usePendingTemplates } from '@/features/review-checklists/hooks/useReviewChecklists'
 import { useState } from 'react'
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { ShellNotification } from '../NotificationBell'
@@ -7,6 +8,8 @@ import {
   getApplications,
   getExcuseRequests,
 } from '@/features/expert-vetting/api/adminApi'
+import { getChatReports } from '@/features/chat-reports/api/chatReportsApi'
+import { chatReportsKeys } from '@/features/chat-reports/api/queryKeys'
 import { getReviewQueueCounts } from '@/features/expert-vetting/api/reviewQueueApi'
 import { adminKeys } from '@/features/expert-vetting/api/queryKeys'
 import { PENDING_STATUS } from '@/features/expert-vetting/constants'
@@ -16,8 +19,8 @@ import {
   useReviewSlaDays,
 } from '@/features/expert-vetting/hooks/useReviewSlaDays'
 import {
-  getDisputes,
-  getEscrows,
+  getDisputeDeadlines,
+  getEscrowStatuses,
   getExpertReports,
 } from '@/features/disputes-escrow/api/disputesApi'
 import { listClaims } from '@/features/review-case/api/reviewCaseApi'
@@ -88,27 +91,28 @@ export function useAdminNav(enabled = true) {
   })
   const excuseRequestCount = canApprove ? (excuseRequests.data?.length ?? 0) : 0
   const disputes = useQuery({
-    queryKey: disputesKeys.disputes(),
-    queryFn: ({ signal }) => getDisputes(signal),
+    queryKey: [...disputesKeys.disputes(), 'sidebar'],
+    queryFn: ({ signal }) => getDisputeDeadlines(signal),
     enabled: canSeeDisputes,
-    // Same refresh as the queue page, so the badge counts a new dispute on any admin page
-    refetchInterval: 60_000,
-    refetchOnWindowFocus: true,
   })
   // Clients' reports about experts wait in the same area as disputes (DisputeResolve)
   const reports = useQuery({
     queryKey: disputesKeys.reports(false),
     queryFn: ({ signal }) => getExpertReports(false, signal),
     enabled: canSeeDisputes,
-    refetchInterval: 60_000,
   })
+  const chatReports = useQuery({
+    queryKey: chatReportsKeys.list(false, ''),
+    queryFn: ({ signal }) => getChatReports(false, '', signal),
+    enabled: canSeeDisputes && !isExpertDemo,
+  })
+  const openChatReports = canSeeDisputes && !isExpertDemo ? chatReports.data?.length ?? 0 : 0
   const openReports = canSeeDisputes ? (reports.data?.length ?? 0) : 0
   // Compensation claims after acceptance; only those waiting for the admin's next step count
   const claims = useQuery({
     queryKey: reviewCaseKeys.claims(false),
     queryFn: ({ signal }) => listClaims(false, signal),
     enabled: canSeeDisputes && !isExpertDemo,
-    refetchInterval: 60_000,
   })
   const openClaims = (canSeeDisputes ? (claims.data ?? []) : []).filter(
     ({ claim }) =>
@@ -116,11 +120,11 @@ export function useAdminNav(enabled = true) {
       (claim.status === 'NEGOTIATING' && Date.parse(claim.negotiateBy!) <= now)
   ).length
   const escrows = useQuery({
-    queryKey: disputesKeys.escrows(),
-    queryFn: ({ signal }) => getEscrows(signal),
+    queryKey: [...disputesKeys.escrows(), 'sidebar'],
+    queryFn: ({ signal }) => getEscrowStatuses(signal),
     enabled: canSeeEscrows,
   })
-  // Same key as the review page's default view, so a verify or reject there refreshes this count too
+  // Observe the review page cache without opening a verification prompt in the background.
   const bankAccounts = useQuery({
     queryKey: [
       'private',
@@ -130,11 +134,12 @@ export function useAdminNav(enabled = true) {
       'EXPERT',
       'UNVERIFIED',
       1,
+      DEFAULT_PAGE_SIZE,
     ],
     queryFn: ({ signal }) =>
-      getBankAccountsForReview('UNVERIFIED', 'EXPERT', 1, signal),
-    enabled: canSeeEscrows,
-    refetchInterval: 60_000,
+      getBankAccountsForReview('UNVERIFIED', 'EXPERT', 1, signal, DEFAULT_PAGE_SIZE),
+    enabled: false,
+    select: page => page.total,
   })
   // Same cache as the users page; only asks whether the endpoint exists yet
   const users = useQuery({
@@ -142,8 +147,6 @@ export function useAdminNav(enabled = true) {
     queryFn: ({ signal }) => getUsers(signal),
     enabled: enabled && hasAnyPermission(user, [Permission.UserManage]),
     retry: (count, error) => !isMissingEndpoint(error) && count < 2,
-    // A locked owner's explanation arrives from the emailed link, so check now and then
-    refetchInterval: 60_000,
   })
   // Locked accounts whose owner explained and still wait for a decision
   const appeals = (users.data ?? []).filter(
@@ -162,9 +165,7 @@ export function useAdminNav(enabled = true) {
   const overdue = pending.filter((a) =>
     isOverdue(waitedDays(a.submittedAt, now), slaDays)
   ).length
-  const open = (canSeeDisputes ? (disputes.data ?? []) : []).filter(
-    (d) => !d.resolvedAt
-  )
+  const open = canSeeDisputes ? (disputes.data ?? []) : []
   const overdueDisputes = open.filter(
     (d) => disputeHoursLeft(d, now) === 0
   ).length
@@ -197,7 +198,6 @@ export function useAdminNav(enabled = true) {
     enabled: identityEnabled,
     retry: false,
     gcTime: 0,
-    refetchInterval: 30000,
   })
   const closure = useQuery({
     queryKey: ['private', 'closure-inbox', user?.id, session],
@@ -205,7 +205,6 @@ export function useAdminNav(enabled = true) {
     enabled: closureEnabled,
     retry: false,
     gcTime: 0,
-    refetchInterval: 30000,
   })
   const waiting =
     identityEnabled && !identity.isError
@@ -268,6 +267,12 @@ export function useAdminNav(enabled = true) {
       id: 'appeals',
       text: t('notifications.appeals', { count: appeals }),
       to: '/admin/users/locked',
+      tone: 'warning' as const,
+    },
+    openChatReports > 0 && {
+      id: 'chat-reports',
+      text: t('notifications.chatReports', { count: openChatReports }),
+      to: '/admin/chat-reports',
       tone: 'warning' as const,
     },
     openReports > 0 && {
@@ -362,7 +367,7 @@ export function useAdminNav(enabled = true) {
       (canSeeDisputes && claims.isError) ||
       (canSeeEscrows && escrows.isError),
     payoutFailedCount: payoutFailed + refundFailed,
-    bankAccountCount: canSeeEscrows ? bankAccounts.data?.total : undefined,
+    bankAccountCount: canSeeEscrows ? bankAccounts.data : undefined,
     // Without access to escrows the failed payout and refund alerts are not counted; never read as all-clear
     payoutAlertsUnchecked: enabled && !canSeeEscrows,
     // An account without the permission sees the area as not open to it rather than an error

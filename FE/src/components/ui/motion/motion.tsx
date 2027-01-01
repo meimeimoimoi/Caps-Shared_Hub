@@ -6,7 +6,7 @@ import {
   type ComponentPropsWithoutRef,
 } from 'react'
 import { animateElement } from './animate'
-import { motionFrames, motionTokens, staggerDelay } from './tokens'
+import { motionDuration, motionFrames, motionTokens, staggerDelay } from './tokens'
 import {
   MotionSequenceContext,
   useMotion,
@@ -123,10 +123,10 @@ export function MotionPresence({
       {
         duration: reduced
           ? motionTokens.duration.reduced
-          : show
-            ? motionTokens.duration.enter
+          : show || preset === 'popover'
+            ? motionDuration(preset)
             : motionTokens.duration.exit,
-        easing: show ? motionTokens.easing.enter : motionTokens.easing.exit,
+        easing: preset === 'popover' ? motionTokens.easing.popup : show ? motionTokens.easing.enter : motionTokens.easing.exit,
       },
       () => {
         finished = true
