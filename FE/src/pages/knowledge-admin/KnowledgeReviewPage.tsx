@@ -229,6 +229,15 @@ function ReviewWorkspace({
           <p className="num text-fg-muted mt-2 text-sm font-medium break-all">
             {review.meta.number}
           </p>
+          {review.isIndirectTndnMatch && (
+            <p
+              role="status"
+              className="bg-warning-soft text-warning mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-sm"
+            >
+              <TriangleAlert size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
+              Văn bản liên quan gián tiếp đến thuế TNDN. Kiểm tra các điều khoản áp dụng cho doanh nghiệp trước khi duyệt và lập chỉ mục.
+            </p>
+          )}
           {!!review.offTopicTerms?.length && (
             <p
               role="status"

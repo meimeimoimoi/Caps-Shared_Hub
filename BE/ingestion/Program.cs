@@ -22,6 +22,22 @@ builder.Services.AddIngestionRealtime();
 builder.Services.AddCapsMessaging(config);
 builder.Services.AddHandlersFromAssembly(typeof(Program).Assembly);
 
+builder
+    .Services.AddHttpClient(
+        "Crawler",
+        client =>
+        {
+            client.BaseAddress = new Uri(config["Crawler:BaseUrl"] ?? "http://127.0.0.1:8091");
+            client.Timeout = TimeSpan.FromSeconds(45);
+            var key = config["InternalApi:Key"];
+            if (!string.IsNullOrWhiteSpace(key))
+            {
+                client.DefaultRequestHeaders.Add(RequireInternalKeyAttribute.Header, key);
+            }
+        }
+    )
+    .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
 builder.Services.AddHttpClient<IAiServiceClient, AiServiceClient>(client =>
 {
     var aiBaseUrl = builder.Configuration["AiService:BaseUrl"] ?? "http://localhost:8000";

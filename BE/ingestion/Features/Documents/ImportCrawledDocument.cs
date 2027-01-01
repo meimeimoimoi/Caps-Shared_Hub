@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Caps.Common.Application;
 using Caps.Ingestion.Constants;
 using Caps.Ingestion.Data;
@@ -68,6 +69,41 @@ public sealed class ImportCrawledDocumentHandler(
             ?? throw IngestionErrors.CrawlJobNotFound();
         if (job.Status != CrawlJobStatuses.Running)
             throw IngestionErrors.CrawlJobNotRunning();
+
+        // A worker from an older deployment must never import unrelated keyword matches.
+        if (job.Detail is not null)
+        {
+            using var detail = JsonDocument.Parse(job.Detail);
+            if (
+                detail.RootElement.TryGetProperty("request", out var request)
+                && request.TryGetProperty("vbplDocumentIds", out var ids)
+                && ids.ValueKind == JsonValueKind.Array
+            )
+            {
+                using var metadata = JsonDocument.Parse(command.SourceMetadata);
+                if (
+                    command.Source != DocumentSources.CrawlVbpl
+                    || !metadata.RootElement.TryGetProperty("source_doc_id", out var sourceId)
+                    || sourceId.ValueKind != JsonValueKind.String
+                    || !ids.EnumerateArray().Any(item => item.GetString() == sourceId.GetString())
+                )
+                {
+                    throw IngestionErrors.InvalidVbplSelection();
+                }
+
+                using var documentMetadata = JsonDocument.Parse(command.Metadata);
+                if (
+                    !documentMetadata.RootElement.TryGetProperty("scope", out var scope)
+                    || scope.ValueKind != JsonValueKind.Object
+                    || !scope.TryGetProperty("classification", out var classification)
+                    || classification.ValueKind != JsonValueKind.String
+                    || classification.GetString() is not ("DIRECT" or "RELATED")
+                )
+                {
+                    throw IngestionErrors.DocumentOutOfScope();
+                }
+            }
+        }
 
         var now = clock.GetUtcNow();
         var candidate = new LegalSource

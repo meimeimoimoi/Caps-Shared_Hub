@@ -21,6 +21,7 @@ import {
   Hand,
   ArrowUpRight,
   Play,
+  Search,
   TriangleAlert,
 } from 'lucide-react'
 import { activateTableRow } from '@/components/ui/navigation/row-navigation'
@@ -33,12 +34,14 @@ import { KnowledgeLayout } from '@/app/layouts/knowledge/KnowledgeLayout'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { useKnowledgeNav } from '@/app/layouts/knowledge/useKnowledgeNav'
 import { ScheduleCard } from '../../features/knowledgeAdmin-sources/components/ScheduleCard'
+import { VbplSearchDialog } from '../../features/knowledgeAdmin-sources/components/VbplSearchDialog'
 import { RunDialog } from '../../features/knowledgeAdmin-sources/components/RunDialog'
 import { KeywordSetCard } from '../../features/knowledgeAdmin-sources/components/KeywordSetCard'
 import { useKeywordSet } from '../../features/knowledgeAdmin-sources/hooks/useKeywordSet'
 import type {
   CollectionRun,
   RunInput,
+  VbplTitle,
 } from '../../features/knowledgeAdmin-sources/types'
 import {
   RUN_TRIGGER,
@@ -108,6 +111,8 @@ export default function KnowledgeSourcesPage() {
     !collection.isLoading &&
     !running
 
+  const [searchOpen, setSearchOpen] = useState(false)
+  const [selected, setSelected] = useState<VbplTitle[]>([])
   const [runOpen, setRunOpen] = useState(false)
   const runNow = () => {
     if (canRun) setRunOpen(true)
@@ -138,15 +143,25 @@ export default function KnowledgeSourcesPage() {
             duyệt. Văn bản không đổi được bỏ qua.
           </HelpTip>
         </div>
-        <button
-          type="button"
-          onClick={runNow}
-          disabled={!canRun}
-          className="btn btn-press btn-primary rounded-lg text-sm shadow-none"
-        >
-          <Play size={16} aria-hidden="true" />
-          {running ? 'Đang chạy…' : 'Chạy thu thập ngay'}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setSearchOpen(true)}
+            className="btn btn-press btn-secondary rounded-lg text-sm shadow-none"
+          >
+            <Search size={16} aria-hidden="true" />
+            Tìm kiếm và nạp{selected.length > 0 && ' (' + selected.length + ')'}
+          </button>
+          <button
+            type="button"
+            onClick={runNow}
+            disabled={!canRun}
+            className="btn btn-press btn-primary rounded-lg text-sm shadow-none"
+          >
+            <Play size={16} aria-hidden="true" />
+            {running ? 'Đang chạy…' : 'Chạy thu thập ngay'}
+          </button>
+        </div>
       </div>
 
       {!data ? (
@@ -464,6 +479,18 @@ export default function KnowledgeSourcesPage() {
         </div>
       )}
 
+      {searchOpen && (
+        <VbplSearchDialog
+          selected={selected}
+          onSelect={setSelected}
+          onStarted={(id) => {
+            setSelected([])
+            setSearchOpen(false)
+            navigate('/knowledge/sources/runs/' + id)
+          }}
+          onClose={() => setSearchOpen(false)}
+        />
+      )}
       {runOpen && data && (
         <RunDialog
           sources={data.sources}

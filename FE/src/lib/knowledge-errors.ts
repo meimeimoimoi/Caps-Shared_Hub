@@ -2,6 +2,9 @@
 const MESSAGES: Record<string, string> = {
   DOCUMENT_NOT_FOUND: 'Không tìm thấy văn bản này.',
   SOURCE_NOT_FOUND: 'Không tìm thấy văn bản pháp luật này.',
+  INVALID_VBPL_SELECTION: 'Chọn từ 1 đến 50 văn bản hợp lệ trên VBPL.',
+  INVALID_SEARCH_KEYWORD: 'Nhập từ khóa từ 1 đến 200 ký tự.',
+  VBPL_SEARCH_UNAVAILABLE: 'Chưa thể tìm kiếm trên VBPL. Vui lòng thử lại sau.',
   CRAWL_JOB_NOT_FOUND: 'Không tìm thấy lượt thu thập này.',
   TEMPLATE_NOT_FOUND: 'Không tìm thấy mẫu văn bản này.',
   CRAWL_JOB_NOT_RUNNING: 'Lượt thu thập đã kết thúc.',

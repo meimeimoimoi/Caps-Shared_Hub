@@ -15,6 +15,7 @@ RABBITMQ_URL. Run from crawler/: python worker.py
 
 import json
 import os
+import re
 import sys
 import time
 from pathlib import Path
@@ -28,6 +29,7 @@ import config
 import scraper_agent
 from src.file_processing import process_file
 from src.upload_reader import read_upload_response
+from src.search_server import start_search_server
 from src.exporter import get_export_dir
 from src.keywords import keyword_plan_from_ingestion
 from src.legal_parser import parse_legal_text
@@ -154,16 +156,22 @@ def complete(job_id: str, status: str, docs_found: int, detail: dict) -> None:
          json={"status": status, "docsFound": docs_found, "detail": detail})
 
 
-def run_crawl(message: dict, report) -> None:
-    """keywordPlan (the set edited on the web) crawls every result of every keyword; otherwise the single
-    default keyword with topN / all."""
+def run_crawl(message: dict, report) -> list:
+    """Run exactly one crawl mode and report any skipped manual selections."""
+    ids = message.get("vbplDocumentIds")
+    if ids is not None:
+        if (message.get("sources") != ["vbpl"] or not isinstance(ids, list) or not 1 <= len(ids) <= 50
+                or not all(isinstance(x, str) and re.fullmatch(r"[a-zA-Z0-9-]{1,64}", x) for x in ids)):
+            raise ValueError("Invalid VBPL selection")
+        return scraper_agent.run_selected_pipeline(list(dict.fromkeys(ids)), report)
+
     sources = message.get("sources") or list(config.DEFAULT_SOURCES)
     plan = message.get("keywordPlan")
     if plan:
         scraper_agent.run_keyword_pipeline(
             keyword_plan_from_ingestion(plan), sources, headless=config.HEADLESS, export=True, on_progress=report
         )
-        return
+        return []
     scraper_agent.run_pipeline(
         keyword=config.KEYWORD,
         doc_types=list(config.DOCUMENT_TYPES),
@@ -173,6 +181,7 @@ def run_crawl(message: dict, report) -> None:
         sources=sources,
         on_progress=report,
     )
+    return []
 
 
 def handle_crawl(message: dict) -> None:
@@ -181,10 +190,16 @@ def handle_crawl(message: dict) -> None:
     report = progress_reporter(job_id)
     try:
         config.start_new_run()
-        run_crawl(message, report)
-        documents = post_export(job_id, get_export_dir(), report)
-        complete(job_id, "SUCCEEDED", sum(1 for d in documents if "skipped" not in d),
-                 {"runDir": str(config.DATA_DIR), "documents": documents})
+        skipped = run_crawl(message, report)
+        documents = post_export(job_id, get_export_dir(), report) + skipped
+        sent = sum(1 for d in documents if "skipped" not in d)
+        detail = {"runDir": str(config.DATA_DIR), "documents": documents}
+        if message.get("vbplDocumentIds") and not sent:
+            detail["error"] = (
+                "VBPL_OUT_OF_SCOPE" if documents and all("OUT_OF_SCOPE" in d.get("skipped", []) for d in documents)
+                else "VBPL_SELECTION_EMPTY"
+            )
+        complete(job_id, "FAILED" if "error" in detail else "SUCCEEDED", sent, detail)
         logger.info(f"Crawl job {job_id}: {len(documents)} documents sent")
     except CrawlCancelled:
         logger.info(f"Crawl job {job_id}: cancelled in ingestion, stopped")
@@ -281,6 +296,10 @@ def consume() -> None:
 def main() -> None:
     if not INTERNAL_API_KEY:
         sys.exit("INTERNAL_API_KEY is required (the InternalApi:Key of the ingestion service).")
+    try:
+        start_search_server(INTERNAL_API_KEY)
+    except OSError as exc:
+        logger.error("Cannot start VBPL search server: %s", exc)
     while True:
         try:
             consume()

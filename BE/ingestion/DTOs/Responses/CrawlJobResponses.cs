@@ -27,3 +27,7 @@ public sealed record CrawlJobResponse(
             x.FinishedAt
         );
 }
+
+public sealed record VbplTitle(string Id, string Title, string Scope);
+
+public sealed record VbplSearchResponse(IReadOnlyList<VbplTitle> Items, int Total, int PageSize);

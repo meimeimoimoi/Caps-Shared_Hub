@@ -59,3 +59,37 @@ def is_in_scope(
         return True, ""
 
     return False, "OUT_OF_SCOPE_NO_WHITELIST"
+
+
+_TNDN_RE = re.compile(r"thuế\s+thu\s+nhập\s+doanh\s+nghiệp|\bTNDN\b", re.IGNORECASE)
+_OTHER_TOPIC_RE = re.compile(r"\bgiao\s+thông\b|\btrật\s+tự\s+đường\s+bộ\b", re.IGNORECASE)
+_FINANCE_RE = re.compile(r"\bBTC\b|Bộ\s+Tài\s+chính|(?:Tổng\s+)?Cục\s+Thuế", re.IGNORECASE)
+_GUIDANCE_RE = re.compile(r"sửa\s+đổi|bổ\s+sung|hướng\s+dẫn|quy\s+định\s+chi\s+tiết", re.IGNORECASE)
+
+
+def vbpl_scope(title: str, number: str = "", authority: str = "", text: str = None) -> str:
+    """Classify a search hit provisionally, then require evidence in the retrieved text."""
+    title = title or ""
+    accepted, reason = is_in_scope(title, number, authority)
+    direct = bool(_TNDN_RE.search(title))
+    if reason in ("OUT_OF_SCOPE_LOCAL_GOV", "OUT_OF_SCOPE_BLACKLIST"):
+        return "OUT_OF_SCOPE"
+    if _OTHER_TOPIC_RE.search(title) and not direct:
+        return "OUT_OF_SCOPE"
+
+    if text is None:
+        # A short title may only name an amended instrument or its issuing authority.
+        finance = _FINANCE_RE.search(f"{number} {authority} {title}")
+        if direct:
+            return "DIRECT"
+        if accepted or re.search(r"\bthuế\b", title, re.IGNORECASE) or (
+            finance and (_GUIDANCE_RE.search(title) or re.fullmatch(r"[\w/-]+", title.strip()))
+        ):
+            return "RELATED"
+        return "OUT_OF_SCOPE"
+
+    if _TNDN_RE.search(text):
+        return "DIRECT" if direct else "RELATED"
+    if _WHITELIST_TITLE_RE.search(text) and (accepted or _GUIDANCE_RE.search(title)):
+        return "RELATED"
+    return "OUT_OF_SCOPE"

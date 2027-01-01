@@ -36,6 +36,7 @@ export interface DocumentSummaryDto {
   issuedDate: string | null
   effectiveFrom: string | null
   hasContent: boolean
+  isIndirectTndnMatch?: boolean
   lastError: string | null
   createdAt: string
 }
@@ -74,7 +75,7 @@ export interface DocumentPreviewDto {
     reopen?: AdminNote
     reprocess?: AdminNote
     /** Set when the parsed text never mentions the topic of the keyword group its title matched */
-    scope?: { missingAny: string[] }
+    scope?: { missingAny?: string[]; classification?: 'DIRECT' | 'RELATED' }
   } | null
 }
 
@@ -158,6 +159,7 @@ export function toKnowledgeDocument(d: DocumentSummaryDto): KnowledgeDocument {
     stage,
     version: d.versionNo > 1 ? { no: d.versionNo, changed: true } : null,
     parseWarnings: 0,
+    isIndirectTndnMatch: d.isIndirectTndnMatch,
     effectiveAt: d.effectiveFrom,
     queuedAt: d.createdAt,
     status: d.status,
@@ -227,6 +229,7 @@ export function toDocumentReview(p: DocumentPreviewDto): DocumentReview | null {
     title: p.title,
     chapters: toChapters(p.contentJson),
     offTopicTerms: p.metadata?.scope?.missingAny ?? [],
+    isIndirectTndnMatch: p.metadata?.scope?.classification === 'RELATED',
   }
 }
 
