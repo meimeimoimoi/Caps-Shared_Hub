@@ -1,5 +1,9 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
+import { useStaffPasskeyEnabled } from '@/features/auth/hooks/useStaffState'
 import {
+  Eye,
   Fingerprint,
+  CircleCheck,
   Globe,
   Network,
   Shield,
@@ -12,7 +16,7 @@ import {
 } from 'lucide-react'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { Toast } from '@/components/ui/feedback/toast'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -45,14 +49,18 @@ export function InvestigateEvent({
   entry: Entry
   onClose: () => void
 }) {
+  const passkey = useStaffPasskeyEnabled()
   const { t, i18n } = useTranslation('admin', { keyPrefix: 'authLog' })
+  const reasonId = useId()
   const [reason, setReason] = useState('')
   const [confirm, setConfirm] = useState<string | null>(null)
+  const [updatedHolds, setUpdatedHolds] = useState<Investigation['holds']>()
   const valid = reason.trim().length >= 10
   const date = (value: string) => new Date(value).toLocaleString(i18n.language)
   const query = useMutation({
     gcTime: 0,
     retry: false,
+    onSuccess: () => setUpdatedHolds(undefined),
     mutationFn: async () =>
       (
         await api.post<{ data: Investigation }>(base + '/investigations', {
@@ -65,23 +73,27 @@ export function InvestigateEvent({
     gcTime: 0,
     retry: false,
     mutationFn: async (holdId?: string) => {
-      if (holdId) await api.post(base + '/holds/' + holdId + '/release', {})
-      else
-        await api.post(base + '/holds', {
-          userId: entry.userId,
-          reason: reason.trim(),
-        })
+      const path = holdId ? '/holds/' + holdId + '/release' : '/holds'
+      const body = holdId ? {} : { userId: entry.userId, reason: reason.trim() }
+      const result = await api.post<{ data: Investigation['holds'][number] & { releasedAt?: string | null } }>(
+        base + path, body,
+      )
+      return result.data
     },
-    onSuccess: () => {
-      query.reset()
-      setReason('')
+    onSuccess: (hold, releasedId) => {
+      setUpdatedHolds(previous => {
+        const others = (previous ?? query.data?.holds ?? []).filter(h => h.id !== hold.id)
+        return releasedId || hold.releasedAt ? others : [...others, hold]
+      })
     },
   })
   const busy = query.isPending || change.isPending
-  const data = query.data?.entryId === entry.id ? query.data : undefined
+  const data = query.data?.entryId === entry.id
+    ? { ...query.data, holds: updatedHolds ?? query.data.holds }
+    : undefined
   return (
     <Modal
-      title={t('details')}
+      title={<span className="font-sans font-semibold">{t('details')}</span>}
       titleAddon={<HelpTip label={t('details')}>{t('help')}</HelpTip>}
       onClose={onClose}
       preventClose={busy}
@@ -100,7 +112,7 @@ export function InvestigateEvent({
         <>
           <button
             type="button"
-            className="btn btn-ghost btn-press"
+            className="btn btn-secondary btn-press"
             disabled={busy}
             onClick={confirm !== null ? () => setConfirm(null) : onClose}
           >
@@ -114,21 +126,25 @@ export function InvestigateEvent({
             >
               {busy ? (
                 <LoaderCircle size={18} className="animate-spin" />
+              ) : passkey ? (
+                <Fingerprint size={18} aria-hidden />
               ) : (
-                <Fingerprint size={18} />
+                <Eye size={18} aria-hidden />
               )}
-              {t(busy ? 'pending' : 'verify')}
+              {busy
+                ? t(passkey ? 'pending' : 'loadingDetails')
+                : t(passkey ? 'verify' : 'inspect')}
             </button>
           )}
-          {data && entry.userId && confirm === null && (
+          {data && entry.userId && confirm === null && data.holds.length <= 1 && (
             <button
               type="button"
-              disabled={busy || !valid}
+              disabled={busy || (!data.holds.length && !valid)}
               className="btn btn-primary btn-press"
-              onClick={() => setConfirm('')}
+              onClick={() => setConfirm(data.holds[0]?.id ?? '')}
             >
-              <Shield size={17} />
-              {t('hold')}
+              {data.holds.length ? <ShieldOff size={17} /> : <Shield size={17} />}
+              {t(data.holds.length ? 'release' : 'hold')}
             </button>
           )}
           {confirm !== null && (
@@ -206,42 +222,45 @@ export function InvestigateEvent({
         ) : (
           <>
             {!data && (
-              <label className="grid gap-2">
-                <span className="flex items-center justify-between gap-2 font-semibold">
-                  <span>
-                    {t('why')} <span className="text-accent-text">*</span>
+              <div className="grid gap-2">
+                <div className="flex items-center gap-2">
+                  <label htmlFor={reasonId} className="font-semibold">
+                    {t('why')} <RequiredMark />
+                  </label>
+                  <HelpTip label={t('why')}>{t('hint')}</HelpTip>
+                </div>
+                <div className="border-border-control bg-paper compound-field focus-within:border-accent focus-within:ring-accent/15 rounded-xl border transition-shadow focus-within:ring-2">
+                  <textarea
+                    id={reasonId}
+                    required
+                    minLength={10}
+                    maxLength={500}
+                    rows={3}
+                    disabled={busy}
+                    aria-describedby={reasonId + '-limit'}
+                    className="text-fg placeholder:text-fg-muted block w-full resize-none border-0 bg-transparent px-3 pt-3 text-sm leading-relaxed outline-none"
+                    placeholder={t('example')}
+                    value={reason}
+                    onChange={(e) => {
+                      setReason(e.target.value)
+                      query.reset()
+                      change.reset()
+                    }}
+                  />
+                  <div id={reasonId + '-limit'} className="text-fg-muted flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                    <span className={valid ? 'text-success flex items-center gap-1' : undefined}>
+                      {valid && <CircleCheck size={14} aria-hidden />}
+                      {t('minimumReason')}
+                    </span>
+                    <span className="tabular-nums">{reason.length}/500</span>
+                  </div>
+                </div>
+                <div className="bg-sunken text-fg-muted flex items-center gap-3 rounded-xl p-3 text-sm leading-relaxed">
+                  <span className="bg-accent-soft text-accent-text grid size-8 shrink-0 place-items-center rounded-lg">
+                    <ShieldCheck size={18} aria-hidden />
                   </span>
-                  <span className="text-fg-muted text-xs font-normal tabular-nums">
-                    {reason.length}/500
-                  </span>
-                </span>
-                <textarea
-                  required
-                  minLength={10}
-                  maxLength={500}
-                  rows={3}
-                  disabled={busy}
-                  className="border-border-control bg-paper focus:border-accent focus:ring-accent/15 w-full resize-y rounded-xl border p-3 text-base transition-shadow outline-none focus:ring-2"
-                  placeholder={t('example')}
-                  value={reason}
-                  onChange={(e) => {
-                    setReason(e.target.value)
-                    query.reset()
-                    change.reset()
-                  }}
-                />
-                <span className="text-fg-muted">{t('hint')}</span>
-              </label>
-            )}
-            {!data && (
-              <div className="bg-accent-soft flex items-start gap-2 rounded-lg p-3">
-                <ShieldCheck
-                  className="text-accent-text mt-0.5 shrink-0"
-                  size={18}
-                />
-                <span className="min-w-0 text-balance wrap-normal whitespace-pre-line">
-                  {t('notice')}
-                </span>
+                  <p>{t('notice')}</p>
+                </div>
               </div>
             )}
             {data && (
@@ -286,15 +305,17 @@ export function InvestigateEvent({
                             {date(hold.placedAt)}
                           </time>
                         </div>
-                        <button
-                          disabled={busy}
-                          type="button"
-                          className="btn btn-secondary"
-                          onClick={() => setConfirm(hold.id)}
-                        >
-                          <ShieldOff size={16} />
-                          {t('release')}
-                        </button>
+                        {data.holds.length > 1 && (
+                          <button
+                            disabled={busy}
+                            type="button"
+                            className="btn btn-secondary"
+                            onClick={() => setConfirm(hold.id)}
+                          >
+                            <ShieldOff size={16} />
+                            {t('release')}
+                          </button>
+                        )}
                       </div>
                     ))}
                   </section>

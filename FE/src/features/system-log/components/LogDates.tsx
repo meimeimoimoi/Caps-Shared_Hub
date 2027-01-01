@@ -33,7 +33,7 @@ function LogDate({
   return (
     <div className={logField}>
       <label htmlFor={id}>{t(`authLog.${name}`)}</label>
-      <div className="border-ex-input-border bg-paper focus-within:border-accent focus-within:ring-accent/15 @container flex h-11 min-w-0 items-center rounded-lg border font-normal tabular-nums focus-within:ring-2">
+      <div className="border-ex-input-border bg-paper compound-field focus-within:border-accent focus-within:ring-accent/15 @container flex h-11 min-w-0 items-center rounded-lg border font-normal tabular-nums focus-within:ring-2">
         <div className="min-w-0 flex-1">
           <DatePicker
             id={id}
@@ -50,7 +50,7 @@ function LogDate({
           />
         </div>
         {day && (
-          <div className="bg-accent-soft text-accent-text focus-within:inset-ring-accent mr-1.5 flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1.5 focus-within:inset-ring-1">
+          <div className="bg-accent-soft text-accent-text mr-1.5 flex shrink-0 items-center gap-1 rounded-md px-1.5 py-1.5">
             <Clock3
               size={14}
               aria-hidden="true"

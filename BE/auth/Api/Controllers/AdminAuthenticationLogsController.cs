@@ -41,13 +41,19 @@ public sealed class AdminAuthenticationLogsController(ICurrentUser currentUser) 
         [FromQuery] DateTimeOffset? to = null,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
         [FromQuery, Range(1, 100)] int pageSize = 20,
-        [FromQuery, MaxLength(256)] string? search = null
+        [FromQuery, MaxLength(256)] string? search = null,
+        [FromQuery] bool oldestFirst = false,
+        [FromQuery, MaxLength(16)] string? sortBy = null
     )
     {
         if (from >= to || (long)(page - 1) * pageSize > int.MaxValue)
             return BadRequest();
+        if (sortBy is not (null or "time" or "name" or "email"))
+            return BadRequest();
+        if (sortBy is ("name" or "email") && !User.HasClaim("permission", Permission.UserManage.ToString()))
+            return Forbid();
         var entries = await handler.HandleAsync(
-            new(userId, eventType, from, to, page, pageSize, search?.Trim()),
+            new(userId, eventType, from, to, page, pageSize, search?.Trim(), oldestFirst, sortBy),
             ct
         );
         return Ok(ApiResponse<AuthenticationLogPageResponse>.Ok(entries));

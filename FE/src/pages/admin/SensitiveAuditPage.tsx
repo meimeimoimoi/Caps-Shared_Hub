@@ -1,11 +1,17 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useSortState } from '@/hooks/useTableSort'
+import { RowAction } from '@/components/ui/actions/row-action'
+import { useStaffPasskeyEnabled } from '@/features/auth/hooks/useStaffState'
 import { Toast } from '@/components/ui/feedback/toast'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import {
+  Clock3,
+  FileText,
+  UserRound,
   Fingerprint,
   FolderOpen,
   ShieldAlert,
   CalendarDays,
-  History,
   FilterX,
 } from 'lucide-react'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
@@ -21,7 +27,10 @@ import {
   LogState,
 } from '@/features/system-log/components/LogControls'
 import { useRef, useState } from 'react'
-import { hashKey, useQuery } from '@tanstack/react-query'
+import { Modal } from '@/components/ui/feedback/modal'
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Link, useSearchParams } from 'react-router-dom'
 import { AdminLayout, systemLogViews } from '@/app/layouts/admin/AdminLayout'
@@ -54,12 +63,14 @@ type AccessRow = {
   } | null
 }
 
-type Search = LogRange & {
+type AccessFilters = LogRange & {
   purpose: string
   entityId?: string
   actorUserId?: string
+  oldestFirst?: boolean
   alertId?: string
   page: number
+  pageSize: number
 }
 type Page = {
   items: AccessRow[]
@@ -109,7 +120,7 @@ export default function SensitiveAuditPage() {
   )
 }
 
-function needsVerification(error: unknown) {
+function verificationError(error: unknown) {
   return (
     requiresStaffVerification(error) ||
     (error instanceof ApiError &&
@@ -128,7 +139,7 @@ function VerificationNotice({
   return (
     <div
       role="status"
-      className="paper flex flex-wrap items-center gap-4 rounded-xl p-5"
+      className="paper flex flex-wrap items-center gap-4 rounded-2xl p-5"
     >
       <span className="bg-accent-soft text-accent-text grid size-11 shrink-0 place-items-center rounded-xl">
         <Fingerprint size={23} aria-hidden="true" />
@@ -149,13 +160,26 @@ function VerificationNotice({
 }
 
 function AuditSearch({ alertId }: { alertId: string | null }) {
+  const passkey = useStaffPasskeyEnabled()
+  const needsVerification = (error: unknown) =>
+    passkey && verificationError(error)
   const { t, i18n } = useTranslation('admin')
   const [type, setType] = useState<'entityId' | 'actorUserId' | 'alertId'>(
     alertId ? 'alertId' : 'entityId'
   )
+  const session = useAuthStore((s) => s.sessionScope)
+  const [pageNumber, setPageNumber] = useState(1)
+  const ordering = useSortState({ key: 'time', direction: 'desc' })
+  const sortTime = (key: string) => {
+    ordering.onSort(key)
+    setPageNumber(1)
+  }
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const [selectedIdForDetail, select] = useState<string>()
   const lookup = useLogLookup(
     type === 'actorUserId' ? 'account' : type === 'alertId' ? 'alert' : 'scope',
-    true
+    true,
+    () => setPageNumber(1)
   )
   const [recordId, setRecordId] = useState('')
   const { cases, records } = lookup
@@ -178,25 +202,40 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
   const dateToggle = useRef<HTMLButtonElement>(null)
   const [datesOpen, setDatesOpen] = useState(false)
   const [purpose, setPurpose] = useState('')
-  const [params, setParams] = useState<Search>()
+  const settledRange = useDebouncedValue(range)
+  const params: AccessFilters | undefined =
+    selectedId && purpose && settledRange
+      ? {
+          [type]: selectedId,
+          purpose,
+          ...settledRange,
+          oldestFirst: ordering.sort.direction === 'asc',
+          page: pageNumber,
+          pageSize,
+        }
+      : undefined
+  const ready =
+    !!params && range === settledRange && cases.isSuccess && records.length > 0
   const query = useQuery({
-    queryKey: ['sensitive-audit', params],
-    enabled: !!params && cases.isSuccess && records.length > 0,
-    // Each sensitive lookup writes an audit entry. Only refresh on request.
+    queryKey: ['sensitive-audit', session, params],
+    enabled: ready,
+    // Each lookup is audited. Avoid background refreshes.
     refetchInterval: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     gcTime: 0,
     retry: false,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
       if (!params) throw new Error('Missing audit scope')
       const endpoint = gatewayUrl('/api/v1/admin/audit-logs/sensitive')!
       const url = new URL(endpoint, window.location.origin).href
-      const response = await api.get<{ data: Page }>(url, { params })
+      const response = await api.get<{ data: Page }>(url, { params, signal })
       return response.data
     },
   })
   const page = query.isSuccess ? query.data : undefined
+  const selected = page?.items.find((row) => row.id === selectedIdForDetail)
+  const disclosure = selected && disclosureFor(selected)
   const accessLabel = (code: string) => {
     const key = `sensitiveAudit.values.${code}`
     const translated: unknown = i18n.getResource(
@@ -207,12 +246,29 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
     return typeof translated === 'string' ? translated : code
   }
 
+  const outcomeBadge = (outcome?: string) =>
+    outcome ? (
+      <StatusBadge
+        className="whitespace-normal"
+        status={{
+          label: accessLabel(outcome),
+          tone: /DENIED|DENY|FAILED/.test(outcome)
+            ? 'danger'
+            : outcome === 'PREPARED'
+              ? 'info'
+              : 'neutral',
+        }}
+      />
+    ) : (
+      '—'
+    )
+
   const header = (
     <LogHeader
       tab="access"
       busy={query.isFetching || cases.isFetching}
       refresh={
-        params && cases.isSuccess && records.length && !denied(query.error)
+        ready && !denied(query.error)
           ? () => void query.refetch()
           : () => void cases.refetch()
       }
@@ -277,19 +333,7 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
       {header}
       <form
         className="@container mb-5"
-        onChange={() => setParams(undefined)}
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (!selectedId || !purpose || !range || query.isFetching) return
-          const next: Search = {
-            [type]: selectedId,
-            page: 1,
-            ...range,
-            purpose,
-          }
-          if (hashKey([params]) === hashKey([next])) void query.refetch()
-          setParams(next)
-        }}
+        onSubmit={(event) => event.preventDefault()}
       >
         <div className="grid items-end gap-3 @xl:grid-cols-2 @min-[44rem]:grid-cols-3 @min-[65rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.55fr)_minmax(0,1.15fr)_auto]">
           <div className="grid min-w-0 gap-2">
@@ -307,7 +351,7 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
               options={[...modes]}
               onChange={(value) => {
                 lookup.clear()
-                setParams(undefined)
+                setPageNumber(1)
                 setType(value as typeof type)
               }}
             />
@@ -326,7 +370,7 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
               }))}
               onChange={(value) => {
                 setRecordId(value)
-                setParams(undefined)
+                setPageNumber(1)
               }}
             />
           ) : (
@@ -339,7 +383,7 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
             value={purpose}
             onChange={(value) => {
               setPurpose(value)
-              setParams(undefined)
+              setPageNumber(1)
             }}
             options={[
               { value: 'ACCESS_REVIEW', label: t('authLog.review') },
@@ -367,17 +411,9 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
               type="reset"
               title={t('systemLog.reset')}
               aria-label={t('systemLog.reset')}
-              className="bg-paper border-border-control text-fg-muted hover:bg-accent hover:border-accent grid size-11 cursor-pointer place-items-center rounded-lg border transition-colors hover:text-white"
+              className="bg-paper border-border-control text-fg-muted action-hover grid size-11 cursor-pointer place-items-center rounded-lg border transition-colors"
             >
               <FilterX size={18} />
-            </button>
-            <button
-              className="btn btn-primary btn-press h-11 flex-1 whitespace-nowrap @xl:flex-none"
-              type="submit"
-              disabled={!selectedId || !purpose || !range || query.isFetching}
-            >
-              <History size={18} />
-              {t('sensitiveAudit.showHistory')}
             </button>
           </div>
         </div>
@@ -392,18 +428,18 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
           }}
           className={
             datesOpen
-              ? 'grid grid-rows-[1fr] opacity-100 motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-200 motion-safe:ease-out'
-              : 'grid grid-rows-[0fr] opacity-0 motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-150 motion-safe:ease-in'
+              ? 'motion-disclosure grid grid-rows-[1fr] opacity-100'
+              : 'motion-disclosure grid grid-rows-[0fr] opacity-0'
           }
         >
           <div className="min-h-0 overflow-hidden">
-            <div className="bg-paper border-border-subtle mt-3 grid items-end gap-4 rounded-xl border p-4 @2xl:grid-cols-2 @min-[64rem]:grid-cols-[1.2fr_1fr_1fr]">
+            <div className="bg-paper border-border-subtle mt-3 grid items-end gap-4 rounded-2xl border p-4 @2xl:grid-cols-2 @min-[64rem]:grid-cols-[1.2fr_1fr_1fr]">
               <LogDates
                 quickRanges
                 onRange={(next, invalidOrder) => {
                   setShowRangeError(!!invalidOrder)
                   setRange(next)
-                  setParams(undefined)
+                  setPageNumber(1)
                 }}
               />
             </div>
@@ -415,6 +451,9 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
           message={{ tone: 'error', text: t('logLookup.invalidRange') }}
           onDone={() => setShowRangeError(false)}
         />
+      )}
+      {(!selectedId || !purpose) && (
+        <LogState message={t('sensitiveAudit.start')} />
       )}
       {query.isLoading && (
         <LogState loading message={t('sensitiveAudit.loading')} />
@@ -456,17 +495,13 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
         <EmptyState title={t('sensitiveAudit.empty')} />
       )}
       {page && page.items.length > 0 && (
-        <div className="paper @container overflow-x-auto">
-          <h2 className="flex items-center gap-2 p-4 text-base font-semibold">
-            <History size={18} className="text-accent-text" />
-            {t('sensitiveAudit.title')} ({page.total})
-          </h2>
+        <div className="paper @container overflow-x-auto" inert={!ready}>
           <table className={logTable}>
             <thead>
               <tr>
+                <SortableTh column="time" sort={ordering.sort} onSort={sortTime}>{t('sensitiveAudit.time')}</SortableTh>
                 {(
                   [
-                    'time',
                     'name',
                     'email',
                     'record',
@@ -480,6 +515,7 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
                       : t(`sensitiveAudit.${column}`)}
                   </th>
                 ))}
+                <th scope="col" className="text-right">{t('authLog.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -498,22 +534,12 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
                         ? accessLabel(disclosure)
                         : (row.detail?.stage ?? '—')}
                     </td>
-                    <td>
-                      {outcome ? (
-                        <StatusBadge
-                          className="whitespace-normal"
-                          status={{
-                            label: accessLabel(outcome),
-                            tone: /DENIED|DENY|FAILED/.test(outcome)
-                              ? 'danger'
-                              : outcome === 'PREPARED'
-                                ? 'info'
-                                : 'neutral',
-                          }}
-                        />
-                      ) : (
-                        '—'
-                      )}
+                    <td>{outcomeBadge(outcome)}</td>
+                    <td className="w-px text-right">
+                      <RowAction
+                        label={t('authLog.inspect')}
+                        onClick={() => select(row.id)}
+                      />
                     </td>
                   </tr>
                 )
@@ -524,9 +550,81 @@ function AuditSearch({ alertId }: { alertId: string | null }) {
             page={page.page}
             pageSize={page.pageSize}
             total={page.total}
-            onPageChange={(page) => params && setParams({ ...params, page })}
+            onPageChange={setPageNumber}
+            onPageSizeChange={(size) => {
+              setPageSize(size)
+              setPageNumber(1)
+            }}
           />
         </div>
+      )}
+      {selected && ready && (
+        <Modal
+          title={t('sensitiveAudit.details')}
+          onClose={() => select(undefined)}
+          footer={
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => select(undefined)}
+            >
+              {t('authLog.close')}
+            </button>
+          }
+        >
+          <div className="border-border-subtle mt-5 rounded-xl border p-4">
+            <div className="flex items-center gap-3">
+              <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-full">
+                <UserRound size={20} aria-hidden="true" />
+              </span>
+              <div className="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]">
+                {lookup.account(selected.actorUserId)}
+              </div>
+            </div>
+            <div className="border-border-subtle mt-4 flex flex-wrap items-center justify-between gap-2 border-t pt-3 text-sm">
+              <time
+                dateTime={selected.createdAt}
+                className="text-fg-muted inline-flex items-center gap-2 tabular-nums"
+              >
+                <Clock3 size={16} aria-hidden="true" />
+                {new Date(selected.createdAt).toLocaleString(i18n.language)}
+              </time>
+              <span className="sr-only">{t('sensitiveAudit.outcome')}</span>
+              {outcomeBadge(selected.detail?.outcome)}
+            </div>
+          </div>
+          <dl className="divide-border-subtle mt-3 divide-y text-sm">
+            {(
+              [
+                [
+                  FolderOpen,
+                  t('sensitiveAudit.record'),
+                  caseCode(selected.entityId),
+                ],
+                [
+                  FileText,
+                  t('sensitiveAudit.access'),
+                  disclosure
+                    ? accessLabel(disclosure)
+                    : (selected.detail?.stage ?? '—'),
+                ],
+              ] as const
+            ).map(([Icon, label, value]) => (
+              <div
+                key={label}
+                className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3 last:pb-0"
+              >
+                <dt className="text-fg-muted flex items-center gap-2">
+                  <Icon size={16} aria-hidden="true" />
+                  {label}
+                </dt>
+                <dd className="font-semibold [overflow-wrap:anywhere]">
+                  {value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </Modal>
       )}
     </>
   )

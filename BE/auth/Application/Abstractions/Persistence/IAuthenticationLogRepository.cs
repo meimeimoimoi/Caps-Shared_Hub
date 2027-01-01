@@ -16,7 +16,9 @@ public interface IAuthenticationLogRepository
         int page,
         int pageSize,
         string? search,
-        CancellationToken ct
+        CancellationToken ct,
+        bool oldestFirst = false,
+        string? sortBy = null
     );
 
     /// <summary>The account's own entries since the given time, newest first.</summary>

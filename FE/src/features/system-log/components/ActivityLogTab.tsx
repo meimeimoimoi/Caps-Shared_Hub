@@ -1,32 +1,79 @@
-import { Clock3, Search, UserRound } from 'lucide-react'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useSortState } from '@/hooks/useTableSort'
+import { RowAction } from '@/components/ui/actions/row-action'
+import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
+import { Clock3, UserRound } from 'lucide-react'
 import { Modal } from '@/components/ui/feedback/modal'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { useLogLookup } from '@/features/system-log/components/LogLookup'
-import { CustomSelect } from '@/components/ui/forms/custom-select'
+import { ListFilter } from '@/components/ui/forms/list-toolbar'
+import { ListFilter as FilterIcon } from 'lucide-react'
+import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import {
-  logField,
-  logFilters,
+  LogToolbar,
   logTable,
   LogHeader,
   LogTime,
-  LogSearch,
   LogState,
 } from '@/features/system-log/components/LogControls'
 import { useState } from 'react'
 import { LogDates } from './LogDates'
-import { logRange, type LogRange } from '../logRange'
-import { hashKey, useQuery } from '@tanstack/react-query'
+import type { LogRange } from '../logRange'
+import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, gatewayUrl } from '@/lib/api-client'
 
 function actionTone(action: string) {
-  if (action === 'STAFF_PASSKEY_VERIFIED') return 'info'
-  if (action.startsWith('STAFF_RECOVERY_')) return 'warning'
-  if (action.endsWith('_REMOVED') || action.endsWith('_DELETED'))
-    return 'danger'
-  if (action.startsWith('AI_') || action.startsWith('CASE_')) return 'info'
-  return 'accent'
+  switch (action) {
+    case 'USER_LOCKED':
+    case 'USER_LOCK_KEPT':
+    case 'STAFF_RECOVERY_REJECTED':
+    case 'EVIDENCE_UPLOAD_REFUSED':
+    case 'IDENTITY_REMOVED':
+    case 'AI_CONVERSATION_DELETED':
+    case 'CASE_EXPERT_DECLINED':
+    case 'CASE_CANCELLED_UNPAID':
+    case 'CASE_TERMINATED':
+    case 'APPLICATION_NOT_ELIGIBLE':
+    case 'APPLICATION_REJECTED':
+    case 'QUALIFICATION_SUSPENDED':
+      return 'danger'
+    case 'USER_UNLOCKED':
+    case 'USER_LOCK_CANCELLED':
+    case 'STAFF_RECOVERY_APPROVED':
+    case 'STAFF_PASSKEY_VERIFIED':
+    case 'AUTHENTICATION_LOG_HOLD_RELEASED':
+    case 'IDENTITY_HOLD_RELEASED':
+    case 'CASE_COMPLETED':
+    case 'CASE_AUTO_CONFIRMED':
+    case 'CASE_RESOLVED':
+    case 'APPLICATION_ELIGIBLE':
+    case 'APPLICATION_APPROVED':
+    case 'QUALIFICATION_APPROVED_FOR_SERVICE':
+      return 'success'
+    case 'USER_LOCK_SCHEDULED':
+    case 'AUTHENTICATION_LOG_HELD':
+    case 'IDENTITY_HOLD_PLACED':
+    case 'STAFF_RECOVERY_REQUESTED':
+    case 'AI_ANSWER_REPORTED':
+    case 'CASE_EXPERT_TIMEOUT':
+    case 'CASE_DELIVERY_OVERDUE':
+    case 'CASE_DISPUTED':
+    case 'APPLICATION_NEED_MORE_INFORMATION':
+    case 'QUALIFICATION_NEED_MORE_INFORMATION':
+      return 'warning'
+    case 'REVIEW_ASSIGN':
+    case 'REVIEW_REASSIGN':
+    case 'REVIEW_CLAIM':
+    case 'REVIEW_RELEASE':
+      return 'accent'
+    case 'APPLICATION_DRAFT':
+      return 'neutral'
+    default:
+      return 'info'
+  }
 }
 
 type Entry = {
@@ -50,7 +97,23 @@ type Filter = LogRange & {
 export function ActivityLogTab() {
   const { t, i18n } = useTranslation('admin')
   const [type, setType] = useState<'entityId' | 'actorUserId'>('actorUserId')
-  const lookup = useLogLookup(type === 'actorUserId' ? 'account' : 'case')
+  const [page, setPage] = useState(1)
+  const ordering = useSortState({ key: 'time', direction: 'desc' })
+  const sortTime = (key: string) => {
+    ordering.onSort(key)
+    setPage(1)
+  }
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const lookup = useLogLookup(
+    type === 'actorUserId' ? 'account' : 'case',
+    false,
+    () => setPage(1)
+  )
+  const session = useAuthStore((s) => s.sessionScope)
+  const user = useAuthStore((s) => s.user)
+  const canInvestigate = hasAnyPermission(user, [
+    Permission.AuthenticationLogInvestigate,
+  ])
   const [action, setAction] = useState('')
   const actions = t('logLookup.actions', { returnObjects: true }) as Record<
     string,
@@ -60,8 +123,24 @@ export function ActivityLogTab() {
     string,
     string
   >
-  const [filter, setFilter] = useState<Filter>({})
-  const [page, setPage] = useState(1)
+  const [range, setRange] = useState<LogRange | null>({})
+  const invalidRange = useDebouncedValue(range === null, 500)
+  const [dateKey, resetDates] = useState(0)
+  const filter: Filter = {
+    ...range,
+    [type]: lookup.id,
+    action: action || undefined,
+  }
+  const ready = !!range && !lookup.invalid
+  const active = !!(
+    lookup.id ||
+    lookup.invalid ||
+    action ||
+    type !== 'actorUserId' ||
+    !range ||
+    range.from ||
+    range.to
+  )
   const [selected, select] = useState<Entry>()
   const watching = page === 1 && !selected
   const labels = t('activityLog', { returnObjects: true }) as Record<
@@ -129,149 +208,191 @@ export function ActivityLogTab() {
               actions['QUALIFICATION_' + code])
       return [[labels[key], text ?? labels.other]]
     })
-  const query = useQuery({
+  const query = useQuery<Page>({
+    enabled: ready,
     refetchInterval: watching ? 5000 : false,
     refetchOnWindowFocus: watching ? 'always' : false,
-    queryKey: ['audit-logs', filter, page],
-    queryFn: async () => {
+    queryKey: [
+      'audit-logs',
+      session,
+      canInvestigate,
+      range === null ? null : filter,
+      page,
+      pageSize,
+      ordering.sort.direction,
+    ],
+    placeholderData: (previous, source) =>
+      source?.queryKey[1] === session && source.queryKey[2] === canInvestigate
+        ? previous
+        : undefined,
+    queryFn: async ({ signal }) => {
       const url = new URL(
         gatewayUrl('/api/v1/admin/audit-logs')!,
         window.location.origin
       ).href
       return (
-        await api.get<{ data: Page }>(url, { params: { ...filter, page } })
+        await api.get<{ data: Page }>(url, {
+          signal,
+          params: { ...filter, page, pageSize, oldestFirst: ordering.sort.direction === 'asc' },
+        })
       ).data
     },
     gcTime: 0,
     retry: false,
   })
-  const data = query.data
+  const data = lookup.invalid ? undefined : query.data
 
   return (
     <>
       <LogHeader
         tab="activity"
         busy={query.isFetching}
-        refresh={() => void query.refetch()}
+        refresh={ready ? () => void query.refetch() : undefined}
       />
-      <form
-        className={logFilters}
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (lookup.invalid) return
-          const next: Filter = {
-            ...logRange(event.currentTarget),
-            [type]: lookup.id,
-            action: action || undefined,
-          }
-          if (page === 1 && hashKey([next]) === hashKey([filter]))
-            void query.refetch()
-          setFilter(next)
+      <LogToolbar
+        activity
+        active={active}
+        onReset={() => {
+          lookup.clear()
+          setType('actorUserId')
+          setAction('')
+          setRange({})
+          resetDates((k) => k + 1)
           setPage(1)
         }}
       >
-        <CustomSelect
-          className={logField}
-          triggerClassName="h-11 bg-paper font-normal"
+        {lookup.field}
+        <ListFilter
+          className="min-w-0 sm:w-full"
           label={t('sensitiveAudit.searchBy')}
           value={type}
           onChange={(next) => {
             lookup.clear()
             setType(next)
+            setPage(1)
           }}
           options={[
             { value: 'entityId', label: t('logLookup.cases') },
             { value: 'actorUserId', label: t('activityLog.actor') },
           ]}
         />
-        {lookup.field}
-        <CustomSelect
-          className={logField}
-          triggerClassName="h-11 bg-paper font-normal"
+        <ListFilter
+          className="min-w-0 sm:w-full"
+          triggerLeading={<FilterIcon size={14} className="text-text-muted" />}
           label={t('activityLog.action')}
           value={action}
-          onChange={setAction}
+          onChange={(next) => {
+            setAction(next)
+            setPage(1)
+          }}
           options={[
             { label: t('logLookup.all'), value: '' },
-            ...Object.entries(actions).map(([value, label]) => ({
-              value,
-              label,
-            })),
+            ...Object.entries(actions)
+              .filter(
+                ([key]) =>
+                  canInvestigate || !key.startsWith('AUTHENTICATION_LOG_')
+              )
+              .map(([value, label]) => ({
+                value,
+                label,
+              })),
           ]}
         />
-        <LogDates />
-        <LogSearch disabled={lookup.invalid} />
-      </form>
-      {query.isPending && (
+        <LogDates
+          key={dateKey}
+          onRange={(next) => {
+            setRange(next)
+            setPage(1)
+          }}
+        />
+      </LogToolbar>
+      {!range && !data?.items.length && (
+        <LogState message={t('logLookup.invalidRange')} />
+      )}
+      {range && lookup.invalid && <LogState message={t('systemLog.choose')} />}
+      {ready && query.isPending && (
         <LogState loading message={t('sensitiveAudit.loading')} />
       )}
-      {query.isError && (
+      {ready && query.isError && (
         <LogState
           message={t('activityLog.unavailable')}
           retry={() => query.refetch()}
         />
       )}
-      {data?.items.length === 0 && (
+      {range && data?.items.length === 0 && (
         <LogState message={t('activityLog.empty')} />
       )}
       {!!data?.items.length && (
-        <div className="paper @container overflow-x-auto">
-          <table className={logTable}>
-            <thead>
-              <tr>
-                {[
-                  labels.time,
-                  labels.actor,
-                  labels.action,
-                  labels.result,
-                  t('authLog.actions'),
-                ].map((label) => (
-                  <th scope="col" key={label}>
-                    {label}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {data.items.map((row) => (
-                <tr key={row.id}>
-                  <td>
-                    <LogTime value={row.createdAt} />
-                  </td>
-                  <td className="min-w-48 font-semibold">
-                    {lookup.name(row.actorUserId)}
-                  </td>
-                  <td>
-                    <StatusBadge
-                      status={{
-                        label: actionName(row),
-                        tone: actionTone(row.action),
-                      }}
-                      showIndicator={false}
-                      className="font-medium whitespace-normal"
-                    />
-                  </td>
-                  <td>{result(row)}</td>
-                  <td className="w-px">
-                    <button
-                      type="button"
-                      className="bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-2 font-semibold whitespace-nowrap transition-colors"
-                      onClick={() => select(row)}
-                    >
-                      <Search size={16} />
-                      {t('authLog.inspect')}
-                    </button>
-                  </td>
+        <div className="relative">
+          {!range && invalidRange && (
+            <div
+              role="alert"
+              className="bg-paper text-danger border-border-subtle absolute inset-x-0 top-0 z-10 rounded-t-lg border p-3 text-center text-sm"
+            >
+              {t('logLookup.invalidRange')}
+            </div>
+          )}
+          <div
+            className="paper @container overflow-x-auto"
+            aria-busy={query.isPlaceholderData}
+            inert={!range || query.isPlaceholderData}
+          >
+            <table className={logTable}>
+              <thead>
+                <tr>
+                  <SortableTh column="time" sort={ordering.sort} onSort={sortTime}>{labels.time}</SortableTh>
+                  {[
+                    labels.actor,
+                    labels.action,
+                    labels.result,
+                    t('authLog.actions'),
+                  ].map((label) => (
+                    <th scope="col" key={label} className="last:text-right">
+                      {label}
+                    </th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <Pagination
-            page={data.page}
-            pageSize={data.pageSize}
-            total={data.total}
-            onPageChange={setPage}
-          />
+              </thead>
+              <tbody>
+                {data.items.map((row) => (
+                  <tr key={row.id}>
+                    <td>
+                      <LogTime value={row.createdAt} />
+                    </td>
+                    <td className="min-w-48 font-semibold">
+                      {lookup.name(row.actorUserId)}
+                    </td>
+                    <td>
+                      <StatusBadge
+                        status={{
+                          label: actionName(row),
+                          tone: actions[row.action] ? actionTone(row.action) : 'neutral',
+                        }}
+                        className="text-xs font-medium whitespace-normal"
+                      />
+                    </td>
+                    <td>{result(row)}</td>
+                    <td className="w-px text-right">
+                      <RowAction
+                        label={t('authLog.inspect')}
+                        onClick={() => select(row)}
+                      />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <Pagination
+              page={data.page}
+              pageSize={data.pageSize}
+              total={data.total}
+              onPageChange={setPage}
+              onPageSizeChange={(size) => {
+                setPageSize(size)
+                setPage(1)
+              }}
+            />
+          </div>
         </div>
       )}
 

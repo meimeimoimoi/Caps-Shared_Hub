@@ -45,17 +45,30 @@ public sealed class AuditLogsController(
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
         [FromQuery, Range(1, int.MaxValue)] int page = 1,
-        [FromQuery, Range(1, 100)] int pageSize = 20
+        [FromQuery, Range(1, 100)] int pageSize = 20,
+        [FromQuery] bool oldestFirst = false
     )
     {
         Response.Headers.CacheControl = "private, no-store";
+        var canInvestigate = User.HasClaim("permission", Permission.AuthenticationLogInvestigate.ToString());
         var query = db
             .AuditLogs.AsNoTracking()
             .Where(x =>
                 x.Action != SensitiveAuditPolicy.Access
                 && x.Action != SensitiveAuditPolicy.DownloadAlert
                 && x.Action != AuditConsulted
-                && !x.Action.StartsWith("AUTHENTICATION_LOG_")
+                && (
+                    !x.Action.StartsWith("AUTHENTICATION_LOG_")
+                    || (
+                        canInvestigate
+                        && x.Service == "auth"
+                        && (
+                            (x.EntityType == "AUTHENTICATION_LOG" && x.Action == "AUTHENTICATION_LOG_INVESTIGATED")
+                            || (x.EntityType == "USER" && (x.Action == "AUTHENTICATION_LOG_HELD"
+                                || x.Action == "AUTHENTICATION_LOG_HOLD_RELEASED"))
+                        )
+                    )
+                )
             );
         return await ListAsync(
             query,
@@ -69,6 +82,7 @@ public sealed class AuditLogsController(
             page,
             pageSize,
             false,
+            oldestFirst,
             ct
         );
     }
@@ -89,6 +103,8 @@ public sealed class AuditLogsController(
         [FromQuery] DateTimeOffset? from = null,
         [FromQuery] DateTimeOffset? to = null,
         [FromQuery, Range(1, 1000000)] int page = 1,
+        [FromQuery, Range(1, 100)] int pageSize = 20,
+        [FromQuery] bool oldestFirst = false,
         CancellationToken ct = default
     )
     {
@@ -152,8 +168,9 @@ public sealed class AuditLogsController(
             from,
             to,
             page,
-            20,
+            pageSize,
             true,
+            oldestFirst,
             ct
         );
         db.AuditLogs.Add(
@@ -175,6 +192,7 @@ public sealed class AuditLogsController(
                         from,
                         to,
                         page,
+                        pageSize,
                     }
                 ),
                 clock.GetUtcNow()
@@ -225,6 +243,7 @@ public sealed class AuditLogsController(
         int page,
         int pageSize,
         bool fullDetail,
+        bool oldestFirst,
         CancellationToken ct
     )
     {
@@ -262,9 +281,10 @@ public sealed class AuditLogsController(
             query = query.Where(x => x.CreatedAt < end);
 
         var total = await query.CountAsync(ct);
-        var rows = await query
-            .OrderByDescending(x => x.CreatedAt)
-            .ThenByDescending(x => x.Id)
+        var ordered = oldestFirst
+            ? query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id)
+            : query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id);
+        var rows = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
@@ -280,7 +300,9 @@ public sealed class AuditLogsController(
                     ? x.Detail == null
                         ? null
                         : ActivityDetail.AccessFields(x.Detail)
-                    : ActivityDetail.Safe(x.Detail),
+                    : x.Action.StartsWith("AUTHENTICATION_LOG_", StringComparison.Ordinal)
+                        ? ActivityDetail.AuthenticationResult(x.Action, x.Detail)
+                        : ActivityDetail.Safe(x.Detail),
                 x.CreatedAt
             ))
             .ToArray();

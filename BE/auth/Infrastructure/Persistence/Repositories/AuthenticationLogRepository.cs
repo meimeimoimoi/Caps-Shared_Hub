@@ -18,7 +18,9 @@ public sealed class AuthenticationLogRepository(AuthDbContext db) : IAuthenticat
         int page,
         int pageSize,
         string? search,
-        CancellationToken ct
+        CancellationToken ct,
+        bool oldestFirst = false,
+        string? sortBy = null
     )
     {
         var query = db.AuthenticationLogs.AsNoTracking();
@@ -45,9 +47,32 @@ public sealed class AuthenticationLogRepository(AuthDbContext db) : IAuthenticat
         if (until is { } end)
             query = query.Where(x => x.OccurredAt < end);
         var total = await query.CountAsync(ct);
-        var items = await query
-            .OrderByDescending(x => x.OccurredAt)
-            .ThenByDescending(x => x.Id)
+        if (sortBy is "name" or "email")
+        {
+            var accounts = query.Select(entry => new
+            {
+                Entry = entry,
+                Key = db.Users.Where(user => user.Id == entry.UserId)
+                    .Select(user => sortBy == "name" ? user.FullName : user.Email)
+                    .FirstOrDefault(),
+            });
+            var presentFirst = accounts.OrderBy(row => row.Key == null || row.Key == "");
+            var sorted = oldestFirst
+                ? presentFirst.ThenBy(row => row.Key)
+                : presentFirst.ThenByDescending(row => row.Key);
+            var accountItems = await sorted
+                .ThenByDescending(row => row.Entry.OccurredAt)
+                .ThenByDescending(row => row.Entry.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(row => row.Entry)
+                .ToListAsync(ct);
+            return (accountItems, total);
+        }
+        var ordered = oldestFirst
+            ? query.OrderBy(x => x.OccurredAt).ThenBy(x => x.Id)
+            : query.OrderByDescending(x => x.OccurredAt).ThenByDescending(x => x.Id);
+        var items = await ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(ct);
