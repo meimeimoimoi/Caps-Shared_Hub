@@ -402,7 +402,9 @@ export function FloatingCaseChat({
   const { t } = useTranslation('reviewCase')
   const [open, setOpen] = useState(false)
   const trigger = useRef<HTMLButtonElement>(null)
-  const title = t(role === 'CLIENT' ? 'live.chat.title' : 'live.chat.titleExpert')
+  const title = t(
+    role === 'CLIENT' ? 'live.chat.title' : 'live.chat.titleExpert'
+  )
   const unread = useCaseUnread()
   const count =
     unread.data?.find((item) => item.reviewCaseId === caseId)?.unreadCount ?? 0

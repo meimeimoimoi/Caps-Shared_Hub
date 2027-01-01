@@ -55,8 +55,8 @@ export function PayoutDetail({
     p.isExtra
       ? 'payouts.kind.clientExtra'
       : p.payoutType === 'USER_REFUND'
-      ? 'payouts.kind.clientRefund'
-      : 'payouts.kind.expertPayout'
+        ? 'payouts.kind.clientRefund'
+        : 'payouts.kind.expertPayout'
   )
   const reference = p.reviewCaseId ? caseCode(p.reviewCaseId) : '—'
   return (
@@ -186,7 +186,8 @@ export function PayoutDetail({
                   </p>
                   {p.holdReviewBy && (
                     <p className="mt-2">
-                      {t('payouts.ui.reviewBy')}: {formatDateTime(p.holdReviewBy)}
+                      {t('payouts.ui.reviewBy')}:{' '}
+                      {formatDateTime(p.holdReviewBy)}
                     </p>
                   )}
                 </div>
@@ -221,7 +222,9 @@ export function PayoutDetail({
                   className="grid gap-2 py-3 sm:grid-cols-[160px_minmax(0,1fr)]"
                 >
                   <dt className="text-fg-muted">{label}</dt>
-                  <dd className="text-fg-strong tabular-nums">{formatDateTime(date)}</dd>
+                  <dd className="text-fg-strong tabular-nums">
+                    {formatDateTime(date)}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -255,7 +258,7 @@ export function PayoutDetail({
                             ? t('payouts.hold.historyReleased')
                             : entry.status === 'ADJUSTED'
                               ? t('payouts.hold.historyAdjusted')
-                            : t(`payouts.status.${entry.status}`)}
+                              : t(`payouts.status.${entry.status}`)}
                         {entry.attemptNo > 0 &&
                           ` · ${t('payouts.history.attempt', { n: entry.attemptNo })}`}
                       </p>

@@ -19,7 +19,12 @@ import { useTranslation } from 'react-i18next'
 import { formatDateTime } from '@/lib/utils'
 import { formatVnd } from '@/lib/format-money'
 import { Button } from '@/components/ui/actions/button'
-import { ListFilter, ListCombobox, ListDateFilter, ListFilterInput } from '@/components/ui/forms/list-toolbar'
+import {
+  ListFilter,
+  ListCombobox,
+  ListDateFilter,
+  ListFilterInput,
+} from '@/components/ui/forms/list-toolbar'
 import { DatePicker } from '@/components/ui/forms/date-picker'
 import { Modal } from '@/components/ui/feedback/modal'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -94,8 +99,20 @@ export function PayoutsTable({
   const { t } = useTranslation(['admin', 'common'])
   const payouts = usePayouts()
   const sorting = {
-    sort: { key: payouts.filters.sortBy ?? 'due', direction: payouts.filters.sortDescending === false ? 'asc' as const : 'desc' as const },
-    onSort: (key: string) => payouts.setFilters({ sortBy: key, sortDescending: payouts.filters.sortBy === key && payouts.filters.sortDescending === false }),
+    sort: {
+      key: payouts.filters.sortBy ?? 'due',
+      direction:
+        payouts.filters.sortDescending === false
+          ? ('asc' as const)
+          : ('desc' as const),
+    },
+    onSort: (key: string) =>
+      payouts.setFilters({
+        sortBy: key,
+        sortDescending:
+          payouts.filters.sortBy === key &&
+          payouts.filters.sortDescending === false,
+      }),
   }
   const user = useAuthStore((state) => state.user)
   const directory = useQuery({
@@ -965,7 +982,13 @@ export function PayoutsTable({
                   <th scope="col">{t('disputes.col.caseId')}</th>
                   <th scope="col">{t('payouts.col.recipient')}</th>
                   <th scope="col">{t('payouts.filters.kind')}</th>
-                  <SortableTh column="amount" sort={sorting.sort} onSort={sorting.onSort}>{t('payouts.col.amount')}</SortableTh>
+                  <SortableTh
+                    column="amount"
+                    sort={sorting.sort}
+                    onSort={sorting.onSort}
+                  >
+                    {t('payouts.col.amount')}
+                  </SortableTh>
                   <th scope="col">{t('payouts.col.status')}</th>
                   <th
                     scope="col"
@@ -1024,8 +1047,8 @@ export function PayoutsTable({
                             p.isExtra
                               ? 'payouts.kind.clientExtra'
                               : isRefund(p)
-                              ? 'payouts.kind.clientRefund'
-                              : 'payouts.kind.expertPayout'
+                                ? 'payouts.kind.clientRefund'
+                                : 'payouts.kind.expertPayout'
                           ),
                           tone: isRefund(p) ? 'info' : 'neutral',
                         }}

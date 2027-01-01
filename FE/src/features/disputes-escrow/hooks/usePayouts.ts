@@ -81,7 +81,10 @@ export function usePayouts() {
     page,
     setPage,
     pageSize,
-    setPageSize: (size: number) => {setPageSize(size);setPage(1)},
+    setPageSize: (size: number) => {
+      setPageSize(size)
+      setPage(1)
+    },
     transfer: (id: string) => reload(transferPayout(id)),
     refresh: (id: string) => reload(refreshPayout(id)),
     hold: (id: string, reason: string, days: number, ground?: string) =>

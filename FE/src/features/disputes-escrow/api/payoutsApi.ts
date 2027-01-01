@@ -116,8 +116,7 @@ export async function getPayouts(
   pageSize = PAYOUT_PAGE_SIZE
 ): Promise<PayoutPage> {
   // Demo escrows carry their own payout state, so the demo has no separate payout list
-  if (isExpertDemo)
-    return { items: [], page, pageSize, total: 0 }
+  if (isExpertDemo) return { items: [], page, pageSize, total: 0 }
   const res = await api.get<Envelope<PayoutPage>>(BASE, {
     params: {
       sortBy: filters.sortBy,
@@ -236,7 +235,8 @@ const CLIENT_ERRORS: Partial<Record<PayoutErrorKey, PayoutErrorKey>> = {
 
 const translated = (e: unknown, refund = false) => {
   let key = e instanceof ApiError && e.code ? ERRORS[e.code] : undefined
-  if (!key || !(e instanceof ApiError)) return new Error(i18n.t('common:states.actionFailed'))
+  if (!key || !(e instanceof ApiError))
+    return new Error(i18n.t('common:states.actionFailed'))
   if (refund) key = CLIENT_ERRORS[key] ?? key
   return new ApiError(String(i18n.t(key, { ns: 'admin' })), e.status, e.code)
 }

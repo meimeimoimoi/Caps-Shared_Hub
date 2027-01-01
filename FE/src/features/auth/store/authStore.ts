@@ -19,9 +19,13 @@ interface AuthStore {
 
 /* Tabs share the session through this channel (same origin only) instead of localStorage:
  * sign-in, refresh and sign-out in one tab reach the others without writing the token to storage. */
-type SessionMessage = { type: 'session'; newSession?: boolean; user: User; token: string } | { type: 'signed-out' }
+type SessionMessage =
+  | { type: 'session'; newSession?: boolean; user: User; token: string }
+  | { type: 'signed-out' }
 const channel =
-  typeof window === 'undefined' || typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('caps-auth-session')
+  typeof window === 'undefined' || typeof BroadcastChannel === 'undefined'
+    ? null
+    : new BroadcastChannel('caps-auth-session')
 const broadcast = (message: SessionMessage) => channel?.postMessage(message)
 
 // Remove account and payment data left by older versions of the application.
@@ -47,7 +51,12 @@ function applySession(set: Set, user: User, token: string, newSession = false) {
     // Another account signed in: drop the previous account's data
     if (newSession || (s.user && s.user.id !== user.id)) {
       clearAccountData()
-      return { user, token, isAuthenticated: true, sessionScope: crypto.randomUUID() }
+      return {
+        user,
+        token,
+        isAuthenticated: true,
+        sessionScope: crypto.randomUUID(),
+      }
     }
     return { user, token, isAuthenticated: true }
   })
@@ -56,35 +65,46 @@ function applySession(set: Set, user: User, token: string, newSession = false) {
 function applySignOut(set: Set) {
   clearAccountData()
   setAccessToken(null)
-  set(() => ({ user: null, token: null, isAuthenticated: false, sessionScope: crypto.randomUUID() }))
+  set(() => ({
+    user: null,
+    token: null,
+    isAuthenticated: false,
+    sessionScope: crypto.randomUUID(),
+  }))
 }
 
 export const useAuthStore = create<AuthStore>()((set) => ({
-      user: null,
-      token: null,
-      isAuthenticated: false,
+  user: null,
+  token: null,
+  isAuthenticated: false,
+  sessionScope: crypto.randomUUID(),
+  setSession: (user, token) => {
+    clearAccountData()
+    setAccessToken(token)
+    set({
+      user,
+      token,
+      isAuthenticated: true,
       sessionScope: crypto.randomUUID(),
-      setSession: (user, token) => {
-        clearAccountData()
-        setAccessToken(token)
-        set({ user, token, isAuthenticated: true, sessionScope: crypto.randomUUID() })
-        broadcast({ type: 'session', user, token, newSession: true })
-      },
-      renewSession: (user, token) => {
-        applySession(set, user, token)
-        broadcast({ type: 'session', user, token })
-      },
-      updateUser: (patch) =>
-        set((s) => (s.user ? { user: { ...s.user, ...patch } } : s)),
-      clearSession: () => {
-        applySignOut(set)
-        broadcast({ type: 'signed-out' })
-      },
+    })
+    broadcast({ type: 'session', user, token, newSession: true })
+  },
+  renewSession: (user, token) => {
+    applySession(set, user, token)
+    broadcast({ type: 'session', user, token })
+  },
+  updateUser: (patch) =>
+    set((s) => (s.user ? { user: { ...s.user, ...patch } } : s)),
+  clearSession: () => {
+    applySignOut(set)
+    broadcast({ type: 'signed-out' })
+  },
 }))
 
 channel?.addEventListener('message', (event: MessageEvent<SessionMessage>) => {
   const set: Set = (fn) => useAuthStore.setState(fn)
-  if (event.data.type === 'session') applySession(set, event.data.user, event.data.token, event.data.newSession)
+  if (event.data.type === 'session')
+    applySession(set, event.data.user, event.data.token, event.data.newSession)
   else if (useAuthStore.getState().isAuthenticated) applySignOut(set)
 })
 
