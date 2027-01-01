@@ -38,11 +38,15 @@ public sealed class CreditLedger
             EntryType = LedgerEntryType.Topup,
             Amount = payment.Amount,
             BalanceAfter = wallet.Balance,
-            IdempotencyKey = $"{payment.Provider.ToLowerInvariant()}:{payment.OrderCode}",
+            IdempotencyKey = TopupKey(payment),
             RefPaymentId = payment.Id,
             Note = "Credit top-up",
             CreatedAt = now,
         };
+
+    /// <summary>The key of a payment's one credit entry; none exists when the payment was sent back whole.</summary>
+    public static string TopupKey(PaymentTransaction payment) =>
+        $"{payment.Provider.ToLowerInvariant()}:{payment.OrderCode}";
 
     /// <summary>Credits moved from the balance to held for a review case.</summary>
     public static CreditLedger EscrowHold(CreditWallet wallet, Escrow escrow, DateTimeOffset now) =>

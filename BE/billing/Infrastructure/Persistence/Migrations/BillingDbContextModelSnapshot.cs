@@ -221,7 +221,12 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
 
                     b.HasKey("UserId");
 
-                    b.ToTable("credit_wallet", "billing");
+                    b.ToTable("credit_wallet", "billing", t =>
+                        {
+                            t.HasCheckConstraint("ck_credit_wallet_balance", "balance >= 0");
+
+                            t.HasCheckConstraint("ck_credit_wallet_held", "held >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Caps.Billing.Domain.Dispute", b =>
@@ -336,7 +341,10 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("UserId");
 
-                    b.ToTable("escrow", "billing");
+                    b.ToTable("escrow", "billing", t =>
+                        {
+                            t.HasCheckConstraint("ck_escrow_amount", "amount > 0");
+                        });
                 });
 
             modelBuilder.Entity("Caps.Billing.Domain.PaymentTransaction", b =>
@@ -415,7 +423,10 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                     b.HasIndex("UserId", "Status")
                         .HasDatabaseName("ix_payment_transaction_2");
 
-                    b.ToTable("payment_transaction", "billing");
+                    b.ToTable("payment_transaction", "billing", t =>
+                        {
+                            t.HasCheckConstraint("ck_payment_transaction_amount", "amount > 0");
+                        });
                 });
 
             modelBuilder.Entity("Caps.Billing.Domain.PayoutStatusHistory", b =>
@@ -609,7 +620,10 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
                     b.HasIndex("Status", "CreatedAt")
                         .HasDatabaseName("ix_payout_transaction_4");
 
-                    b.ToTable("payout_transaction", "billing");
+                    b.ToTable("payout_transaction", "billing", t =>
+                        {
+                            t.HasCheckConstraint("ck_payout_transaction_amount", "amount > 0");
+                        });
                 });
 
             modelBuilder.Entity("Caps.Billing.Domain.Settlement", b =>
@@ -669,7 +683,10 @@ namespace Caps.Billing.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("SettledAt", "Id");
 
-                    b.ToTable("settlement", "billing");
+                    b.ToTable("settlement", "billing", t =>
+                        {
+                            t.HasCheckConstraint("ck_settlement_parts", "user_refund_amount >= 0 AND expert_payout_amount >= 0 AND platform_fee_amount >= 0");
+                        });
                 });
 
             modelBuilder.Entity("Caps.Billing.Domain.SuspendedAccount", b =>

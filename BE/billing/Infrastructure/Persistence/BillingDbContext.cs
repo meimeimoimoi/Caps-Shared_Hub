@@ -29,7 +29,15 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
         // CreditWallet
         modelBuilder.Entity<CreditWallet>(e =>
         {
-            e.ToTable("credit_wallet");
+            // The database refuses impossible money even if a bug reaches it (2026-12-30)
+            e.ToTable(
+                "credit_wallet",
+                t =>
+                {
+                    t.HasCheckConstraint("ck_credit_wallet_balance", "balance >= 0");
+                    t.HasCheckConstraint("ck_credit_wallet_held", "held >= 0");
+                }
+            );
             e.HasKey(x => x.UserId);
             e.Property(x => x.UserId).HasColumnName("user_id");
             e.Property(x => x.Balance).HasColumnName("balance").HasDefaultValue(0L);
@@ -43,7 +51,10 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
         // PaymentTransaction
         modelBuilder.Entity<PaymentTransaction>(e =>
         {
-            e.ToTable("payment_transaction");
+            e.ToTable(
+                "payment_transaction",
+                t => t.HasCheckConstraint("ck_payment_transaction_amount", "amount > 0")
+            );
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.UserId).HasColumnName("user_id");
@@ -105,7 +116,7 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
         // Escrow
         modelBuilder.Entity<Escrow>(e =>
         {
-            e.ToTable("escrow");
+            e.ToTable("escrow", t => t.HasCheckConstraint("ck_escrow_amount", "amount > 0"));
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.UserId).HasColumnName("user_id");
@@ -127,7 +138,16 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
         // Settlement
         modelBuilder.Entity<Settlement>(e =>
         {
-            e.ToTable("settlement");
+            // ponytail: the parts adding up to the escrow spans two tables, so the code keeps it (Settlement.For*);
+            // a trigger could if a bug ever splits wrong
+            e.ToTable(
+                "settlement",
+                t =>
+                    t.HasCheckConstraint(
+                        "ck_settlement_parts",
+                        "user_refund_amount >= 0 AND expert_payout_amount >= 0 AND platform_fee_amount >= 0"
+                    )
+            );
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.ReviewCaseId).HasColumnName("review_case_id");
@@ -218,7 +238,10 @@ public sealed class BillingDbContext(DbContextOptions<BillingDbContext> options)
         // PayoutTransaction
         modelBuilder.Entity<PayoutTransaction>(e =>
         {
-            e.ToTable("payout_transaction");
+            e.ToTable(
+                "payout_transaction",
+                t => t.HasCheckConstraint("ck_payout_transaction_amount", "amount > 0")
+            );
             e.HasKey(x => x.Id);
             e.Property(x => x.Id).HasColumnName("id");
             e.Property(x => x.SettlementId).HasColumnName("settlement_id");

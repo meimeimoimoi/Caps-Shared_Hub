@@ -28,11 +28,13 @@ public sealed class CheckPendingPaymentsHandler(
     private static readonly TimeSpan Grace = TimeSpan.FromMinutes(5);
     private static readonly TimeSpan LookBack = TimeSpan.FromDays(1);
 
-    // ponytail: money arriving later than this is only visible in PayOS; raise it if that ever happens
-    private static readonly TimeSpan ClosedLookBack = TimeSpan.FromDays(3);
+    // A bank transfer a client makes days late (a scheduled or held transfer) still comes back (2026-12-30: 3 -> 30)
+    // ponytail: money arriving later than this is only visible in PayOS
+    private static readonly TimeSpan ClosedLookBack = TimeSpan.FromDays(30);
 
     // PayOS cut off a burst of about 30 lookups on 2026-12-20
-    // ponytail: the sweep takes one second per closed order; batch it if three days ever hold thousands
+    // ponytail: one second per closed order, and the pending check waits meanwhile; give the hourly sweep its own
+    // job, or skip orders closed long ago, if thirty days ever hold more than a few hundred
     private static readonly TimeSpan ClosedPause = TimeSpan.FromSeconds(1);
 
     public async Task HandleAsync(CheckPendingPaymentsCommand command, CancellationToken ct)

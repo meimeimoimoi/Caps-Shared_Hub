@@ -97,10 +97,12 @@ public sealed class TopupCrediting(
         );
         if (payment == null)
             return;
-        // A second payment of a case is credited nowhere but sent back in full, so this is never too much
+        // Only a payment with its credit entry was kept. A second payment of a case was sent back whole and has
+        // none, so money arriving on its link later is still found (AUD-001, 2026-12-30)
+        var credited = await ledger.FindByIdempotencyKeyAsync(CreditLedger.TopupKey(payment), ct);
         var uncredited =
             notice.Amount
-            - (payment.IsSucceeded ? payment.Amount : 0)
+            - (credited is null ? 0 : payment.Amount)
             - await payments.SentBackAsync(payment.Id, ct);
         if (uncredited > 0)
         {
