@@ -98,6 +98,32 @@ export function cleanMarkup(html: string) {
       a.rel = 'noopener noreferrer'
     }
   })
+  // Word often exports signature blocks as a single header row without borders.
+  // Derive the marker after sanitizing, including for previously imported files.
+  for (const table of root.querySelectorAll('table')) {
+    const row = table.rows[0]
+    if (table.rows.length !== 1 || row.cells.length !== 2) continue
+    const signatures = Array.from(row.cells).every((cell) => {
+      const text = cell.textContent?.trim() ?? ''
+      return /^(?:bên|party)\s+[ab12]\b/iu.test(text) &&
+        /_{5,}|họ\s*(?:và\s*)?tên|ngày ký|signature/iu.test(text)
+    })
+    if (!signatures) continue
+    row.className = 'legal-signatures'
+    for (const cell of Array.from(row.cells)) {
+      const heading = cell.querySelector(':scope > p:first-child')
+      const line = heading?.querySelector('br')
+      if (!heading || !line) continue
+      const range = document.createRange()
+      range.selectNodeContents(heading)
+      range.setStartAfter(line)
+      if (!range.toString().trim()) continue
+      const details = heading.cloneNode(false) as HTMLElement
+      details.append(range.extractContents())
+      line.remove()
+      heading.after(details)
+    }
+  }
   return root.innerHTML
 }
 export function toMarkup(text: LegalText) {

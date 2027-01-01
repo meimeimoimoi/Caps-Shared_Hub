@@ -111,6 +111,29 @@
 .legal-typeset th {
   background: #f5f4f2;
 }
+.legal-typeset table:has(.legal-signatures) {
+  margin: 0.25em 0 1.25em;
+  break-inside: avoid;
+}
+.legal-typeset .legal-signatures > :is(th, td) {
+  border: none;
+  background: transparent;
+  padding: 0 0.3em;
+  text-align: center;
+  font-weight: normal;
+}
+.legal-typeset .legal-signatures p {
+  text-align: center !important;
+  margin: 0 !important;
+  line-height: 1.3;
+}
+.legal-typeset .legal-signatures p:first-child {
+  font-weight: bold;
+  min-height: 6em;
+}
+.legal-typeset .legal-signatures p:not(:first-child) :is(b, strong) {
+  font-weight: normal;
+}
 .legal-typeset .selectedCell {
   background: #fff0e5;
 }

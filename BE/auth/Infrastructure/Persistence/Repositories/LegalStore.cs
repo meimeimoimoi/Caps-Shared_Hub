@@ -74,7 +74,10 @@ public sealed class LegalStore(
                 .Take(1);
             rows = current.Concat(
                 rows.Where(x =>
-                    x.Restriction == null && x.EffectiveAt > now && x.PublishedAt <= now
+                    x.Restriction == null
+                    && x.EffectiveAt > now
+                    && x.PublishedAt <= now
+                    && !current.Any(y => y.Version >= x.Version)
                 )
             );
         }
@@ -126,15 +129,17 @@ public sealed class LegalStore(
         {
             return rows.Where(x => x.Restriction == null)
                 .Where(x =>
+                    !rows.Any(y =>
+                        !y.WithdrawnEarly
+                        && y.Kind == x.Kind
+                        && y.EffectiveAt <= now
+                        && y.Version > x.Version
+                    )
+                )
+                .Where(x =>
                     x.EffectiveAt > now
                     || (
                         x.RequireAcceptance
-                        && !rows.Any(y =>
-                            !y.WithdrawnEarly
-                            && y.Kind == x.Kind
-                            && y.EffectiveAt <= now
-                            && y.Version > x.Version
-                        )
                         && !receipts.Any(a => a.RevisionId == x.Id && a.UserId == user)
                     )
                 )
@@ -258,7 +263,10 @@ public sealed class LegalStore(
         }
         await tx.CommitAsync(ct);
         if (realtime != null)
+        {
             await realtime.ChangedAsync("legal.receipts", [], [Permission.UserManage], ct);
+            await realtime.ChangedAsync("legal.accepted", [acceptance.UserId], [], ct);
+        }
     }
 
     private async Task<LegalRevision> LockedAsync(Guid id, CancellationToken ct) =>

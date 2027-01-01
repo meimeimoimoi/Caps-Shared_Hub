@@ -1,3 +1,5 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
+import { useStaffPasskeyEnabled } from '@/features/auth/hooks/useStaffState'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { Modal } from '@/components/ui/feedback/modal'
 import { Pagination } from '@/components/ui/navigation/pagination'
@@ -92,7 +94,7 @@ export function Register({ audit = false, kind, filters = "" }: { filters?: stri
           }
         />
       )}{' '}
-      <section className="bg-paper border-border-subtle mt-5 overflow-hidden rounded-xl border motion-safe:animate-fade">
+      <section className="bg-paper border-border-subtle mt-5 overflow-hidden rounded-2xl border motion-safe:animate-fade">
         {q.isError && !q.data ? (
           <AdminLoadError
             title={
@@ -133,7 +135,7 @@ export function Register({ audit = false, kind, filters = "" }: { filters?: stri
                 {q.data.items.map((r) => (
                   <tr
                     key={r.id + ('userId' in r ? r.userId : r.version)}
-                    className="border-border-subtle hover:bg-sunken/60 border-t motion-safe:transition-colors"
+                    className="border-border-subtle data-row border-t"
                   >
                     {('kind' in r
                       ? [
@@ -265,7 +267,7 @@ export function Records({
       ...(time ? { timeStyle: 'medium' } : { day: '2-digit', month: '2-digit', year: 'numeric' }),
     }).format(new Date(date))
   return (
-    <section aria-label="Nhật ký thay đổi" className="bg-paper border-border-subtle mt-5 overflow-hidden rounded-xl border">
+    <section aria-label="Nhật ký thay đổi" className="bg-paper border-border-subtle mt-5 overflow-hidden rounded-2xl border">
       {!rows.length ? (
         <EmptyState appearance="accent" title={data.versions.length ? "Không có thay đổi phù hợp" : "Chưa ghi nhận thay đổi nào"} />
       ) : (
@@ -295,7 +297,7 @@ export function Records({
                 return (
                   <tr
                     key={v.id + action + at}
-                    className="hover:bg-sunken/60 motion-safe:transition-colors grid grid-cols-1 gap-4 p-4 align-middle wrap-anywhere @min-[24rem]:grid-cols-2 @min-[64rem]:table-row @min-[64rem]:[&>td]:px-4 @min-[64rem]:[&>td]:py-4"
+                    className="data-row grid grid-cols-1 gap-4 p-4 align-middle wrap-anywhere @min-[24rem]:grid-cols-2 @min-[64rem]:table-row @min-[64rem]:[&>td]:px-4 @min-[64rem]:[&>td]:py-4"
                   >
                     <td><span className={label}>Thời điểm</span>{timestamp(at)}</td>
                     <td>
@@ -400,7 +402,7 @@ function VersionBrowser({ data, kind, revision }: { data: Snapshot; kind: Docume
   return (
     <div className="@container mt-5">
       <div className="grid items-start gap-5 @min-[60rem]:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside className="bg-paper border-border-subtle overflow-hidden rounded-xl border">
+        <aside className="bg-paper border-border-subtle overflow-hidden rounded-2xl border">
           <h2 className="border-border-subtle flex items-center gap-2 border-b px-5 py-4 text-base font-semibold">
             <History size={18} className="text-accent-text" />
             {vi ? 'Các phiên bản' : 'Versions'}
@@ -420,7 +422,7 @@ function VersionBrowser({ data, kind, revision }: { data: Snapshot; kind: Docume
                     setBefore(v.previousId ?? right)
                   }
                 }}
-                className="hover:bg-sunken/60 aria-pressed:bg-sunken aria-pressed:border-accent grid cursor-pointer gap-1.5 rounded-r-lg border-l-2 border-transparent p-3 text-left focus:outline-none! focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset motion-safe:transition-colors"
+                className="aria-[pressed=false]:data-row aria-pressed:bg-sunken aria-pressed:border-accent grid cursor-pointer gap-1.5 rounded-r-lg border-l-2 border-transparent p-3 text-left focus:outline-none! focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-inset"
               >
                 <span className="flex flex-wrap items-center justify-between gap-2">
                   <strong className="text-fg-strong text-sm">
@@ -501,7 +503,7 @@ function VersionBrowser({ data, kind, revision }: { data: Snapshot; kind: Docume
             )}
           </div>
         </aside>
-        <section className="bg-paper border-border-subtle min-w-0 overflow-hidden rounded-xl border">
+        <section className="bg-paper border-border-subtle min-w-0 overflow-hidden rounded-2xl border">
           <div className="border-border-subtle flex flex-wrap items-center gap-3 border-b px-5 py-3">
             <h2 className="mr-auto flex items-center gap-2 text-base font-semibold">
               <FileText size={18} className="text-accent-text" />
@@ -660,6 +662,7 @@ const actions = {
 } as const
 
 function StatusControls({ row, kind, vi }: { row: Revision; kind: DocumentKey; vi: boolean }) {
+  const passkey = useStaffPasskeyEnabled()
   type Action = keyof typeof actions
   const [action, setAction] = useState<Action | null>(null)
   const [reason, setReason] = useState('')
@@ -689,17 +692,16 @@ function StatusControls({ row, kind, vi }: { row: Revision; kind: DocumentKey; v
   const hint = {
     pause: ['Bạn có thể khôi phục phiên bản này sau khi rà soát.', 'You can resume this version after review.'],
     resume: ['Phiên bản này sẽ được áp dụng trở lại.', 'This version will be active again.'],
-    revoke: ['Không thể khôi phục phiên bản sau khi thu hồi. Lịch sử xác nhận vẫn được giữ lại.', 'Revocation is permanent. Existing receipts are retained.'],
+    revoke: ['Không thể khôi phục phiên bản sau khi thu hồi.', 'Revocation is permanent.'],
   }
-  const tone = action === 'revoke' ? 'bg-danger-soft text-danger'
-    : action === 'resume' ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent-text'
+  const tone = action === 'resume' ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent-text'
   const lang = vi ? 0 : 1
   return (
     <div className="border-border-subtle flex flex-wrap gap-2 border-t pt-4">
       {options.map(value => {
         const Icon = { pause: CirclePause, resume: CirclePlay, revoke: Ban }[value]
         const tone = {
-          pause: 'bg-accent-soft text-accent-text hover:bg-accent hover:text-on-accent',
+          pause: 'bg-accent-soft text-accent-text action-hover',
           resume: 'bg-success-soft text-success hover:bg-success hover:text-white',
           revoke: 'bg-danger-soft text-danger hover:bg-danger hover:text-white',
         }[value]
@@ -719,33 +721,51 @@ function StatusControls({ row, kind, vi }: { row: Revision; kind: DocumentKey; v
             <div className="flex justify-end gap-2">
               <Button variant="outline" disabled={change.isPending} onClick={close}>{vi ? 'Hủy' : 'Cancel'}</Button>
               <Button
-                variant={action === 'revoke' ? 'destructive' : 'default'}
+                variant="default"
                 disabled={!reason.trim() || change.isPending}
                 onClick={() => change.mutate(action)}
               >
                 <ActionIcon size={16} aria-hidden />
-                {change.isPending ? (vi ? 'Đang xử lý…' : 'Updating…') : actions[action][lang]}
+                {change.isPending ? (vi ? 'Đang xử lý…' : 'Updating…') : action === 'revoke' ? (vi ? 'Xác nhận thu hồi' : 'Confirm revocation') : actions[action][lang]}
               </Button>
             </div>
           }
         >
-          <div className="bg-sunken mb-5 flex items-start gap-3 rounded-xl p-4">
-            <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${tone}`}>
-              <ActionIcon size={20} aria-hidden />
-            </span>
-            <div className="min-w-0 space-y-1">
-              <p className="text-fg-strong text-sm font-semibold wrap-anywhere">{row.copy[vi ? 'vi' : 'en'].title}</p>
-              <p className={`text-sm leading-relaxed ${action === 'revoke' ? 'text-danger' : 'text-fg-muted'}`}>
-                {hint[action][lang]}
-              </p>
+          {action === 'revoke' ? (
+            <div className="mt-5 mb-5 space-y-4">
+              <div className="flex items-center gap-3">
+                <span className="bg-accent-soft text-accent-text grid size-10 shrink-0 place-items-center rounded-lg">
+                  <FileText size={20} aria-hidden />
+                </span>
+                <p className="text-fg-strong min-w-0 text-sm leading-snug font-semibold wrap-anywhere">
+                  {row.copy[vi ? 'vi' : 'en'].title}
+                </p>
+              </div>
+              <div role="note" className="bg-danger-soft flex items-start gap-2.5 rounded-lg px-3 py-3 text-sm">
+                <Ban size={17} aria-hidden className="text-danger mt-0.5 shrink-0" />
+                <div className="space-y-1">
+                  <p className="text-danger font-semibold">{hint.revoke[lang]}</p>
+                  <p className="text-fg">{vi ? 'Lịch sử xác nhận vẫn được giữ lại.' : 'Existing receipts are retained.'}</p>
+                </div>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="bg-sunken mb-5 flex items-start gap-3 rounded-xl p-4">
+              <span className={`grid size-10 shrink-0 place-items-center rounded-lg ${tone}`}>
+                <ActionIcon size={20} aria-hidden />
+              </span>
+              <div className="min-w-0 space-y-1">
+                <p className="text-fg-strong text-sm font-semibold wrap-anywhere">{row.copy[vi ? 'vi' : 'en'].title}</p>
+                <p className="text-fg-muted text-sm leading-relaxed">{hint[action][lang]}</p>
+              </div>
+            </div>
+          )}
           <label className="block text-sm">
             <span className="mb-2 flex items-center justify-between gap-3">
-              <span className="font-semibold">{vi ? 'Lý do' : 'Reason'} <span className="text-accent-text" aria-hidden>*</span></span>
+              <span className="font-semibold">{action === 'revoke' ? (vi ? 'Lý do thu hồi' : 'Reason for revocation') : (vi ? 'Lý do' : 'Reason')} <RequiredMark /></span>
               <span className="text-fg-muted text-xs tabular-nums">{reason.length}/500</span>
             </span>
-            <textarea required maxLength={500} rows={4} value={reason} disabled={change.isPending}
+            <textarea required maxLength={500} rows={action === 'revoke' ? 3 : 4} value={reason} disabled={change.isPending}
               placeholder={vi ? 'Nhập lý do để lưu vào nhật ký thay đổi' : 'Enter a reason for the change log'}
               onChange={event => setReason(event.target.value)}
               className="bg-paper border-border focus:border-accent focus:ring-accent/15 block w-full resize-y rounded-lg border p-3 leading-relaxed focus:ring-2 focus:!outline-none motion-safe:transition-shadow" />
@@ -753,11 +773,11 @@ function StatusControls({ row, kind, vi }: { row: Revision; kind: DocumentKey; v
           {change.isError && (
             <Toast
               message={errorToast(
-                change.error instanceof ApiError &&
+                passkey && change.error instanceof ApiError &&
                 (change.error.code === 'STAFF_ACTION_VERIFICATION_REQUIRED' ||
                   change.error.code === 'STAFF_VERIFICATION_REQUIRED')
                   ? vi
-                    ? 'Chưa hoàn tất xác minh bằng passkey. Vui lòng thử lại để thay đổi trạng thái phiên bản.'
+                    ? 'Chưa hoàn tất xác minh bằng khóa truy cập. Vui lòng thử lại để thay đổi trạng thái phiên bản.'
                     : 'Passkey verification was not completed. Try again to change the version status.'
                   : vi
                     ? 'Chưa cập nhật được trạng thái. Hãy tải lại phiên bản và thử lại.'

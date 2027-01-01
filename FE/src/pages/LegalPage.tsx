@@ -1,5 +1,5 @@
-import { ApiError, apiClient } from '@/lib/api-client'
-import { HubConnectionBuilder, LogLevel } from '@microsoft/signalr'
+import { ApiError, refreshAccessToken } from '@/lib/api-client'
+import { usePublicationUpdates } from '@/features/legal/usePublicationUpdates'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { usePageTitle } from '@/hooks/usePageTitle'
@@ -23,6 +23,7 @@ import {
   legalPath,
 } from '@/features/legal/api/legal'
 import { LegalPaper } from '@/features/legal/LegalPaper'
+import { SERVICE_CONTRACT_VERSION } from '@/features/review-case/api/reviewCaseApi'
 import { useEffect, useState } from 'react'
 
 const documentIcons = {
@@ -47,8 +48,9 @@ export default function LegalPage({ kind }: { kind: Kind }) {
   const [params] = useSearchParams()
   const pinned =
     import.meta.env.DEV && kind === 'contract' ? params.get('signed') : null
-  const base = pinned === '1.3'
-  const archive = pinned?.match(/^1\.3\.([1-9]\d*)$/)?.[1]
+  // Only the current version's text ships with the app; an older base version (1.3) has no copy to show
+  const base = pinned === SERVICE_CONTRACT_VERSION
+  const archive = pinned?.match(/^\d+\.\d+\.([1-9]\d*)$/)?.[1]
   const [selected, select] = useState(params.get('revision') ?? '')
   const query = useQuery({
     queryKey: ['legal', kind, scope, signedIn, pinned],
@@ -59,43 +61,18 @@ export default function LegalPage({ kind }: { kind: Kind }) {
       ),
     enabled: import.meta.env.DEV && !base,
     refetchOnWindowFocus: 'always',
-    retry: false,
+    // Retry a transient read once, never an acceptance or a rejected session.
+    retry: (count, error) => count === 0 && error instanceof ApiError &&
+      (!error.status || error.status === 429 || error.status >= 500),
+    retryDelay: (_, error) => error instanceof ApiError && error.status === 429
+      ? Math.max(1000, (error.retryAt ?? Date.now() + 60_000) - Date.now())
+      : 1500,
     gcTime: 0,
   })
   const inactive = query.error instanceof ApiError && query.error.code === 'LEGAL_INACTIVE'
   const data = inactive ? undefined : query.data
   const { refetch } = query
-  useEffect(() => {
-    if (!import.meta.env.DEV || pinned) return
-    let disposed = false
-    let retry: ReturnType<typeof setTimeout> | undefined
-    const connection = new HubConnectionBuilder()
-      .withUrl((apiClient.defaults.baseURL ?? '') + '/api/v1/users/legal/live')
-      .withAutomaticReconnect()
-      .configureLogging(LogLevel.Warning)
-      .build()
-    const refresh = () => {
-      if (!disposed) void refetch()
-    }
-    const schedule = () => {
-      if (!disposed && retry === undefined) retry = setTimeout(start, 5000)
-    }
-    function start() {
-      retry = undefined
-      if (!disposed) void connection.start().then(refresh, schedule)
-    }
-    connection.on('publicationChanged', (changedKind: string) => {
-      if (changedKind === kind) refresh()
-    })
-    connection.onreconnected(refresh)
-    connection.onclose(schedule)
-    start()
-    return () => {
-      disposed = true
-      clearTimeout(retry)
-      void connection.stop()
-    }
-  }, [kind, pinned, refetch])
+  usePublicationUpdates(!pinned, refetch, kind)
 
   // Scheduled publications can take effect without another write.
   useEffect(() => {
@@ -128,8 +105,22 @@ export default function LegalPage({ kind }: { kind: Kind }) {
       year: 'numeric',
     })
   const versionLabel = vi ? 'Phiên bản' : 'Version'
-  const confirmation = !pinned && signedIn && user && !(kind === 'terms' && staffHomePath(user)) && !query.isError &&
-    version?.requireAcceptance && version.id === data?.currentId
+  const requiresConsent = !pinned && version?.requireAcceptance && version.id === data?.currentId
+  const needsSession = !!requiresConsent && !signedIn && !query.isError
+  useEffect(() => {
+    if (!needsSession) return
+    // A background tab may have missed the sign-in broadcast. Check the cookie once on return.
+    const restore = () => {
+      if (document.hidden) return
+      document.removeEventListener('visibilitychange', restore)
+      const session = useAuthStore.getState()
+      if (!session.isAuthenticated && session.sessionScope === scope)
+        void refreshAccessToken().catch(() => undefined)
+    }
+    document.addEventListener('visibilitychange', restore)
+    return () => document.removeEventListener('visibilitychange', restore)
+  }, [needsSession, scope, version?.id])
+  const confirmation = requiresConsent && signedIn && user && !(kind === 'terms' && staffHomePath(user)) && !query.isError
     ? data
     : null
   const acceptedAt = confirmation?.acceptedAt
@@ -198,7 +189,9 @@ export default function LegalPage({ kind }: { kind: Kind }) {
                   ? [{ value: '', label: vi ? 'Bản mặc định' : 'Default version' }]
                   : []),
                 ...data.versions.map((v) => {
-                  const status = v.id === data.currentId
+                  const status = query.isError
+                    ? (vi ? 'Chưa xác minh' : 'Unverified')
+                    : v.id === data.currentId
                     ? (vi ? 'Hiện hành' : 'Current')
                     : (vi ? 'Sắp áp dụng' : 'Upcoming')
                   const date = v.effectiveAt ? ' · ' + formatDate(v.effectiveAt) : ''
@@ -255,7 +248,7 @@ export default function LegalPage({ kind }: { kind: Kind }) {
               </p>
             </div>
             <button type="button" disabled={query.isFetching} onClick={() => void query.refetch()}
-              className="bg-paper border-border-control text-fg-muted enabled:hover:border-accent enabled:hover:bg-accent enabled:hover:text-white inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 text-sm font-semibold motion-safe:transition-colors disabled:cursor-wait">
+              className="bg-paper border-border-control text-fg-muted action-hover inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border px-4 text-sm font-semibold motion-safe:transition-colors disabled:cursor-wait">
               <RefreshCw size={16} aria-hidden className={query.isFetching ? 'motion-safe:animate-spin' : ''} />
               {vi ? 'Kiểm tra lại' : 'Check again'}
             </button>
@@ -285,6 +278,21 @@ export default function LegalPage({ kind }: { kind: Kind }) {
               ))}
             </div>
           </>
+        )}
+        {needsSession && (
+          <div className="mt-8 flex justify-end print:hidden">
+            <Link to="/login" state={{ from: legalPath(kind) }} className="btn btn-primary">
+              {vi ? 'Đăng nhập để xác nhận' : 'Sign in to confirm'}
+            </Link>
+          </div>
+        )}
+        {query.isError && !inactive && !pinned && (
+          <div className="mt-8 flex justify-end print:hidden">
+            <button className="btn btn-outline" disabled={query.isFetching} onClick={() => void refetch()}>
+              <RefreshCw size={16} aria-hidden />
+              {vi ? 'Kiểm tra lại' : 'Check again'}
+            </button>
+          </div>
         )}
         {confirmation && version && !acceptedAt && (
             <div className="mt-8 grid justify-items-end">

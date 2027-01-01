@@ -1,3 +1,5 @@
+import { nextDeadline, useDeadlineRefresh } from '@/hooks/useDeadlineRefresh'
+import { usePublicationUpdates } from './usePublicationUpdates'
 import { useQuery } from '@tanstack/react-query'
 import { useLocation, Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -23,8 +25,9 @@ export default function LegalNotices() {
     enabled,
     retry: false,
     gcTime: 0,
-    refetchInterval: 60000,
   })
+  usePublicationUpdates(enabled, q.refetch)
+  useDeadlineRefresh(nextDeadline(enabled ? q.data?.map(n => n.effectiveAt) ?? [] : []), q.refetch)
   const items = q.data?.filter((n) =>
     legalPath(n.kind) !== path && !(staff && n.kind === 'terms')
   ) ?? []
@@ -49,7 +52,7 @@ export default function LegalNotices() {
           type="button"
           title={vi ? 'Để sau' : 'Later'}
           aria-label={vi ? 'Để sau' : 'Later'}
-          className="text-fg-muted hover:bg-accent hover:text-on-accent focus-visible:outline-accent grid size-9 cursor-pointer place-items-center rounded-lg transition-colors"
+          className="text-fg-muted action-hover focus-visible:outline-accent grid size-9 cursor-pointer place-items-center rounded-lg transition-colors"
           onClick={() => hide(key)}
         >
           <X size={17} aria-hidden />

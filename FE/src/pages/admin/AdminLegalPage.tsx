@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useDebouncedValue } from "@/hooks/useDebouncedValue"
 import { ListFilter, ListSearchInput, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { Pagination } from '@/components/ui/navigation/pagination'
@@ -72,7 +73,7 @@ import {
 import { ApiError } from '@/lib/api-client'
 
 const documentAction =
-  'h-11 rounded-lg transition-colors hover:bg-accent! hover:text-on-accent!'
+  'h-11 rounded-lg transition-colors action-hover'
 
 const titles: Record<string, string> = {
   documents: 'Quản lý văn bản',
@@ -91,12 +92,43 @@ const stamp = (s: string) =>
     timeStyle: 'short',
   })
 const blank = (title: string): LegalText => ({ title, intro: '', sections: [] })
+// The API stores the combined contract, but only the appended sections are editable.
+function appendixBase(snapshot: Snapshot) {
+  const draft = snapshot.versions[0]
+  if (!draft?.appendixTo || draft.publishedAt) return
+  return snapshot.versions.find((row) => row.id === draft.appendixTo)?.copy.vi
+}
+
+function editableCopy(snapshot: Snapshot): Copy | undefined {
+  const copy = snapshot.versions[0]?.copy
+  const base = appendixBase(snapshot)
+  if (!base || !copy) return copy
+  const [heading, ...sections] = copy.vi.sections.slice(base.sections.length)
+  if (!heading) return copy
+  return { ...copy, vi: { title: heading.title, intro: heading.body, sections } }
+}
+
+function combineAppendix(base: LegalText, amendment: LegalText): LegalText {
+  return {
+    title: base.title,
+    intro: base.intro,
+    sections: [
+      ...base.sections,
+      { title: amendment.title, body: amendment.intro },
+      ...amendment.sections,
+    ],
+  }
+}
 const complete = (t: LegalText) =>
   !!t.title.trim() &&
   t.title.length <= 250 &&
   (!!t.intro.trim() || t.sections.some((s) => s.body.trim()))
 const failure = (e: unknown) => {
   if (e instanceof ApiError) {
+    if (e.status === 429) {
+      const seconds = Math.max(1, Math.ceil(((e.retryAt ?? Date.now() + 60_000) - Date.now()) / 1000))
+      return `Quá nhiều yêu cầu. Vui lòng thử lại sau ${seconds} giây. Nội dung đang soạn vẫn được giữ lại.`
+    }
     if (e.code === 'FILE_SCAN_UNAVAILABLE' || e.status === 503)
       return 'Bộ quét hoặc dịch vụ xác minh chưa sẵn sàng. Vui lòng thử lại.'
     if (e.code === 'FILE_SCAN_REJECTED')
@@ -104,7 +136,7 @@ const failure = (e: unknown) => {
     if (e.status === 409)
       return 'Đã có phiên bản mới. Hãy kiểm tra lịch sử trước khi tiếp tục.'
     if (e.status === 403)
-      return 'Kiểm tra quyền quản trị và xác minh bằng passkey.'
+      return 'Bạn chưa có quyền thực hiện thao tác này. Hãy kiểm tra quyền quản trị và phiên đăng nhập.'
     if (e.code === 'LEGAL_WORD_INVALID')
       return 'Tệp không hợp lệ hoặc phiên tải lên đã hết hạn. Vui lòng chọn lại tệp.'
     if (e.status === 413) return 'Nội dung vượt giới hạn cho phép.'
@@ -132,6 +164,11 @@ export default function AdminLegalPage() {
   const [editing, setEditing] = useState(false)
   const library = useQuery({
     ...legalRefreshOptions,
+    // Direct schedule edits can bypass SignalR and invalidate the local timer.
+    refetchOnWindowFocus: ({ state }) =>
+      state.data?.some((row) => row.status === 'scheduled') || state.status === 'error'
+        ? 'always'
+        : false,
     queryKey: ['private', 'legal-library', scope],
     queryFn: readLibrary,
     enabled: view !== 'signed',
@@ -165,6 +202,12 @@ export default function AdminLegalPage() {
   const refreshHistory = history.refetch
   useEffect(() => {
     if (consentLog || view === 'signed') return
+    const refreshDue = () => {
+      if (document.hidden) return
+      document.removeEventListener('visibilitychange', refreshDue)
+      void refreshLibrary({ cancelRefetch: false })
+      if (!directory) void refreshHistory({ cancelRefetch: false })
+    }
     const schedule = () => {
       const now = Date.now()
       let next = Infinity
@@ -174,16 +217,19 @@ export default function AdminLegalPage() {
       }
       if (!Number.isFinite(next)) return
       timer = setTimeout(() => {
-        if (!document.hidden && Date.now() >= next) {
-          void refreshLibrary()
-          if (!directory) void refreshHistory()
+        if (Date.now() >= next) {
+          if (document.hidden) document.addEventListener('visibilitychange', refreshDue)
+          else refreshDue()
         }
         schedule()
       }, Math.min(next - now + 500, 2_147_483_647))
     }
     let timer: ReturnType<typeof setTimeout> | undefined
     schedule()
-    return () => clearTimeout(timer)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refreshDue)
+    }
   }, [consentLog, view, directory, libraryRows, historyRows, refreshLibrary, refreshHistory])
   const back = (
     <Button
@@ -273,7 +319,7 @@ export default function AdminLegalPage() {
           onChange={(version) => setFilters({ ...current, version })}
         />
         <button type="button" title="Xóa bộ lọc" aria-label="Xóa bộ lọc"
-          className="bg-paper border-border-control text-fg-muted hover:bg-accent hover:border-accent grid size-11 cursor-pointer place-items-center rounded-lg border transition-colors hover:text-white"
+          className="bg-paper border-border-control text-fg-muted action-hover grid size-11 cursor-pointer place-items-center rounded-lg border transition-colors"
           onClick={() => {
             setFilters(empty)
             if (consentLog && receiptKind) setParams({ view }, { preventScrollReset: true })
@@ -303,7 +349,7 @@ export default function AdminLegalPage() {
       ) : history.isError && !history.data ? (
         <>
           {shared}
-          <div className="bg-paper border-border-subtle mt-5 rounded-xl border py-4">
+          <div className="bg-paper border-border-subtle mt-5 rounded-2xl border py-4">
             <AdminLoadError
               title="Không tải được văn bản"
               busy={history.isFetching}
@@ -316,7 +362,7 @@ export default function AdminLegalPage() {
           {shared}
           {recordsView ? (
             <div
-              className="bg-paper border-border-subtle mt-5 overflow-hidden rounded-xl border motion-safe:animate-fade motion-safe:[animation-delay:120ms]"
+              className="bg-paper border-border-subtle mt-5 overflow-hidden rounded-2xl border motion-safe:animate-fade motion-safe:[animation-delay:120ms]"
             >
               <table className="w-full table-fixed">
                 <tbody>
@@ -422,11 +468,15 @@ function Library({
     })
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('')
+  const [documentType, setDocumentType] = useState('all')
+  const filtered = !!query.trim() || !!status || documentType !== 'all'
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(12)
   const search = query.trim().toLocaleLowerCase('vi')
   const matches = items?.filter((item) => {
     if (item.appliedTo) return false
+    const type = standalone(item.kind) ? 'unassigned' : item.kind
+    if (documentType !== 'all' && documentType !== type) return false
     if (status && status !== item.status) return false
     return item.title.toLocaleLowerCase('vi').includes(search)
   })
@@ -464,6 +514,20 @@ function Library({
             setPage(1)
           }}
         />
+        <CustomSelect
+          {...legalFilterProps}
+          label="Loại văn bản"
+          value={documentType}
+          options={[
+            { value: 'all', label: 'Tất cả văn bản' },
+            ...kinds.map((kind) => ({ value: kind, label: original(kind).vi.title })),
+            { value: 'unassigned', label: 'Chưa gán' },
+          ]}
+          onChange={(value) => {
+            setDocumentType(value)
+            setPage(1)
+          }}
+        />
         <ListFilter
           label="Trạng thái"
           className="w-full sm:w-56 [&>span:first-child]:sr-only"
@@ -486,11 +550,12 @@ function Library({
         ) : !library.total ? (
           <EmptyState
             appearance="accent"
-            title={search || status ? 'Không có văn bản phù hợp' : 'Chưa có văn bản nào được lưu'}
-            actions={(search || status) && (
+            title={filtered ? 'Không có văn bản phù hợp' : 'Chưa có văn bản nào được lưu'}
+            actions={filtered && (
               <Button onClick={() => {
                 setQuery('')
                 setStatus('')
+                setDocumentType('all')
                 setPage(1)
               }}>Xóa bộ lọc</Button>
             )}
@@ -596,7 +661,7 @@ export function Editor({
   const [copy, setCopy] = useState<Copy>(() =>
     adding
       ? { vi: blank('Phụ lục'), en: blank('Appendix') }
-      : (head?.copy ??
+      : (editableCopy(initial) ??
         (standalone(kind) ? { vi: blank(''), en: blank('') } : original(kind)))
   )
   const [sources, setSources] = useState<Record<Lang, string | null>>({
@@ -648,6 +713,7 @@ export function Editor({
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
   const text = copy[lang]
+  const draftBase = appendixBase(snapshot)
   const replace = (next: LegalText, id: string | null) => {
     setCopy({ ...copy, [lang]: next })
     setSources({ ...sources, [lang]: id })
@@ -688,7 +754,7 @@ export function Editor({
           : {
               // Keep the existing API shape and preserve the signed base of older appendices.
               copy: {
-                vi: text,
+                vi: draftBase ? combineAppendix(draftBase, text) : text,
                 en:
                   head?.appendixTo && !adding && !head.publishedAt
                     ? copy.en
@@ -717,7 +783,7 @@ export function Editor({
       }
       const current = data.versions[0]
       setSnapshot(data)
-      setCopy(current.copy)
+      setCopy(editableCopy(data) ?? current.copy)
       setAdding(false)
       setCreatingVersion(false)
       mark(false)
@@ -779,6 +845,18 @@ export function Editor({
       (lang === 'vi' ? v.sourceViId : v.sourceEnId) === sources[lang]
   )
   const published = !!head?.publishedAt
+  const isAppendix = appendix && (adding || !!head?.appendixTo)
+  let baseContract = head
+  let appendixNumber = adding ? 1 : 0
+  if (isAppendix) {
+    // Follow the linked revisions so numbering restarts for each base contract.
+    for (const revision of snapshot.versions) {
+      if (baseContract.appendixTo === revision.id) {
+        baseContract = revision
+        appendixNumber++
+      }
+    }
+  }
   const readOnly = published && !creatingVersion && !adding
   const label = standalone(kind)
     ? text.title || 'Văn bản mới'
@@ -805,7 +883,7 @@ export function Editor({
     if (!next || (head && next.version < head.version)) return
     setSnapshot(initial)
     if (adding || next === head) return
-    setCopy(next.copy)
+    setCopy(editableCopy(initial) ?? next.copy)
     setSources({ vi: next.sourceViId, en: next.sourceEnId })
     refresh((x) => x + 1)
   }, [initial, editing, adding, head])
@@ -947,13 +1025,15 @@ export function Editor({
             <section className="paper p-5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-semibold">
-                  {`Phiên bản ${(head?.version ?? 1) + (published && (creatingVersion || adding) ? 1 : 0)}`}
+                  {isAppendix
+                    ? baseContract.appendixTo ? 'Phụ lục' : `Phụ lục ${String(appendixNumber).padStart(2, '0')}`
+                    : `Phiên bản ${(head?.version ?? 1) + (published && creatingVersion ? 1 : 0)}`}
                 </h2>
                 <span className="bg-accent-soft text-accent-text rounded-md px-2 py-1 text-xs font-semibold">
                   {creatingVersion && !dirty ? 'Đang soạn' : dirty
                     ? 'Chưa lưu'
                     : adding
-                      ? 'Phụ lục'
+                      ? 'Đang soạn'
                       : !head
                         ? 'Mặc định'
                         : !published
@@ -962,6 +1042,12 @@ export function Editor({
                 </span>
               </div>
               <div className="my-4 space-y-3 text-sm">
+                {isAppendix && !baseContract.appendixTo && (
+                  <p className="flex justify-between gap-2">
+                    <span>Hợp đồng gốc</span>
+                    <span className="font-medium">Phiên bản {baseContract.version}</span>
+                  </p>
+                )}
                 {head && !creatingVersion && !adding && (
                   <p className="flex justify-between gap-2">
                     <span>Cập nhật</span>
@@ -1038,7 +1124,7 @@ export function Editor({
                 )}
               </div>
             </section>
-            {snapshot.versions.length > 1 && !adding && !readOnly && (
+            {snapshot.versions.length > 1 && !adding && !readOnly && !draftBase && (
               <section className="paper p-4">
                 <h2 className="mb-3 font-semibold">Mở phiên bản cũ</h2>
                 <CustomSelect
@@ -1073,7 +1159,9 @@ export function Editor({
                     size={16}
                     className="text-accent-text shrink-0"
                   />
-                  Nội dung đang soạn sẽ được thay thế.
+                  {draftBase || adding
+                    ? 'Chỉ thay nội dung phụ lục. Hợp đồng gốc được giữ nguyên.'
+                    : 'Nội dung đang soạn sẽ được thay thế.'}
                 </div>
               )}
               <Button variant="outline" disabled={busy} onClick={close}>
@@ -1218,7 +1306,13 @@ export function Editor({
                   !reason.trim() ||
                   (dialog === 'publish' ? blockedTarget || date < min : !ready)
                 }
-                onClick={() => mutation.mutate(dialog === 'publish')}
+                onClick={() => {
+                  if (dialog === 'save' && head?.appendixTo && !head.publishedAt && !draftBase) {
+                    setNotice(errorToast('Không tìm thấy hợp đồng gốc. Hãy mở lại phụ lục.'))
+                    return
+                  }
+                  mutation.mutate(dialog === 'publish')
+                }}
               >
                 {mutation.isPending ? (
                   <LoaderCircle size={16} aria-hidden className="animate-spin motion-reduce:animate-none" />
@@ -1251,7 +1345,7 @@ export function Editor({
             {dialog === 'publish' && independent && (
               <>
                 <div className="flex items-center gap-1.5 text-sm font-semibold">
-                  Nơi áp dụng <span className="text-accent-text" aria-hidden>*</span>
+                  Nơi áp dụng <RequiredMark />
                   <HelpTip label="Nơi áp dụng">
                     Chọn mục trên nền tảng mà văn bản này sẽ thay thế khi có hiệu lực. Nếu mục đó đang có bản nháp, hãy xử lý bản nháp trước.
                   </HelpTip>
@@ -1282,11 +1376,11 @@ export function Editor({
             )}
             {dialog === 'publish' && (
               <>
-                <div className="border-border-subtle divide-border-subtle divide-y overflow-hidden rounded-xl border text-sm">
+                <div className="border-border-subtle divide-border-subtle divide-y overflow-hidden rounded-2xl border text-sm">
                   <div className="flex items-center gap-2 px-3 transition-colors has-checked:bg-accent-soft">
-                    <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 py-2">
+                    <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3 py-2 has-focus-visible:underline underline-offset-4">
                       <input
-                        className="app-custom-checkbox shrink-0"
+                        className="app-custom-checkbox shrink-0 outline-none!"
                         type="checkbox"
                         checked={fee}
                         onChange={(e) => setFee(e.target.checked)}
@@ -1318,7 +1412,7 @@ export function Editor({
                 <div>
                   <div className="mb-2 flex flex-wrap items-center gap-1.5 text-sm">
                     <label className="font-semibold" htmlFor="legal-date">
-                      Ngày hiệu lực <span aria-hidden className="text-accent-text">*</span>
+                      Ngày hiệu lực <RequiredMark />
                     </label>
                     <HelpTip label="Ngày hiệu lực">
                       Theo giờ Việt Nam (UTC+7), ngày hiệu lực phải cách thời điểm công bố ít nhất {days} ngày và sau ngày hiệu lực của phiên bản trước.
@@ -1346,7 +1440,7 @@ export function Editor({
             )}
             <label className="block text-sm">
               <span className="flex items-center justify-between gap-3">
-                <span className="font-semibold">Lý do thay đổi <span className="text-accent-text" aria-hidden>*</span></span>
+                <span className="font-semibold">Lý do thay đổi <RequiredMark /></span>
                 <span aria-hidden className="text-fg-muted text-xs tabular-nums">{reason.length}/500</span>
               </span>
               <textarea
