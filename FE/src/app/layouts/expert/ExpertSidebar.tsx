@@ -126,6 +126,27 @@ export function ExpertSidebar({
       ],
     },
     {
+      id: 'expert-setup',
+      label: t('expertSetupGroup'),
+      items: [
+        item(
+          pricingPath,
+          t('expertPricing'),
+          <Briefcase size={18} />,
+          'services.manage',
+          0,
+          [serviceTabs[0]],
+          '/expert/services'
+        ),
+        item(
+          '/expert/availability',
+          t('expertAvailability'),
+          <SlidersHorizontal size={18} />,
+          'services.manage'
+        ),
+      ],
+    },
+    {
       id: 'expert-profile',
       label: t('expertProfileGroup'),
       items: [
@@ -147,27 +168,6 @@ export function ExpertSidebar({
           0,
           [{ to: '/expert/application' }, { to: '/expert/qualifications' }],
           '/expert/qualifications'
-        ),
-      ],
-    },
-    {
-      id: 'expert-setup',
-      label: t('expertSetupGroup'),
-      items: [
-        item(
-          pricingPath,
-          t('expertPricing'),
-          <Briefcase size={18} />,
-          'services.manage',
-          0,
-          [serviceTabs[0]],
-          '/expert/services'
-        ),
-        item(
-          '/expert/availability',
-          t('expertAvailability'),
-          <SlidersHorizontal size={18} />,
-          'services.manage'
         ),
       ],
     },

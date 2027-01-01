@@ -198,14 +198,14 @@ export function AdminLayout({
       active: section === 'competency',
     },
     {
-      label: t('navigation.finalApproval'),
+      label: isSystemAdmin ? t('sidebar.finalApproval') : t('navigation.finalApproval'),
       icon: BadgeCheck,
       to: '/admin/experts/approvals',
       active: section === 'approvals',
       badge: approvalPendingCount || approvalOverdueCount,
     },
     {
-      label: t('navigation.assignments'),
+      label: isSystemAdmin ? t('sidebar.assignments') : t('navigation.assignments'),
       icon: UserCog,
       to: '/admin/experts/assignments',
       active: section === 'assignments',
@@ -217,7 +217,7 @@ export function AdminLayout({
       active: section === 'experts',
     },
     {
-      label: t('navigation.excuseRequests'),
+      label: isSystemAdmin ? t('sidebar.excuseRequests') : t('navigation.excuseRequests'),
       icon: ShieldQuestion,
       to: '/admin/experts/excuse-requests',
       active: section === 'excuseRequests',
@@ -256,7 +256,7 @@ export function AdminLayout({
       badge: reportCount,
     },
     {
-      label: t('navigation.chatReports'),
+      label: isSystemAdmin ? t('sidebar.reportsAboutAiAnswers') : t('navigation.chatReports'),
       icon: MessageSquareWarning,
       to: '/admin/chat-reports',
       active: section === 'chatReports',

@@ -63,7 +63,7 @@
     "FAIL": "Không đạt"
   },
   "review": {
-    "title": "Đổi lĩnh vực",
+    "title": "Yêu cầu đổi lĩnh vực",
     "help": "Chuyên gia đã được duyệt dịch vụ xin thêm hoặc thay lĩnh vực. Chỉ đánh giá hai tiêu chí phụ thuộc lĩnh vực. Kết luận Đạt có hiệu lực ngay, không qua bước phê duyệt cuối.",
     "count": "{{count}} yêu cầu",
     "empty": "Không có yêu cầu nào đang chờ.",

@@ -57,8 +57,11 @@ function ReviewerShell() {
   const isHistory = location.pathname.endsWith('/history')
   const isAccount = location.pathname.endsWith('/account')
   const isFieldChanges = location.pathname.endsWith('/field-changes')
+  const isDataPolicy = location.pathname.endsWith('/data-policy')
   const title = isAccount
     ? t('account')
+    : isDataPolicy
+      ? t('dataPolicy')
     : isFieldChanges
       ? t('expertFields:review.title')
     : isHistory
@@ -105,6 +108,12 @@ function ReviewerShell() {
           active: isFieldChanges,
           badge: fieldChanges.data?.length,
         },
+      ],
+    },
+    {
+      id: 'lookup',
+      label: t('lookupGroup'),
+      items: [
         {
           id: 'history',
           to: '/reviewer/history',
@@ -112,24 +121,24 @@ function ReviewerShell() {
           icon: <History size={18} />,
           active: isHistory,
         },
-        // Development-only FIX-06 fixture, like the admin data-policy item.
-        ...(import.meta.env.DEV &&
-        hasAnyPermission(user, [Permission.PrivacyPolicyApprove, Permission.AccountClosureApprove])
-          ? [
-              {
-                id: 'data-policy',
-                to: '/reviewer/data-policy',
-                label: 'Chính sách bảo vệ dữ liệu',
-                icon: <SlidersHorizontal size={18} />,
-                active: location.pathname.endsWith('/data-policy'),
-              },
-            ]
-          : []),
       ],
     },
+    ...(import.meta.env.DEV &&
+    hasAnyPermission(user, [Permission.PrivacyPolicyApprove, Permission.AccountClosureApprove])
+      ? [{
+          id: 'privacy',
+          label: t('privacyGroup'),
+          items: [{
+            id: 'data-policy',
+            to: '/reviewer/data-policy',
+            label: t('dataPolicy'),
+            icon: <SlidersHorizontal size={18} />,
+            active: isDataPolicy,
+          }],
+        }]
+      : []),
     {
       id: 'system',
-      label: t('accountGroup'),
       items: [
         {
           id: 'account',
