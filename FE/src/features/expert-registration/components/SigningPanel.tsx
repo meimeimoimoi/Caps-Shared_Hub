@@ -136,7 +136,8 @@ export function SigningPanel({ data }: { data: Agreement }) {
       </div>
       {!signed && (
         <>
-          <div className="flex flex-wrap items-center gap-3">
+          {/* Bottom-aligned: the code box has a label above it, the buttons do not */}
+          <div className="flex flex-wrap items-end gap-3">
             {sent && (
               <label className="flex flex-col gap-1 text-sm font-medium">
                 {t('signing.code')}

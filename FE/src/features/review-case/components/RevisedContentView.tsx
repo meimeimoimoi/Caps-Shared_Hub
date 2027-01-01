@@ -23,8 +23,8 @@ const changeOf = (
         : null
 
 /**
- * The expert's copy of an AI draft beside the original: edited fields carry a bar and a red *, and their text shows
- * as a line diff (removed lines red, added lines green), so the client finds every change at a glance.
+ * The expert's copy of an AI draft beside the original: edited fields carry a red * and a label, with the old text
+ * struck through above the new one, so the client finds every change at a glance.
  */
 export function RevisedContentView({
   source,
@@ -65,7 +65,9 @@ export function RevisedContentView({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <p className="text-fg-muted text-caption">
             {total
-              ? [t('live.revised.count', { count: total }), ...parts].join(' · ')
+              ? [t('live.revised.count', { count: total }), ...parts].join(
+                  ' · '
+                )
               : t('live.revised.none')}
           </p>
           {allRows.length > changedRows.length && (
@@ -105,59 +107,65 @@ export function RevisedContentView({
                   : undefined
               }
               className={cn(
-                'border-l-2 pl-3 transition-colors',
-                onSelectField && 'hover:bg-accent-soft/40 cursor-pointer rounded-r-md py-1 pr-2',
-                selectedKey === key && 'bg-accent-soft/60',
-                change === 'removed'
-                  ? 'border-border'
-                  : change
-                    ? 'border-accent'
-                    : 'border-transparent'
+                'transition-colors',
+                onSelectField &&
+                  'hover:bg-accent-soft/40 -mx-2 cursor-pointer rounded-md px-2 py-1',
+                selectedKey === key && 'bg-accent-soft/60'
               )}
             >
               <dt className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
-                <span className="text-fg-strong break-words">{labelOf(key)}</span>
-              {change && (
-                <span
-                  className={cn(
-                    'text-caption font-semibold',
-                    change === 'removed' ? 'text-fg-muted' : 'text-accent-text'
-                  )}
-                >
-                  {change !== 'removed' && (
-                    <span aria-hidden="true" className="text-danger mr-0.5">
-                      *
-                    </span>
-                  )}
-                  {t(`live.revised.${change}`)}
+                <span className="text-fg-strong break-words">
+                  {labelOf(key)}
                 </span>
-              )}
-            </dt>
-            {change === null ? (
-              <dd className="text-fg-strong mt-1 wrap-break-word whitespace-pre-wrap">
-                {fieldText(revised[key])}
-              </dd>
-            ) : (
-              <dd className="mt-1 space-y-1 text-sm">
-                {change !== 'added' && (
-                  <p className="text-fg-muted wrap-break-word line-through whitespace-pre-wrap">
-                    <span className="sr-only">{t('live.revised.before')} </span>
-                    {fieldText(source[key]) || '—'}
-                  </p>
-                )}
-                {change !== 'removed' && (
-                  <p className="text-fg-strong font-medium wrap-break-word whitespace-pre-wrap">
-                    <span className="sr-only">{t('live.revised.after')} </span>
-                    {change === 'changed' && (
-                      <span aria-hidden="true" className="text-fg-muted mr-1">→</span>
+                {change && (
+                  <span
+                    className={cn(
+                      'text-caption font-semibold',
+                      change === 'removed'
+                        ? 'text-fg-muted'
+                        : 'text-accent-text'
                     )}
-                    {fieldText(revised[key]) || '—'}
-                  </p>
+                  >
+                    {change !== 'removed' && (
+                      <span aria-hidden="true" className="text-danger mr-0.5">
+                        *
+                      </span>
+                    )}
+                    {t(`live.revised.${change}`)}
+                  </span>
                 )}
-              </dd>
-            )}
-          </div>
-        ))}
+              </dt>
+              {change === null ? (
+                <dd className="text-fg-strong mt-1 wrap-break-word whitespace-pre-wrap">
+                  {fieldText(revised[key])}
+                </dd>
+              ) : (
+                <dd className="mt-1 space-y-1 text-sm">
+                  {change !== 'added' && (
+                    <p className="text-fg-muted wrap-break-word whitespace-pre-wrap line-through">
+                      <span className="sr-only">
+                        {t('live.revised.before')}{' '}
+                      </span>
+                      {fieldText(source[key]) || '—'}
+                    </p>
+                  )}
+                  {change !== 'removed' && (
+                    <p className="text-fg-strong font-medium wrap-break-word whitespace-pre-wrap">
+                      <span className="sr-only">
+                        {t('live.revised.after')}{' '}
+                      </span>
+                      {change === 'changed' && (
+                        <span aria-hidden="true" className="text-fg-muted mr-1">
+                          →
+                        </span>
+                      )}
+                      {fieldText(revised[key]) || '—'}
+                    </p>
+                  )}
+                </dd>
+              )}
+            </div>
+          ))}
         </dl>
       )}
     </section>
