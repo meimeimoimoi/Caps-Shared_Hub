@@ -44,6 +44,8 @@ export function messageFor(e: unknown): RegistrationMessage {
         return { key: 'messages.materialChange' }
       case 'ALREADY_ELIGIBLE':
         return { key: 'messages.alreadyEligible' }
+      case 'DISPUTE_ADMIN_CANNOT_TAKE_PART':
+        return { key: 'messages.disputeAdmin' }
       case 'REAPPLY_TOO_EARLY':
         return { key: 'gate1.reapplyTooEarly' }
       case 'EVIDENCE_INVALID_TYPE':
@@ -100,7 +102,9 @@ export function useApplicationLifecycle({
   const format = useFormatters()
 
   const [supplement, setSupplement] = useState(false)
-  const [supplementProgress, setSupplementProgress] = useState<number | null>(null)
+  const [supplementProgress, setSupplementProgress] = useState<number | null>(
+    null
+  )
   const [supplementFile, setSupplementFile] = useState<File | null>(null)
   const [explanation, setExplanation] = useState('')
 
@@ -153,7 +157,11 @@ export function useApplicationLifecycle({
     try {
       if (supplementFile) {
         setSupplementProgress(0)
-        await applicationApi.upload(SUPPLEMENT_CODE, supplementFile, setSupplementProgress)
+        await applicationApi.upload(
+          SUPPLEMENT_CODE,
+          supplementFile,
+          setSupplementProgress
+        )
         setSupplementProgress(null)
       }
       setApplication(await applicationApi.supplement(explanation.trim()))

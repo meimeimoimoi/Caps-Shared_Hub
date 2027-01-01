@@ -13,6 +13,7 @@
   "retry": "Retry",
   "queue": "Reviews to assess",
   "gate1": "Participation eligibility",
+  "pendingWork": "{{label}} · {{count}} pending",
   "gate2": "Professional competency",
   "history": "Decision history",
   "account": "Account",

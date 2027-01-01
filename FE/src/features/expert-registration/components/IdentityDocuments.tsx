@@ -212,7 +212,7 @@ export function IdentityDocuments({
         </div>
       </div>
       <ul
-        className={`!m-0 grid list-none !p-0 ${allUploaded ? 'divide-y divide-(--ui-border) rounded-xl border border-(--ui-border)' : 'gap-4'} ${!allUploaded && kinds.length > 1 && !kinds.some((kind) => latest(kind)) ? '@min-[540px]:grid-cols-2' : ''}`}
+        className={`!m-0 grid list-none !p-0 ${allUploaded ? 'divide-y divide-(--ui-border) rounded-2xl border border-(--ui-border)' : 'gap-4'} ${!allUploaded && kinds.length > 1 && !kinds.some((kind) => latest(kind)) ? '@min-[540px]:grid-cols-2' : ''}`}
         aria-label={t('identity.paper')}
       >
         {kinds.map((kind) => {
@@ -231,7 +231,7 @@ export function IdentityDocuments({
                   e.dataTransfer.dropEffect = 'none'
                 }}
                 onDrop={(e) => e.preventDefault()}
-                className={`flex items-center justify-center bg-(--ui-surface-muted) px-5 py-6 ${allUploaded ? 'first:rounded-t-xl last:rounded-b-xl' : 'rounded-2xl border border-(--ui-border)'} ${empty ? 'min-h-[280px]' : ''} ${kind === 'RESIDENCE' ? 'col-span-full' : ''}`}
+                className={`flex items-center justify-center bg-(--ui-surface-muted) px-5 py-6 ${allUploaded ? 'first:rounded-t-2xl last:rounded-b-2xl' : 'rounded-2xl border border-(--ui-border)'} ${empty ? 'min-h-[280px]' : ''} ${kind === 'RESIDENCE' ? 'col-span-full' : ''}`}
               >
                 <UploadProgress
                   label={label}
@@ -248,7 +248,7 @@ export function IdentityDocuments({
               className={
                 empty
                   ? 'expert-file-dropzone relative'
-                  : `grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 p-4 @min-[740px]:grid-cols-[auto_minmax(0,1fr)_auto_auto] @min-[740px]:gap-x-5 @min-[740px]:p-5 ${allUploaded ? '' : 'rounded-xl border border-(--ui-border)'}`
+                  : `grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-3 p-4 @min-[740px]:grid-cols-[auto_minmax(0,1fr)_auto_auto] @min-[740px]:gap-x-5 @min-[740px]:p-5 ${allUploaded ? '' : 'rounded-2xl border border-(--ui-border)'}`
               }
               style={
                 kind === 'RESIDENCE' ? { gridColumn: '1 / -1' } : undefined

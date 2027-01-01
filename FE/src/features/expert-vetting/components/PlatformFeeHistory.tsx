@@ -94,7 +94,7 @@ export function PlatformFeeHistory({
                 return (
                   <li
                     key={`${row.effectiveFrom}-${row.setBy}`}
-                    className="py-3 first:pt-0"
+                    className="data-row py-3 first:pt-0"
                   >
                     <div className="flex flex-wrap items-baseline justify-between gap-x-3">
                       <p className="text-fg-strong font-semibold">

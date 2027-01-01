@@ -139,6 +139,9 @@
     "availabilityAction": "Availability"
   },
   "caseList": {
+    "contractData": "Download contract data",
+    "contractDataHint": "One row per case you accepted: terms, dates and how the fee was split. The file has no client details.",
+    "contractDataFailed": "Could not download the contract data. Please try again.",
     "actions": "Actions",
     "warning": "Alert",
     "code": "Case code",
@@ -1012,7 +1015,7 @@
       "excused": "Excused because: {{reason}}",
       "yourRequest": "You asked: {{text}}",
       "ask": "Ask for an excuse",
-      "reason": "Reason (required)",
+      "reason": "Reason",
       "evidence": "Attach the hospital note, outage notice… if you have one. You can ask only once per violation; a request without grounds may be declined.",
       "send": "Send request",
       "failed": "Couldn't send. Try again.",

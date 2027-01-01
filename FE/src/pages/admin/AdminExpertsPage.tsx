@@ -1,7 +1,8 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useCallback, useState } from 'react'
-import { FilterX, RefreshCw, ArrowRight } from 'lucide-react'
+import { FilterX, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { SERVICE_STATUS } from '@/lib/constants'
 import { Toast } from '@/components/ui/feedback/toast'
@@ -109,7 +110,7 @@ export default function AdminExpertsPage() {
             onClick={clearFilters}
             aria-label={t('admin:listUi.clear')}
             title={t('admin:listUi.clear')}
-            className="text-fg-muted hover:text-accent-text hover:bg-accent-soft grid size-11 shrink-0 place-items-center rounded-lg"
+            className="text-fg-muted action-hover grid size-11 shrink-0 place-items-center rounded-lg"
           >
             <FilterX size={19} aria-hidden="true" />
           </button>
@@ -155,7 +156,7 @@ export default function AdminExpertsPage() {
               >
                 {t('admin:experts.table.service')}
               </SortableTh>
-              <th scope="col">{t('admin:experts.table.serviceStatus')}</th>
+              <SortableTh column="status" sort={experts.sort} onSort={experts.onSort}>{t('admin:experts.table.serviceStatus')}</SortableTh>
               <SortableTh
                 className="text-right"
                 column="fee"
@@ -208,7 +209,7 @@ export default function AdminExpertsPage() {
                   className={cn(
                     'border-border-subtle bg-paper group cursor-pointer border-b transition-colors last:border-b-0 [&>td]:px-4 [&>td]:py-4',
                     !experts.selected &&
-                      'hover:bg-sunken focus-within:bg-sunken'
+                      'data-row focus-within:bg-row-hover'
                   )}
                 >
                   <td>
@@ -218,7 +219,7 @@ export default function AdminExpertsPage() {
                         event.stopPropagation()
                         experts.select(e.id)
                       }}
-                      className="text-fg-strong hover:text-accent-text focus-visible:outline-accent-text text-left font-semibold underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="text-fg-strong focus-visible:outline-accent-text cursor-pointer text-left font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
                       {e.name}
                     </button>
@@ -270,25 +271,15 @@ export default function AdminExpertsPage() {
                       }}
                     />
                   </td>
-                  <td
-                    className={cn(
-                      'bg-paper sticky right-0 text-right transition-colors',
-                      !experts.selected &&
-                        'group-hover:bg-sunken group-focus-within:bg-sunken'
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={(event) => {
+                  <td className="sticky right-0 bg-inherit text-right">
+                    <RowAction
+                      label={t('admin:listUi.details')}
+                      onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
                         event.stopPropagation()
                         experts.select(e.id)
                       }}
                       aria-label={`${t('admin:listUi.details')}: ${e.name}`}
-                      className="text-accent-text hover:bg-accent-soft inline-flex min-h-11 items-center gap-2 rounded-lg px-3 font-semibold whitespace-nowrap"
-                    >
-                      {t('admin:listUi.details')}
-                      <ArrowRight size={16} aria-hidden="true" />
-                    </button>
+                    />
                   </td>
                 </tr>
               )

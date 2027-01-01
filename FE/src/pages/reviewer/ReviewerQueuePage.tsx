@@ -1,3 +1,4 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { activateTableRow } from '@/components/ui/navigation/row-navigation'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
@@ -5,7 +6,19 @@ import { useCallback, useEffect, useId, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Clock3, FilterX, Hand, Inbox, RefreshCw, SearchX, UserRound, X } from 'lucide-react'
+import {
+  Clock3,
+  FilterX,
+  Hand,
+  Inbox,
+  RefreshCw,
+  SearchX,
+  UserRound,
+  X,
+  FileCheck2,
+  ClipboardCheck,
+  Eye,
+} from 'lucide-react'
 import { useReviewerQueue, type ReviewerStatusFilter } from '@/features/reviewer/useReviewerQueue'
 import { ReviewerStatusBadge } from '@/features/reviewer/ReviewerStatusBadge'
 import { ListToolbar, ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
@@ -27,7 +40,7 @@ import { useAuthStore } from '@/features/auth/store/authStore'
 
 const CLAIM_FILTERS: ClaimFilter[] = ['MINE_OR_UNCLAIMED', 'MINE', 'UNCLAIMED', 'ALL']
 // Column headers keep server sorting available without another toolbar control.
-type QueueSort = `${'queue' | 'submittedAt' | 'name'}:${'asc' | 'desc'}`
+type QueueSort = `${'queue' | 'submittedAt' | 'waiting' | 'claim' | 'status' | 'name'}:${'asc' | 'desc'}`
 
 export default function ReviewerQueuePage({ history = false, gate: routeGate = 'ALL' }: { history?: boolean; gate?: 'ALL' | 'GATE_1' | 'GATE_2' }) {
   const sessionScope = useAuthStore((state) => state.sessionScope)
@@ -59,7 +72,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
   const claimFilter = view.claim
   const setClaimFilter = (value: ClaimFilter) => updateView('claim', value === 'MINE_OR_UNCLAIMED' ? '' : value)
   const defaultSort: QueueSort = history ? 'submittedAt:desc' : 'queue:asc'
-  const sort = (params.has('sort') && !view.sort.startsWith('name:') ? view.sort : defaultSort) as QueueSort
+  const sort = (params.has('sort') && !view.sort.startsWith('name:') && !(history && view.sort.startsWith('claim:')) ? view.sort : defaultSort) as QueueSort
   const setSort = (value: QueueSort) => updateView('sort', value === defaultSort ? '' : value)
   const [sortBy, sortDirection] = sort.split(':')
   const sorting = {
@@ -221,12 +234,12 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
         </div>
 
         {isLoading ? (
-          <div role="status" className="border-border text-text-muted flex min-h-48 items-center justify-center gap-2 rounded-lg border border-dashed p-8 text-sm">
+          <div role="status" className="border-border text-text-muted flex min-h-48 items-center justify-center gap-2 rounded-2xl border border-dashed p-8 text-sm">
             <RefreshCw size={15} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
             {t('loading')}
           </div>
         ) : error && !records.length ? (
-          <div className="border-border rounded-lg border">
+          <div className="border-border rounded-2xl border">
             <EmptyState
               tone="error"
               title={t('loadFailed')}
@@ -235,9 +248,9 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
           </div>
         ) : total ? (
           <>
-            <div className="border-border-subtle bg-paper min-w-0 w-full max-w-full rounded-xl border">
+            <div className="border-border-subtle bg-paper min-w-0 w-full max-w-full rounded-2xl border">
             {/* Clip only the table so the page-size menu can open above the footer. */}
-            <div className="relative min-w-0 w-full max-w-full overflow-x-auto rounded-t-xl">
+            <div className="relative min-w-0 w-full max-w-full overflow-x-auto rounded-t-2xl">
             <table className="relative w-full min-w-[72rem] text-left text-[13px]">
               <caption className="sr-only">{title}</caption>
               <thead className="bg-sunken text-fg-muted">
@@ -245,20 +258,21 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
                   <th scope="col" className={showStage ? 'w-[16%]' : 'w-[24%]'}>{t('recordReference')}</th>
                   {showStage && <th scope="col" className="w-[16%]">{t('gateFilter')}</th>}
                   <SortableTh column="submittedAt" sort={sorting.sort} onSort={sorting.onSort} className={showStage ? 'w-[12%]' : 'w-[13%]'}>{t('submitted')}</SortableTh>
-                  <th scope="col" className={showStage ? 'w-[11%]' : 'w-[12%]'}>{t('waitingTime')}</th>
-                  <th scope="col" className={showStage ? 'w-[13%]' : 'w-[17%]'}>{t('status')}</th>
-                  {!history && <th scope="col" className={showStage ? 'w-[10%]' : 'w-[12%]'}>{t('holderLabel')}</th>}
+                  <SortableTh column="waiting" {...sorting} className={showStage ? 'w-[11%]' : 'w-[12%]'}>{t('waitingTime')}</SortableTh>
+                  <SortableTh column="status" {...sorting} className={showStage ? 'w-[13%]' : 'w-[17%]'}>{t('status')}</SortableTh>
+                  {!history && <SortableTh column="claim" {...sorting} className={showStage ? 'w-[10%]' : 'w-[12%]'}>{t('holderLabel')}</SortableTh>}
                   <th scope="col" className="w-px whitespace-nowrap text-right">{t('actions')}</th>
                 </tr>
               </thead>
               <tbody>
               {rows.map((row) => {
                 const overdue = row.claimable && isOverdue(waitedDays(row.submittedAt), slaDays)
+                const actionKey = history ? 'viewDecision' : row.heldByMe && row.open ? 'openReview' : 'viewReview'
                 return (
                   <tr
                     key={`${row.gate}:${row.id}`}
                     onClick={(event) => activateTableRow(event, () => navigate(reviewPath(row)))}
-                    className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-4 [&>td]:align-middle"
+                    className="border-border-subtle data-row focus-within:bg-row-hover cursor-pointer border-t [&>td]:px-4 [&>td]:py-4 [&>td]:align-middle"
                   >
                     <td>
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
@@ -300,32 +314,25 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
                         </span>
                       </td>
                     )}
-                    <td className="">
-                      <div className="flex items-center justify-end gap-2 whitespace-nowrap">
+                    <td className="text-right">
+                      <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                         {!history && row.claimable && !row.held && (
-                          <Button
-                            type="button"
+                          <RowAction
+                            label={t('claimAction')}
+                            icon={Hand}
+                            hint={t('claimHint')}
+                            busy={take.isPending && take.variables?.id === row.id && take.variables.gate === row.gate}
                             disabled={take.isPending}
-                            title={t('claimHint')}
                             onClick={() => take.mutate(row)}
                             aria-label={`${t('claimAction')}: ${row.name}`}
-                            variant="outline"
-                            className="border-border-subtle text-fg-muted hover:text-accent-text h-9 min-w-0 gap-1.5 rounded-lg px-2 text-[13px] shadow-none"
-                          >
-                            {take.isPending && take.variables?.id === row.id && take.variables.gate === row.gate
-                              ? <RefreshCw size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" />
-                              : <Hand size={14} aria-hidden="true" />}
-                            {t('claimAction')}
-                          </Button>
+                          />
                         )}
-                        <Link
+                        <RowAction
+                          label={t(actionKey)}
+                          icon={history ? FileCheck2 : actionKey === 'openReview' ? ClipboardCheck : Eye}
                           to={reviewPath(row)}
-                          aria-label={`${t(history ? 'viewDecision' : row.heldByMe && row.open ? 'openReview' : 'viewReview')}: ${row.name}`}
-                          className="text-accent-text! hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center justify-center gap-2 px-3 text-sm font-semibold no-underline transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
-                        >
-                          <span>{t(history ? 'viewDecision' : row.heldByMe && row.open ? 'openReview' : 'viewReview')}</span>
-                          <ArrowRight size={15} aria-hidden="true" />
-                        </Link>
+                          aria-label={`${t(actionKey)}: ${row.name}`}
+                        />
                       </div>
                     </td>
                   </tr>
@@ -346,7 +353,7 @@ function ReviewerQueue({ history, routeGate }: { history: boolean; routeGate: 'A
             </div>
           </>
         ) : (
-          <div className="rounded-surface border-border-subtle bg-paper border py-4">
+          <div className="rounded-2xl border-border-subtle bg-paper border py-4">
             <EmptyState
               appearance="accent"
               icon={

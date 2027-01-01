@@ -2,8 +2,8 @@ using Caps.Expert.Domain.Pricing;
 
 namespace Caps.Expert.Domain.Policies;
 
-/// <summary>Allowed range of one adjustable policy value.</summary>
-public sealed record PolicySettingRange(int Min, int Max);
+/// <summary>Allowed range of one adjustable policy value; Step &gt; 1 means the value must be a multiple of it.</summary>
+public sealed record PolicySettingRange(int Min, int Max, int Step = 1);
 
 /// <summary>
 /// Names of the policy values a System Admin can change at runtime (BR-E29). The names match the
@@ -68,8 +68,17 @@ public static class PolicySettingKeys
         [ReviewSlaDays] = new(1, 30),
         [FinalApprovalDays] = new(1, 30),
         // The outer limits of the price range are the technical bounds of ServiceOffering
-        [PricingMinFee] = new(ServiceOffering.TechnicalMinFee, ServiceOffering.TechnicalMaxFee),
-        [PricingMaxFee] = new(ServiceOffering.TechnicalMinFee, ServiceOffering.TechnicalMaxFee),
+        // and on the fee step, so the published bounds are prices an expert can actually set
+        [PricingMinFee] = new(
+            ServiceOffering.TechnicalMinFee,
+            ServiceOffering.TechnicalMaxFee,
+            (int)PricingPolicy.FeeStep
+        ),
+        [PricingMaxFee] = new(
+            ServiceOffering.TechnicalMinFee,
+            ServiceOffering.TechnicalMaxFee,
+            (int)PricingPolicy.FeeStep
+        ),
         [PlatformFeeNoticeDays] = new(20, 30),
         [PriceChangeWarningPercent] = new(10, 200),
         [NearThresholdExtraYears] = new(0, 10),
@@ -113,6 +122,8 @@ public static class PolicySettingKeys
             throw ExpertErrors.UnknownPolicySetting(key);
         if (value < range.Min || value > range.Max)
             throw ExpertErrors.PolicySettingOutOfRange(key, range.Min, range.Max);
+        if (value % range.Step != 0)
+            throw ExpertErrors.PolicySettingStep(key, range.Step);
     }
 
     /// <summary>Throws when the values in force after a change would put a range minimum above its maximum.</summary>

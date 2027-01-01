@@ -315,13 +315,13 @@ function HoldHistory({ holds }: { holds: IdentityHold[] }) {
         <ChevronDown
           size={16}
           aria-hidden
-          className={`ml-auto transition-transform duration-300 ease-out motion-reduce:transition-none ${expanded ? 'rotate-180' : ''}`}
+          className={`ml-auto motion-chevron ${expanded ? 'rotate-180' : ''}`}
         />
       </button>
       <div
         id={panelId}
         inert={!expanded}
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+        className={`grid motion-disclosure ${expanded ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
       >
         <ol className="min-h-0 min-w-0 overflow-hidden">
           {holds.map((hold) => (
@@ -532,7 +532,7 @@ export function IdentityHoldsDialog({
             {!initialRow && !action && (
               <button
                 type="button"
-                className="btn btn-ghost text-accent-text hover:bg-accent/10 max-sm:w-full"
+                className="btn btn-ghost text-accent-text action-hover max-sm:w-full"
                 onClick={() => {
                   change.reset()
                   setRow(null)

@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { usePagination } from '@/hooks/usePagination'
 import { useCallback, useId, useState } from 'react'
@@ -169,7 +170,7 @@ function Scenarios({
             {items.map((item) => (
               <tr
                 key={item.label}
-                className="hover:bg-sunken/30 transition-colors"
+                className="data-row"
               >
                 <th scope="row" className="px-3 py-4 text-left font-medium">
                   <span className="flex items-center gap-2">
@@ -328,7 +329,7 @@ function RuleFields<K extends string>({
         <button
           type="button"
           onClick={restore.onClick}
-          className="text-accent-text mt-2 text-sm font-semibold underline-offset-4 hover:underline"
+          className="text-accent-text mt-2 text-sm font-semibold action-compact"
         >
           {restore.label}
         </button>
@@ -660,7 +661,7 @@ export default function AdminPlatformFeesPage() {
       type="button"
       onClick={() => open(row, part)}
       aria-label={`${t(`admin:platformFees.editButtons.${part}`)} · ${row.serviceName}`}
-      className="text-accent-text hover:bg-accent-soft inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold"
+      className="text-accent-text action-hover inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold"
     >
       <Pencil size={14} aria-hidden="true" />
       {t(`admin:platformFees.editButtons.${part}`)}
@@ -1126,7 +1127,7 @@ export default function AdminPlatformFeesPage() {
                     <button
                       type="button"
                       onClick={() => setPercent(String(DEFAULT_PERCENT))}
-                      className="text-accent-text self-start text-sm font-semibold underline-offset-4 hover:underline"
+                      className="text-accent-text self-start text-sm font-semibold action-compact"
                     >
                       {t('admin:platformFees.useDefault', {
                         percent: DEFAULT_PERCENT,
@@ -1270,7 +1271,7 @@ export default function AdminPlatformFeesPage() {
                     className="text-accent-text"
                     aria-hidden="true"
                   />
-                  {t('admin:expertPolicy.reason')}
+                  <span>{t('admin:expertPolicy.reason')}<RequiredMark /></span>
                 </label>
                 <textarea
                   id="fee-reason"
@@ -1342,7 +1343,7 @@ export default function AdminPlatformFeesPage() {
                     </thead>
                     <tbody>
                       {SAMPLE_PRICES.map((price) => (
-                        <tr key={price} className="[&>td]:py-1">
+                        <tr key={price} className="data-row [&>td]:py-1">
                           <td className="num">{format.money(price)}</td>
                           <td className="num">
                             {`${format.money(netOf(price, editing.percent!))} → ${format.money(netOf(price, value))}`}

@@ -33,6 +33,23 @@ public sealed class ReviewQueueReader(ExpertDbContext db, IScreeningRepository s
         var source = Applications(statuses, search, scope);
         var ordered = scope.SortBy switch
         {
+            "status" => scope.SortDescending
+                ? source.OrderByDescending(x => x.Status)
+                : source.OrderBy(x => x.Status),
+            "claim" => scope.SortDescending
+                ? source.OrderByDescending(x =>
+                    x.ClaimedByUserId == null || (x.Status != WaitingForExpert && x.ClaimedAt <= expiredBefore)
+                        ? 0 : x.ClaimedByUserId == scope.ViewerUserId ? 2 : 1)
+                : source.OrderBy(x =>
+                    x.ClaimedByUserId == null || (x.Status != WaitingForExpert && x.ClaimedAt <= expiredBefore)
+                        ? 0 : x.ClaimedByUserId == scope.ViewerUserId ? 2 : 1),
+            "holder" => scope.SortDescending
+                ? source.OrderByDescending(x => x.Status == WaitingForExpert || x.ClaimedAt > expiredBefore
+                    ? db.KnownReviewers.Where(r => r.UserId == x.ClaimedByUserId).Select(r => r.Email).FirstOrDefault() ?? ""
+                    : "")
+                : source.OrderBy(x => x.Status == WaitingForExpert || x.ClaimedAt > expiredBefore
+                    ? db.KnownReviewers.Where(r => r.UserId == x.ClaimedByUserId).Select(r => r.Email).FirstOrDefault() ?? ""
+                    : ""),
             "name" => scope.SortDescending
                 ? source.OrderByDescending(x =>
                     EF.Functions.Collate(x.ExpertProfile.DisplayName ?? "", "C")
@@ -124,6 +141,23 @@ public sealed class ReviewQueueReader(ExpertDbContext db, IScreeningRepository s
         var source = Qualifications(statuses, search, matchingServiceCodes, scope);
         var ordered = scope.SortBy switch
         {
+            "status" => scope.SortDescending
+                ? source.OrderByDescending(x => x.Status)
+                : source.OrderBy(x => x.Status),
+            "claim" => scope.SortDescending
+                ? source.OrderByDescending(x =>
+                    x.ClaimedByUserId == null || (x.Status != WaitingForExpert && x.ClaimedAt <= expiredBefore)
+                        ? 0 : x.ClaimedByUserId == scope.ViewerUserId ? 2 : 1)
+                : source.OrderBy(x =>
+                    x.ClaimedByUserId == null || (x.Status != WaitingForExpert && x.ClaimedAt <= expiredBefore)
+                        ? 0 : x.ClaimedByUserId == scope.ViewerUserId ? 2 : 1),
+            "holder" => scope.SortDescending
+                ? source.OrderByDescending(x => x.Status == WaitingForExpert || x.ClaimedAt > expiredBefore
+                    ? db.KnownReviewers.Where(r => r.UserId == x.ClaimedByUserId).Select(r => r.Email).FirstOrDefault() ?? ""
+                    : "")
+                : source.OrderBy(x => x.Status == WaitingForExpert || x.ClaimedAt > expiredBefore
+                    ? db.KnownReviewers.Where(r => r.UserId == x.ClaimedByUserId).Select(r => r.Email).FirstOrDefault() ?? ""
+                    : ""),
             "name" => scope.SortDescending
                 ? source.OrderByDescending(x =>
                     EF.Functions.Collate(x.ExpertProfile.DisplayName ?? "", "C")

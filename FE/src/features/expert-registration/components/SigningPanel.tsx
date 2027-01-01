@@ -108,14 +108,14 @@ export function SigningPanel({ data }: { data: Agreement }) {
             })
           : t('signing.hint')}
       </p>
-      <div className="divide-border-subtle border-border-subtle divide-y overflow-hidden rounded-xl border">
+      <div className="divide-border-subtle border-border-subtle divide-y overflow-hidden rounded-2xl border">
         {(['contract', 'nda'] as const).map((k) => {
           const Icon = k === 'contract' ? FileText : ShieldCheck
           return (
             <button
               type="button"
               key={k}
-              className="hover:bg-accent-soft flex w-full items-center gap-3 p-4 text-left"
+              className="action-hover flex w-full items-center gap-3 p-4 text-left"
               onClick={() => setOpen(k)}
             >
               <Icon className="text-accent-text shrink-0" size={21} />

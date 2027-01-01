@@ -139,6 +139,9 @@
     "availabilityAction": "Lịch tiếp nhận"
   },
   "caseList": {
+    "contractData": "Tải dữ liệu hợp đồng",
+    "contractDataHint": "Mỗi hồ sơ bạn đã nhận là một dòng: điều khoản, các mốc ngày và số tiền được chia. File không có thông tin khách hàng.",
+    "contractDataFailed": "Không tải được dữ liệu hợp đồng. Vui lòng thử lại.",
     "actions": "Thao tác",
     "warning": "Cảnh báo",
     "code": "Mã hồ sơ",
@@ -1010,7 +1013,7 @@
       "excused": "Lý do được miễn: {{reason}}",
       "yourRequest": "Bạn đã xin miễn: {{text}}",
       "ask": "Xin miễn điểm vi phạm",
-      "reason": "Lý do (bắt buộc)",
+      "reason": "Lý do",
       "evidence": "Đính kèm giấy nhập viện, thông báo mất điện… nếu có. Mỗi vi phạm chỉ gửi đơn được một lần; đơn thiếu căn cứ có thể bị từ chối.",
       "send": "Gửi yêu cầu",
       "failed": "Chưa gửi được. Hãy thử lại.",

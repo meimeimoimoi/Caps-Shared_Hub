@@ -55,7 +55,7 @@ export function readQueueView(params: URLSearchParams) {
   }
   return {
     claim: claims.includes(claim) ? claim : 'MINE_OR_UNCLAIMED' as ClaimFilter,
-    sort: /^(queue|submittedAt|name):(asc|desc)$/.test(sort) ? sort : 'queue:asc',
+    sort: /^(queue|submittedAt|waiting|claim|status|name):(asc|desc)$/.test(sort) ? sort : 'queue:asc',
     page: positive('page', 1),
     pageSize: positive('size', 5),
   }

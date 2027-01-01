@@ -13,6 +13,7 @@
   "retry": "Thử lại",
   "queue": "Hồ sơ cần duyệt",
   "gate1": "Điều kiện tham gia",
+  "pendingWork": "{{label}} · {{count}} mục chờ xử lý",
   "gate2": "Năng lực chuyên môn",
   "history": "Lịch sử quyết định",
   "account": "Tài khoản",

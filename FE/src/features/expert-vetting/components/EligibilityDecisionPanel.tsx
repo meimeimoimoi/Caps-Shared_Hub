@@ -30,7 +30,7 @@ export function EligibilityDecisionPanel({ outcome, blockers, disabled, onConfir
   const ready = blockers.length === 0
 
   return (
-    <section aria-label={t('eligibility.outcomeLabel')} className="border-border bg-surface mt-3 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl border px-5 py-4">
+    <section aria-label={t('eligibility.outcomeLabel')} className="border-border bg-surface mt-3 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-2xl border px-5 py-4">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className={compact ? 'font-semibold text-text-strong' : 'text-text-muted'}>{t('eligibility.outcomeLabel')}</span>

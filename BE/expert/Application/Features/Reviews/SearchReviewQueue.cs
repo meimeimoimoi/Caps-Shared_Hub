@@ -68,6 +68,9 @@ public sealed class SearchReviewQueueHandler(
         var sortBy = query.SortBy?.ToLowerInvariant() switch
         {
             "name" when !query.ReviewerPreview => "name",
+            "status" => "status",
+            "claim" => "claim",
+            "holder" when !query.ReviewerPreview => "holder",
             "years" when !query.ReviewerPreview => "years",
             "submittedat" or "waiting" => "submittedAt",
             _ => "queue",
@@ -130,6 +133,9 @@ public sealed class SearchReviewQueueHandler(
         var ordered = scope.SortBy switch
         {
             "name" => Order(x => x.DisplayName ?? "", StringComparer.Ordinal),
+            "status" => Order(x => x.Status, StringComparer.Ordinal),
+            "claim" => Order(x => x.HeldByMe ? 2 : x.IsHeld ? 1 : 0),
+            "holder" => Order(x => x.ClaimedByEmail ?? "", StringComparer.Ordinal),
             "years" => Order(x => x.YearsExperience ?? 0),
             "submittedAt" => Order(x => x.SubmittedAt ?? DateTimeOffset.MinValue),
             _ => Order(x => x.PassedAt ?? x.SubmittedAt ?? DateTimeOffset.MinValue),

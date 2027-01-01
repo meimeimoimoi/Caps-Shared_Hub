@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -283,8 +284,9 @@ export function ExcuseDialog({
       }
     >
       <label className="mt-4 flex flex-col gap-2 text-sm font-semibold">
-        {t('experts.violations.reason')}
+        <span>{t('experts.violations.reason')}<RequiredMark /></span>
         <textarea
+          aria-required="true"
           rows={3}
           maxLength={1000}
           autoFocus

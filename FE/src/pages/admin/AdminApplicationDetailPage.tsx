@@ -299,7 +299,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
       )}
       <div className={embedded ? 'mt-2' : 'mt-5'}>
         <ClaimBar
-          className={embedded ? "bg-paper border-border-subtle rounded-xl border px-5 py-4" : undefined}
+          className={embedded ? "bg-paper border-border-subtle rounded-2xl border px-5 py-4" : undefined}
           current={claim.current}
           canClaim={claim.canClaim}
           claimable={detail.canDecide}
@@ -320,7 +320,7 @@ export default function AdminApplicationDetailPage({ embedded = false }: { embed
         {/* Reviewer panels follow page scrolling; the Admin panel retains its internal scrolling. */}
         {/* While assessing, the panel takes the editor's height and scrolls inside it. Once decided it shows
             everything at its own height and the result card beside it stretches to match, so nothing scrolls */}
-        <div className={cn('border-border bg-surface order-2 min-w-0 overflow-hidden rounded-lg border xl:flex xl:flex-col', embedded ? 'xl:order-2' : 'xl:order-1', !embedded && !decided && 'xl:h-0 xl:min-h-full')}>
+        <div className={cn('border-border bg-surface order-2 min-w-0 overflow-hidden rounded-2xl border xl:flex xl:flex-col', embedded ? 'xl:order-2' : 'xl:order-1', !embedded && !decided && 'xl:h-0 xl:min-h-full')}>
           <div
             role="tablist"
             aria-label={t('admin:detail.tabAria')}

@@ -1,4 +1,7 @@
-import { ArrowRight } from 'lucide-react'
+import { useTableSort } from '@/hooks/useTableSort'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { RowAction } from '@/components/ui/actions/row-action'
+import { ClipboardCheck } from 'lucide-react'
 import { Pagination } from '@/components/ui/navigation/pagination'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { useState } from 'react'
@@ -36,6 +39,11 @@ export default function ReviewerFieldChangesPage() {
   const rows = requests.data ?? []
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const sorted = useTableSort(rows, { expert: (row) => row.expertName ?? row.expertEmail })
+  const onExpertSort = (key: string) => {
+    sorted.onSort(key)
+    setPage(1)
+  }
   const currentPage = Math.min(page, Math.max(1, Math.ceil(rows.length / pageSize)))
   const start = (currentPage - 1) * pageSize
 
@@ -53,22 +61,22 @@ export default function ReviewerFieldChangesPage() {
           )
         }
       />
-      <section className="bg-paper border-border-subtle mt-6 rounded-xl border">
+      <section className="bg-paper border-border-subtle mt-6 rounded-2xl border">
         <div className="overflow-x-auto rounded-xl">
         <table className="w-full min-w-[760px] text-left text-[13px]">
           <thead className="bg-sunken text-fg-muted border-border-subtle border-b">
             <tr>
-              <th scope="col" className="px-4 py-3 font-semibold">{t('review.expert')}</th>
+              <SortableTh column="expert" sort={sorted.sort} onSort={onExpertSort} className="px-4 py-3 font-semibold">{t('review.expert')}</SortableTh>
               <th scope="col" className="px-4 py-3 font-semibold">{t('review.request')}</th>
               <th scope="col" className="px-4 py-3 font-semibold">{t('review.evidence')}</th>
               <th scope="col" className="px-4 py-3 text-right font-semibold">{t('review.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-border-subtle divide-y">
-            {rows.slice(start, start + pageSize).map((row) => {
+            {sorted.rows.slice(start, start + pageSize).map((row) => {
               const { request, previousRejection: previous } = row
               return (
-                <tr key={request.id} className="hover:bg-sunken/60 align-middle transition-colors [&>td]:py-4">
+                <tr key={request.id} className="data-row align-middle [&>td]:py-4">
                   <td className="px-4 py-3">
                     <p className="text-fg-strong font-semibold">{row.expertName ?? '—'}</p>
                     <p className="text-fg-muted text-xs">{row.expertEmail}</p>
@@ -116,14 +124,11 @@ export default function ReviewerFieldChangesPage() {
                     )}
                   </td>
                   <td className="px-4 py-3 text-right">
-                    <button
-                      type="button"
+                    <RowAction
+                      label={t('review.assess')}
+                      icon={ClipboardCheck}
                       onClick={() => setAssessing(row)}
-                      className="text-accent-text hover:bg-accent/10 rounded-control inline-flex min-h-11 items-center gap-2 px-3 text-sm font-semibold whitespace-nowrap transition-colors"
-                    >
-                      {t('review.assess')}
-                      <ArrowRight size={16} aria-hidden />
-                    </button>
+                    />
                   </td>
                 </tr>
               )

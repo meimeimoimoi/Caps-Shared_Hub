@@ -35,7 +35,7 @@ export function EvidenceList({ compact = false, directOpen = false, documents, o
         const Icon = isLink(d) ? Link2 : FileText
         const selected = selectedKey === key
         return (
-          <li key={key} className={cn('relative flex items-center gap-3 px-3 py-2.5', onSelect && 'hover:bg-surface-muted/60', selected && !compact && '!bg-surface-muted', compact && 'group rounded-lg transition-colors duration-150')}>
+          <li key={key} className={cn('relative flex items-center gap-3 px-3 py-2.5', onSelect && 'data-row', selected && !compact && '!bg-surface-muted', compact && 'group rounded-lg duration-150')}>
             {selected && !compact && <span aria-hidden="true" className="bg-text-strong absolute inset-y-0 left-0 w-0.5" />}
             <span aria-hidden="true" className="bg-surface-muted text-text-muted flex size-8 shrink-0 items-center justify-center rounded-md">
               <Icon size={15} />
@@ -46,7 +46,7 @@ export function EvidenceList({ compact = false, directOpen = false, documents, o
                   {d.name}
                 </button>
               ) : directOpen && onOpen && (d.evidenceId || isLink(d)) ? (
-                <button type="button" onClick={() => onOpen(d)} title={d.name} className="text-accent-text focus-visible:outline-accent block max-w-full truncate rounded-sm text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2">{d.name}</button>
+                <button type="button" onClick={() => onOpen(d)} title={d.name} className="text-accent-text focus-visible:outline-accent block max-w-full truncate rounded-sm text-left text-sm font-medium action-compact focus-visible:outline-2">{d.name}</button>
               ) : (
                 <p className="text-text-strong truncate text-sm font-medium" title={d.name}>{d.name}</p>
               )}

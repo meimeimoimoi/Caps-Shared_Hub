@@ -9,7 +9,7 @@ export function ServiceNextSteps({ serviceCode }: { serviceCode: string }) {
   const context = useExpertContext()
 
   return (
-    <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
+    <section className="mt-6 rounded-2xl border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
       <div className="flex items-center gap-1.5">
         <h2 className="font-semibold text-[var(--ep-ink)]">{t('qualifications.nextSteps.title')}</h2>
         <HelpTip label={t('qualifications.nextSteps.title')}>{t('qualifications.nextSteps.help')}</HelpTip>

@@ -28,7 +28,7 @@ interface UploadedFileRowProps {
 }
 
 export const uploadedListClass =
-  '@container !m-0 list-none divide-y divide-(--ui-border) rounded-xl border border-(--ui-border) bg-(--ui-surface) !p-0'
+  '@container !m-0 list-none divide-y divide-(--ui-border) rounded-2xl border border-(--ui-border) bg-(--ui-surface) !p-0'
 
 export function UploadedFileRow({
   name,

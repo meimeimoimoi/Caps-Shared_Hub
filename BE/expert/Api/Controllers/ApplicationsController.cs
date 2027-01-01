@@ -133,7 +133,7 @@ public sealed class ApplicationsController(ICurrentUser currentUser) : Controlle
     /// </remarks>
     /// <response code="200">The submitted application.</response>
     /// <response code="400">APPLICATION_INCOMPLETE (missing items listed in the message) or DECLARATION_REQUIRED.</response>
-    /// <response code="403">EMAIL_NOT_VERIFIED.</response>
+    /// <response code="403">EMAIL_NOT_VERIFIED, or DISPUTE_ADMIN_CANNOT_TAKE_PART: the caller settles disputes.</response>
     /// <response code="404">APPLICATION_NOT_FOUND.</response>
     /// <response code="409">APPLICATION_LOCKED, or MATERIAL_CHANGE_REQUIRED (failed criteria listed in the message).</response>
     [HttpPost("submit")]
@@ -143,6 +143,10 @@ public sealed class ApplicationsController(ICurrentUser currentUser) : Controlle
         CancellationToken ct
     )
     {
+        if (User.HasClaim("permission", nameof(Permission.DisputeResolve)))
+        {
+            throw ExpertErrors.DisputeAdminCannotTakePart();
+        }
         var command = (r ?? new SubmitExpertApplicationRequest(null, null)).ToCommand(Applicant);
         var application = await handler.HandleAsync(command, ct);
         return Result(application);

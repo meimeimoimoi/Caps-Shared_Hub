@@ -261,7 +261,7 @@ public static class ExpertDecisionEmailTemplate
     // Same code as the workflow service sets when an expert hands a case back within 2 hours of accepting
     private const string ExpertReturned = "EXPERT_RETURNED";
 
-    // Same code as the workflow service sets when an admin ends the case of a locked expert
+    // Same code as the workflow service sets when it closes the open cases of a locked expert
     private const string ExpertLocked = "EXPERT_LOCKED";
 
     // Same code as the workflow service sets when an admin took back the field the case needs
@@ -287,7 +287,7 @@ public static class ExpertDecisionEmailTemplate
             "EXPERT_DECLINED" when note == ExpertLocked => new(
                 $"Hồ sơ của bạn đã được đóng và hoàn phí – {Brand}",
                 "Chuyên gia không thể tiếp tục hồ sơ",
-                "Quản trị hệ thống đã đóng hồ sơ này vì chuyên gia không còn tiếp tục làm việc trên hệ thống. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền; bạn có thể chọn chuyên gia khác.",
+                "Tài khoản của chuyên gia đã bị khóa nên hồ sơ này đã đóng. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền; bạn có thể chọn chuyên gia khác. Lưu ý: bạn vẫn phải tự nộp tờ khai đúng hạn với cơ quan thuế. Nếu chuyên gia đã nhận hồ sơ và việc dừng giữa chừng gây thiệt hại cho bạn, bạn có thể gửi yêu cầu bồi thường ở trang hồ sơ.",
                 "Xem hồ sơ"
             ),
             // A waiting request the system closed, or a running case the client chose to stop
@@ -307,6 +307,19 @@ public static class ExpertDecisionEmailTemplate
                 $"Chuyên gia chưa nhận hồ sơ của bạn – {Brand}",
                 "Chuyên gia chưa nhận hồ sơ",
                 "Chuyên gia không thể nhận hồ sơ này. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền; bạn có thể chọn chuyên gia khác.",
+                "Xem hồ sơ"
+            ),
+            // Unpaid bookings the expert can no longer take: no money moved, a late payment is refunded on arrival
+            "CANCELLED_UNPAID" when note == ExpertLocked => new(
+                $"Yêu cầu rà soát của bạn đã bị hủy – {Brand}",
+                "Chuyên gia không thể nhận hồ sơ",
+                "Tài khoản của chuyên gia đã bị khóa nên yêu cầu chưa thanh toán này đã được hủy. Bạn chưa bị thu tiền; nếu bạn đã chuyển khoản sau thời điểm hủy, khoản tiền đó sẽ được hoàn lại. Bạn có thể chọn chuyên gia khác.",
+                "Xem hồ sơ"
+            ),
+            "CANCELLED_UNPAID" when note == FieldRevoked => new(
+                $"Yêu cầu rà soát của bạn đã bị hủy – {Brand}",
+                "Chuyên gia không còn lĩnh vực hồ sơ này cần",
+                "Chuyên gia không còn lĩnh vực mà loại hồ sơ này cần nên yêu cầu chưa thanh toán này đã được hủy. Bạn chưa bị thu tiền; nếu bạn đã chuyển khoản sau thời điểm hủy, khoản tiền đó sẽ được hoàn lại. Bạn có thể chọn chuyên gia khác.",
                 "Xem hồ sơ"
             ),
             "EXPERT_TIMEOUT" => new(
@@ -360,7 +373,7 @@ public static class ExpertDecisionEmailTemplate
             "CLAIM_NEGOTIATING" => new(
                 $"Bắt đầu thương lượng bồi thường – {Brand}",
                 "Hai bên bắt đầu thương lượng",
-                "Chuyên gia đã trả lời, hoặc đã hết hạn trả lời; xem trong hồ sơ. Hai bên có 30 ngày để thương lượng; nếu không thỏa thuận được, bạn có thể chọn hòa giải hoặc khởi kiện.",
+                "Chuyên gia đã trả lời, hoặc đã hết hạn trả lời; xem trong hồ sơ. Hai bên có 30 ngày để thương lượng; nếu không thỏa thuận được, bạn có thể chọn hòa giải hoặc khởi kiện. Thương lượng trên Shared Hub không làm dừng thời hiệu khởi kiện (2 năm theo Luật Thương mại hoặc 3 năm theo Bộ luật Dân sự); nếu định khởi kiện, đừng chờ hết thời gian thương lượng.",
                 "Xem hồ sơ"
             ),
             "CLAIM_CLOSED" => new(
@@ -384,8 +397,8 @@ public static class ExpertDecisionEmailTemplate
     }
 
     /// <summary>
-    /// Tells the expert to answer a fix request or a dispute within one working day, or that a missed delivery ended
-    /// the case. The client's words stay in the case, out of the email.
+    /// Tells the expert to answer a fix request or a dispute within one working day, that a missed delivery ended
+    /// the case, or that a compensation claim moved on. The client's words stay in the case, out of the email.
     /// </summary>
     public static Content BuildForExpert(ReviewCaseStatusChangedEvent m, string email, string link)
     {
@@ -401,6 +414,24 @@ public static class ExpertDecisionEmailTemplate
                 $"Hồ sơ kết thúc vì không giao kết quả – {Brand}",
                 "Hồ sơ đã kết thúc vì không có kết quả",
                 "Hệ thống ghi nhận bạn không giao kết quả trong thời hạn, nên phí được hoàn cho khách hàng và bạn bị cộng điểm vi phạm.",
+                "Xem hồ sơ"
+            ),
+            { ToStatus: "CLAIM_ACCEPTED" } => new Copy(
+                $"Khách hàng yêu cầu bồi thường thiệt hại – {Brand}",
+                "Có yêu cầu bồi thường cho hồ sơ bạn đã rà soát",
+                "Khách hàng yêu cầu bồi thường thiệt hại liên quan đến hồ sơ bạn đã rà soát, và quản trị hệ thống đã kiểm tra giấy tờ kèm theo. Bạn có 5 ngày làm việc để trả lời trong hồ sơ; hạn chính xác ghi trong hồ sơ. Không trả lời không có nghĩa là bạn thừa nhận, nhưng hai bên vẫn chuyển sang thương lượng khi hết hạn.",
+                "Trả lời yêu cầu"
+            ),
+            { ToStatus: "CLAIM_NEGOTIATING" } => new Copy(
+                $"Bắt đầu thương lượng bồi thường – {Brand}",
+                "Hai bên bắt đầu thương lượng",
+                "Yêu cầu bồi thường đã chuyển sang thương lượng. Hai bên có 30 ngày để thương lượng; nếu không thỏa thuận được, khách hàng có thể chọn hòa giải hoặc khởi kiện. Quản trị hệ thống không quyết định ai đúng ai sai trong bước này.",
+                "Xem hồ sơ"
+            ),
+            { ToStatus: "CLAIM_CLOSED" } => new Copy(
+                $"Yêu cầu bồi thường đã kết thúc trên hệ thống – {Brand}",
+                "Đã ghi nhận kết quả thương lượng",
+                "Quản trị hệ thống đã ghi nhận kết quả thương lượng bồi thường. Chi tiết ở trong hồ sơ.",
                 "Xem hồ sơ"
             ),
             { FromStatus: "AWAITING_FIX" } => new Copy(
@@ -438,12 +469,27 @@ public static class ExpertDecisionEmailTemplate
     /// <summary>Tells the operations inbox a new compensation claim waits for its papers to be checked.</summary>
     public static Content BuildClaimAlert(ReviewCaseStatusChangedEvent m, string email, string link)
     {
-        var copy = new Copy(
-            $"Có yêu cầu bồi thường mới – {Brand}",
-            "Có yêu cầu bồi thường mới",
-            "Một khách hàng yêu cầu bồi thường thiệt hại. Vui lòng kiểm tra văn bản của cơ quan thuế trước khi báo cho chuyên gia.",
-            "Mở yêu cầu"
-        );
+        var copy = m.ToStatus switch
+        {
+            "CLAIM_CHECK_DUE" => new Copy(
+                $"Yêu cầu bồi thường quá hạn kiểm tra – {Brand}",
+                "Yêu cầu bồi thường chưa được kiểm tra",
+                "Đã hết 2 ngày làm việc để kiểm tra văn bản của cơ quan thuế mà yêu cầu bồi thường này chưa được xử lý. Vui lòng kiểm tra và báo cho chuyên gia hoặc từ chối.",
+                "Mở yêu cầu"
+            ),
+            "CLAIM_NEGOTIATION_ENDED" => new Copy(
+                $"Hết 30 ngày thương lượng bồi thường – {Brand}",
+                "Hết thời hạn thương lượng",
+                "Đã hết 30 ngày để hai bên thương lượng yêu cầu bồi thường này. Vui lòng ghi nhận kết quả: hai bên đã thỏa thuận hay không. Hệ thống không tự đóng và không chuyển tiền.",
+                "Mở yêu cầu"
+            ),
+            _ => new Copy(
+                $"Có yêu cầu bồi thường mới – {Brand}",
+                "Có yêu cầu bồi thường mới",
+                "Một khách hàng yêu cầu bồi thường thiệt hại. Vui lòng kiểm tra văn bản của cơ quan thuế trước khi báo cho chuyên gia.",
+                "Mở yêu cầu"
+            ),
+        };
         return Render(copy, "Quản trị viên", email, m.OccurredAt, link, []);
     }
 

@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -259,7 +260,7 @@ export function EligibilityReview({
   return (
     <section
       aria-labelledby="eligibility-title"
-      className="border-border bg-surface overflow-hidden rounded-xl border xl:flex xl:flex-1 xl:flex-col"
+      className="border-border bg-surface overflow-hidden rounded-2xl border xl:flex xl:flex-1 xl:flex-col"
     >
       <header className="border-border border-b px-5 py-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -416,7 +417,7 @@ export function EligibilityReview({
               onClick={() =>
                 setContested((codes) => [...codes, assessment.code])
               }
-              className="text-text-muted hover:text-text-strong mt-2 min-h-11 rounded-md px-1 text-sm underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
+              className="text-text-muted mt-2 min-h-11 rounded-md px-1 text-sm action-compact focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
             >
               {t('eligibility.declarations.contest')}
             </button>
@@ -436,7 +437,7 @@ export function EligibilityReview({
               type="button"
               disabled={disabled}
               onClick={keepDeclarationPass}
-              className="text-text-strong hover:bg-accent-soft min-h-11 rounded-md px-2 font-medium focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
+              className="text-text-strong action-hover min-h-11 rounded-md px-2 font-medium focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
             >
               {t('eligibility.declarations.keep')}
             </button>
@@ -534,6 +535,7 @@ export function EligibilityReview({
                 {required
                   ? t('eligibility.noteRequired')
                   : t('eligibility.noteOptional')}
+                {required && <RequiredMark />}
               </label>
               <HelpTip
                 label={
@@ -582,7 +584,7 @@ export function EligibilityReview({
                   <button
                     type="button"
                     onClick={() => onRestoreNote?.(assessment.code)}
-                    className="text-text-strong min-h-8 rounded-sm font-medium underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)]"
+                    className="text-text-strong min-h-8 rounded-sm font-medium action-compact focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)]"
                   >
                     {t('eligibility.restoreNote')}
                   </button>
@@ -607,7 +609,7 @@ export function EligibilityReview({
             type="button"
             disabled={disabled}
             onClick={() => moveTo(nextIncomplete.code)}
-            className="text-text-strong hover:bg-accent-soft flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
+            className="text-text-strong action-hover flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-[var(--ui-border-strong)] disabled:opacity-40"
           >
             {t('reviewWorkspace.nextIncomplete')}
             <ArrowRight size={16} aria-hidden="true" />

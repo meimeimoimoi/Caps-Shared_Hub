@@ -186,7 +186,7 @@ export function CompetencyEvidenceStep({
   )
 
   return (
-    <section className="mt-6 overflow-hidden rounded-xl border border-border-subtle bg-paper">
+    <section className="mt-6 overflow-hidden rounded-2xl border border-border-subtle bg-paper">
       <div className="flex flex-wrap items-center gap-1.5 border-b border-[var(--ep-border)] px-5 py-4">
         <h2 className="font-semibold text-[var(--ep-ink)]">{t('qualifications.evidence.title')}</h2>
         <HelpTip label={t('qualifications.evidence.title')}>{t('qualifications.evidence.help')} {t('qualifications.evidence.mask')}</HelpTip>

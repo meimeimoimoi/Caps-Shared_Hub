@@ -96,7 +96,7 @@ export function RegistrationSummary({
       return (
         <button
           type="button"
-          className="expert-summary-edit"
+          className="expert-summary-edit action-hover"
           aria-expanded={open}
           onClick={() => setEditing(open ? null : inlineSection)}
           aria-label={t(open ? 'actions.doneSection' : 'actions.editSection', {
@@ -116,7 +116,7 @@ export function RegistrationSummary({
       onEditStep && (
         <button
           type="button"
-          className="expert-summary-edit"
+          className="expert-summary-edit action-hover"
           onClick={() => onEditStep(target)}
           aria-label={t('actions.editSection', { section })}
         >

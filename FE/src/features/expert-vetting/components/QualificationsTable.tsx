@@ -1,9 +1,10 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import type { TableSort } from '@/lib/table-sort'
 import type { ReactNode } from 'react'
-import { ArrowRight } from 'lucide-react'
+
 import { StatusBadge } from '@/components/ui/display/status-badge'
-import { Link, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { Paged } from '@/lib/utils'
 import { TablePager } from '@/components/ui/navigation/table-pager'
@@ -160,7 +161,7 @@ export function QualificationsTable({
                   }}
                   className={
                     streamlined
-                      ? 'border-border-subtle bg-paper hover:bg-sunken/60 focus-visible:outline-accent cursor-pointer border-t [&>td]:px-4 [&>td]:py-5'
+                      ? 'border-border-subtle bg-paper data-row focus-visible:outline-accent cursor-pointer border-t [&>td]:px-4 [&>td]:py-5'
                       : `border-border-subtle border-t [&>td]:px-4 [&>td]:py-2 ${q.finalApprovalOverdue ? 'bg-danger/5' : ''}`
                   }
                 >
@@ -224,23 +225,14 @@ export function QualificationsTable({
                       </div>
                     )}
                   </td>
-                  <td className={streamlined ? 'bg-paper sticky right-0 text-right' : 'text-right'}>
-                    <Link
+                  <td className={streamlined ? 'bg-inherit sticky right-0 text-right' : 'text-right'}>
+                    <RowAction
+                      label={t('applicationsTable.view')}
                       to={`${linkBase}/${q.id}`}
                       aria-label={t('applicationsTable.viewLabel', {
                         name: q.name,
                       })}
-                      className={
-                        streamlined
-                          ? 'text-accent-text inline-flex min-h-11 items-center justify-end gap-2 font-semibold whitespace-nowrap no-underline'
-                          : 'btn btn-press btn-secondary no-underline'
-                      }
-                    >
-                      {t('applicationsTable.view')}
-                      {streamlined && (
-                        <ArrowRight size={17} aria-hidden="true" />
-                      )}
-                    </Link>
+                    />
                   </td>
                 </tr>
               )

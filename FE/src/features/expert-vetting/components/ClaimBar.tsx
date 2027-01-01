@@ -55,7 +55,7 @@ export function ClaimBar({
 
   if (!current) {
     return (
-      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-lg border px-4 py-3', className)}>
+      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3', className)}>
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-surface-muted text-text-muted"><Hand size={17} aria-hidden="true" /></span>
         <div className="text-text-strong flex min-w-0 flex-1 items-center gap-1.5 text-sm font-medium">
           {t('claim.free')}
@@ -72,7 +72,7 @@ export function ClaimBar({
 
   if (current.heldByMe) {
     return (
-      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-4 rounded-xl border px-4 py-3', className)}>
+      <div className={cn('border-border bg-surface flex flex-wrap items-center gap-4 rounded-2xl border px-4 py-3', className)}>
         <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-accent-soft text-accent-text"><UserRound size={17} aria-hidden="true" /></span>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-sm font-semibold text-text-strong">{t('claim.mine')}{help}</div>
@@ -136,7 +136,7 @@ export function ClaimBar({
   }
 
   return (
-    <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-xl border px-4 py-3', className)}>
+    <div className={cn('border-border bg-surface flex flex-wrap items-center gap-3 rounded-2xl border px-4 py-3', className)}>
       <LockKeyhole size={16} aria-hidden="true" className="text-text-muted shrink-0" />
       <div className="min-w-0 flex-1">
         <div className="text-text-strong flex flex-wrap items-center gap-1.5 text-sm font-medium">{t('claim.heldBy', { holder: current.holderEmail ?? t('claim.someone') })}{help}</div>

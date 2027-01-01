@@ -45,7 +45,7 @@
   padding: 28px;
   background: var(--ep-surface);
   border: 1px solid var(--ep-line);
-  border-radius: 12px;
+  border-radius: var(--radius-2xl);
 }
 .epr-section-title {
   display: flex;

@@ -1,3 +1,4 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '@/lib/pagination'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
@@ -61,8 +62,6 @@ const GATES = {
 } as const
 type GateFilter = keyof typeof GATES
 const CLAIMS = ['ALL', 'UNCLAIMED'] as const
-const rowActionClass =
-  'inline-flex h-10 min-w-10 items-center justify-center gap-2 rounded-lg px-2.5 text-sm font-semibold whitespace-nowrap transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 @5xl:h-9 @5xl:px-3'
 
 const REASSIGN_ERRORS = [
   'CLAIM_REASSIGN_REASON_REQUIRED',
@@ -230,7 +229,7 @@ export default function AdminReviewAssignmentsPage() {
             onClick={clearFilters}
             aria-label={t('admin:listUi.clear')}
             title={t('admin:listUi.clear')}
-            className="text-fg-muted hover:text-accent-text hover:bg-accent-soft grid size-11 shrink-0 place-items-center rounded-lg"
+            className="text-fg-muted action-hover grid size-11 shrink-0 place-items-center rounded-lg"
           >
             <FilterX size={19} aria-hidden="true" />
           </button>
@@ -277,15 +276,11 @@ export default function AdminReviewAssignmentsPage() {
               >
                 {t('admin:assignments.columns.submitted')}
               </SortableTh>
-              <th scope="col" className="px-4 py-3 font-semibold">
-                {t('admin:assignments.columns.status')}
-              </th>
-              <th scope="col" className="px-4 py-3 font-semibold">
-                {t('admin:assignments.columns.holder')}
-              </th>
+              <SortableTh column="status" {...sorting} className="px-4 py-3 font-semibold">{t('admin:assignments.columns.status')}</SortableTh>
+              <SortableTh column="holder" {...sorting} className="px-4 py-3 font-semibold">{t('admin:assignments.columns.holder')}</SortableTh>
               <th
                 scope="col"
-                className="bg-sunken sticky right-0 w-px px-4 py-3 text-center font-semibold"
+                className="bg-sunken sticky right-0 w-px px-4 py-3 text-right font-semibold"
               >
                 {t('admin:assignments.columns.actions')}
               </th>
@@ -316,7 +311,7 @@ export default function AdminReviewAssignmentsPage() {
                   if (window.getSelection()?.toString()) return
                   setTarget(row)
                 }}
-                className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 group cursor-pointer border-b transition-colors last:border-b-0 [&>td]:py-4"
+                className="border-border-subtle bg-paper data-row focus-within:bg-row-hover group cursor-pointer border-b last:border-b-0 [&>td]:py-4"
               >
                 <td className="text-fg-strong px-4 py-3 font-semibold">
                   <button
@@ -375,36 +370,24 @@ export default function AdminReviewAssignmentsPage() {
                     </span>
                   )}
                 </td>
-                <td className="bg-paper sticky right-0 px-4 py-3 text-right transition-colors group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
-                  <div className="flex items-center justify-center gap-2">
+                <td className="bg-inherit sticky right-0 px-4 py-3 text-right">
+                  <div className="flex items-center justify-end gap-1">
                     {row.gate === 'GATE_1' && (
-                      <button
-                        type="button"
-                        className={`${rowActionClass} bg-sunken text-fg hover:bg-desk-2`}
+                      <RowAction
+                        label={t('admin:identityHolds.manage')}
+                        icon={IdCard}
                         disabled={list.isPlaceholderData}
                         onClick={() => setHoldTarget(row)}
                         aria-label={`${t('admin:identityHolds.manage')} · ${name(row)}`}
-                        title={t('admin:identityHolds.manage')}
-                      >
-                        <IdCard size={17} aria-hidden="true" />
-                        <span className="hidden @5xl:inline">
-                          {t('admin:identityHolds.manage')}
-                        </span>
-                      </button>
+                      />
                     )}
-                    <button
-                      type="button"
+                    <RowAction
+                      label={t('admin:assignments.reassign')}
+                      icon={UserRoundCog}
                       onClick={() => setTarget(row)}
                       aria-label={`${t('admin:assignments.reassign')}: ${name(row)}`}
-                      title={t('admin:assignments.reassign')}
                       disabled={list.isPlaceholderData}
-                      className={`${rowActionClass} bg-accent-soft text-accent-text hover:bg-accent/15`}
-                    >
-                      <UserRoundCog size={17} aria-hidden="true" />
-                      <span className="hidden @5xl:inline">
-                        {t('admin:assignments.reassign')}
-                      </span>
-                    </button>
+                    />
                   </div>
                 </td>
               </tr>

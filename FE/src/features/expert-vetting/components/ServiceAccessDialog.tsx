@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -95,10 +96,11 @@ export function ServiceAccessDialog({
       }
     >
       <label className="mt-4 flex flex-col gap-2 text-sm font-semibold">
-        {suspend
+        <span>{suspend
           ? t('serviceAccess.noteRequired')
-          : t('serviceAccess.reinstateNoteRequired')}
+          : t('serviceAccess.reinstateNoteRequired')}<RequiredMark /></span>
         <textarea
+          aria-required="true"
           rows={3}
           maxLength={2000}
           autoFocus

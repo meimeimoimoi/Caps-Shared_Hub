@@ -51,6 +51,7 @@ const SAVE_ERRORS = [
   'POLICY_EXPECTED_VALUE_REQUIRED',
   'POLICY_CHANGED',
   'POLICY_RANGE_INVERTED',
+  'POLICY_SETTING_STEP',
 ] as const
 type SaveError = (typeof SAVE_ERRORS)[number]
 const isSaveError = (code?: string): code is SaveError =>
@@ -293,7 +294,7 @@ export default function AdminExpertPolicyPage() {
       <div
         className={cn(
           'rounded-control bg-paper flex h-11 shrink-0 items-center border transition-colors',
-          'focus-within:border-accent focus-within:ring-accent-soft focus-within:ring-2',
+          'compound-field focus-within:border-accent focus-within:ring-accent-soft focus-within:ring-2',
           bad
             ? 'border-danger'
             : isDirty(s)
@@ -361,7 +362,7 @@ export default function AdminExpertPolicyPage() {
         }
         className={cn(
           chip,
-          'bg-accent-soft text-accent-text hover:bg-accent hover:text-paper transition-colors'
+          'bg-accent-soft text-accent-text action-hover transition-colors'
         )}
       >
         <RotateCcw size={13} aria-hidden="true" />
@@ -379,8 +380,8 @@ export default function AdminExpertPolicyPage() {
 
   const rowClass = (dirty: boolean) =>
     cn(
-      'align-middle transition-colors hover:bg-sunken/40 [&>td]:px-5 [&>td]:py-3',
-      dirty && 'bg-accent-soft/40'
+      'align-middle [&>td]:px-5 [&>td]:py-3',
+      dirty ? 'bg-accent-soft/40' : 'data-row'
     )
 
   const renderRow = (row: Row) => {
@@ -662,7 +663,7 @@ export default function AdminExpertPolicyPage() {
                     {historyPaged.rows.map((c) => (
                       <tr
                         key={c.id}
-                        className="align-top [&>td]:px-5 [&>td]:py-3"
+                        className="data-row align-top [&>td]:px-5 [&>td]:py-3"
                       >
                         <td className="num text-fg-muted whitespace-nowrap">
                           {formatDateTime(c.changedAt)}
@@ -713,11 +714,22 @@ export default function AdminExpertPolicyPage() {
                   </tbody>
                 </table>
               ) : history.isLoading ? (
-                <p role="status" className="text-fg-muted px-5 py-8 text-center text-sm">{t('common:loading')}</p>
+                <p
+                  role="status"
+                  className="text-fg-muted px-5 py-8 text-center text-sm"
+                >
+                  {t('common:loading')}
+                </p>
               ) : history.error ? (
-                <EmptyState tone="error" title={t('common:states.loadFailed')} />
+                <EmptyState
+                  tone="error"
+                  title={t('common:states.loadFailed')}
+                />
               ) : (
-                <EmptyState appearance="accent" title={t('admin:expertPolicy.history.empty')} />
+                <EmptyState
+                  appearance="accent"
+                  title={t('admin:expertPolicy.history.empty')}
+                />
               )}
             </div>
             {!history.isLoading && !history.error && historyPaged.total > 0 && (
@@ -781,7 +793,7 @@ export default function AdminExpertPolicyPage() {
               </thead>
               <tbody className="divide-border-subtle divide-y">
                 {changed.map((s) => (
-                  <tr key={s.key} className="[&>td]:px-4 [&>td]:py-2.5">
+                  <tr key={s.key} className="data-row [&>td]:px-4 [&>td]:py-2.5">
                     <td className="text-fg-strong">{label(s.key)}</td>
                     <td className="text-right">
                       <span
@@ -810,6 +822,7 @@ export default function AdminExpertPolicyPage() {
             className="mt-5 !mb-0"
             htmlFor="policy-change-reason"
             label={t('admin:expertPolicy.reason')}
+            required
             help={t('admin:expertPolicy.reasonMin', {
               count: MIN_REASON_LENGTH,
             })}

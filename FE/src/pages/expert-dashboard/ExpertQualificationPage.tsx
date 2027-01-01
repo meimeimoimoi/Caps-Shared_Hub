@@ -168,7 +168,7 @@ export default function ExpertQualificationPage() {
       />
 
       <RegistrationJourney phase={registrationPhase('ELIGIBLE', data.status)} qualificationId={data.id} attention={data.status === 'NEED_MORE_INFORMATION' ? 'supplement' : data.status === 'FAIL' ? 'failed' : data.status === 'SUSPENDED' ? 'suspended' : undefined} />
-      <div className="mb-4"><Link to="/expert/application" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-text hover:underline">{registrationT('journey.overview')}</Link></div>
+      <div className="mb-4"><Link to="/expert/application" className="inline-flex min-h-11 items-center text-sm font-semibold text-accent-text action-compact">{registrationT('journey.overview')}</Link></div>
 
       {message && (
         <p
@@ -179,7 +179,7 @@ export default function ExpertQualificationPage() {
         </p>
       )}
 
-      {preparing && <section className="rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
+      {preparing && <section className="rounded-2xl border border-border-subtle bg-paper p-5 sm:p-6">
         <div className="mb-5 flex items-center gap-2"><h2 className="font-semibold">{t('qualificationFlow.howTo')}</h2><HelpTip label={t('qualificationFlow.howTo')}>{t('qualificationFlow.minimum')}</HelpTip></div>
         <ol className="grid gap-0 md:grid-cols-3">
           {(['choose', 'attach', 'send'] as const).map((step, index) => <li key={step} aria-current={index === preparationStep ? 'step' : undefined} className="relative flex min-w-0 items-start gap-3 pb-6 last:pb-0 md:flex-col md:items-center md:px-3 md:pb-0 md:text-center">
@@ -187,12 +187,12 @@ export default function ExpertQualificationPage() {
             <button type="button" onClick={() => goToPreparationStep(index)} aria-label={t(`qualificationFlow.steps.${step}`)} className={`relative z-[1] grid size-9 shrink-0 place-items-center rounded-full text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent ${index < preparationStep ? 'bg-success text-white' : index === preparationStep ? 'bg-accent text-on-accent ring-4 ring-accent-soft' : 'border border-border-subtle bg-paper text-fg-muted hover:border-accent'}`}>
               {index < preparationStep ? <Check size={18} aria-hidden="true" /> : index + 1}
             </button>
-            <div className="flex items-center gap-2 pt-2 md:pt-3"><button type="button" onClick={() => goToPreparationStep(index)} className={`text-sm underline-offset-4 hover:underline ${index === preparationStep ? 'font-semibold text-accent-text' : index < preparationStep ? 'font-medium text-fg-strong' : 'text-fg-muted'}`}>{t(`qualificationFlow.steps.${step}`)}</button><HelpTip label={t(`qualificationFlow.steps.${step}`)}>{t(`qualificationFlow.guide.${step}`)}</HelpTip></div>
+            <div className="flex items-center gap-2 pt-2 md:pt-3"><button type="button" onClick={() => goToPreparationStep(index)} className={`text-sm action-inline ${index === preparationStep ? 'font-semibold text-accent-text' : index < preparationStep ? 'font-medium text-fg-strong' : 'text-fg-muted'}`}>{t(`qualificationFlow.steps.${step}`)}</button><HelpTip label={t(`qualificationFlow.steps.${step}`)}>{t(`qualificationFlow.guide.${step}`)}</HelpTip></div>
           </li>)}
         </ol>
       </section>}
 
-      {!preparing && <section className="mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
+      {!preparing && <section className="mt-6 rounded-2xl border border-border-subtle bg-paper p-5 sm:p-6">
         <div className="flex items-center gap-2">
           <h2 className="font-semibold text-fg-strong">{display.qualification(data.status)}</h2>
           <HelpTip label={t('qualifications.statusTitle')}>{data.awaitsNewEvidence ? t('qualifications.newEvidenceRequired') : t(`qualifications.statusHelp.${data.status}`)}</HelpTip>
@@ -274,7 +274,7 @@ export default function ExpertQualificationPage() {
           }}
         />
       ) : (
-        <section className="mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
+        <section className="mt-6 rounded-2xl border border-border-subtle bg-paper p-5 sm:p-6">
           <div className="flex items-center gap-1.5">
             <h2 className="font-semibold text-[var(--ep-ink)]">
               {t('qualificationReview.evidenceTitle')}
@@ -309,7 +309,7 @@ export default function ExpertQualificationPage() {
       )}
 
       {needsInfo && (
-        <section className="mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
+        <section className="mt-6 rounded-2xl border border-border-subtle bg-paper p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold text-[var(--ep-ink)]">
               {t('qualifications.supplementTitle')}
@@ -357,7 +357,7 @@ export default function ExpertQualificationPage() {
       )}
 
       {history.length > 0 && (
-      <details className="motion-details mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6">
+      <details className="motion-details mt-6 rounded-2xl border border-border-subtle bg-paper p-5 sm:p-6">
         <summary className="cursor-pointer font-semibold text-fg-strong">
           {t('qualifications.historyTitle')}
         </summary>

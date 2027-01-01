@@ -21,7 +21,7 @@ export function ReviewPreviewPanel({
   const competencyLabel = useCompetencyLabel()
 
   return (
-    <section className="paper rounded-xl border border-border p-5 sm:p-6" aria-labelledby="review-preview-title">
+    <section className="paper rounded-2xl border border-border p-5 sm:p-6" aria-labelledby="review-preview-title">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2">

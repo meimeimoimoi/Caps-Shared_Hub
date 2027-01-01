@@ -86,7 +86,7 @@ export default function ExpertQualificationsPage() {
       </div>
 
       {data && <RegistrationJourney phase={registrationPhase(data.eligibilityStatus, only?.status)} qualificationId={only?.qualificationId} attention={only?.status === 'FAIL' ? 'failed' : undefined} />}
-      <Link to="/expert/application" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text hover:underline">{registrationT('journey.overview')}</Link>
+      <Link to="/expert/application" className="mb-4 inline-flex min-h-11 items-center text-sm font-semibold text-accent-text action-compact">{registrationT('journey.overview')}</Link>
 
       {overview.isLoading && (
         <p className="mt-6 text-sm text-[var(--ep-muted)]">
@@ -129,7 +129,7 @@ export default function ExpertQualificationsPage() {
           {data.services.map((s) => (
             <li
               key={s.serviceCode}
-              className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-4"
+              className="data-row flex flex-wrap items-center justify-between gap-4 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-4"
             >
               <div className="min-w-0">
                 <p className="font-semibold text-[var(--ep-ink)]">
