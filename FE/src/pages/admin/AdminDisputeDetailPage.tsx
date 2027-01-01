@@ -8,8 +8,6 @@ import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
-  useRef,
   useState,
 } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -105,29 +103,6 @@ export default function AdminDisputeDetailPage() {
   const showDecision =
     !!dispute &&
     !!(dispute.assignedToMe || dispute.resolvedAt || !dispute.decideBy)
-  const statements = useRef<HTMLDivElement>(null)
-  const decision = useRef<HTMLDivElement>(null)
-  useLayoutEffect(() => {
-    const left = statements.current
-    const right = decision.current
-    const grid = right?.closest<HTMLElement>('[data-dispute-grid]')
-    if (!left || !right || !grid) return
-
-    // Measure natural content only, so both cards can shrink again after a change.
-    const syncHeight = () => {
-      const height = Math.max(left.offsetHeight, right.offsetHeight)
-      grid.style.setProperty('--dispute-height', height + 'px')
-    }
-    const observer = new ResizeObserver(syncHeight)
-    observer.observe(left)
-    observer.observe(right)
-    syncHeight()
-    return () => {
-      observer.disconnect()
-      grid.style.removeProperty('--dispute-height')
-    }
-  }, [showDecision, nav.disputesUnavailable])
-
   const listLink = (
     <Link to="/admin/disputes" className="hover:text-fg-strong">
       {t('disputes.title')}
@@ -291,56 +266,51 @@ export default function AdminDisputeDetailPage() {
         </dl>
 
         <div
-          data-dispute-grid
-          className={`mt-5 grid items-start gap-5 ${showDecision ? '@[60rem]:grid-cols-[minmax(0,1fr)_clamp(23rem,30%,30rem)]' : ''}`}
+          className={`mt-5 grid items-start gap-5 ${showDecision || dispute.decideBy ? '@[60rem]:grid-cols-[minmax(0,1fr)_clamp(23rem,30%,30rem)]' : ''}`}
         >
           <div className="min-w-0 space-y-5">
-            <div className="paper shadow-none has-[details:not([open])]:min-h-0! @[60rem]:min-h-[calc(var(--dispute-height,0px)+2px)]">
-              <div ref={statements}>
-                <DisclosureCard title={t('disputes.statements')} icon={MessageSquareText} expanded embedded>
-                  <StatementSection
-                    title={t('disputes.complaint.title')}
-                    icon={MessageSquareText}
-                    rows={[
-                      [t('disputes.complaint.issue'), complaint.issue],
-                      [
-                        t('disputes.complaint.description'),
-                        complaint.description,
-                      ],
-                      ...(complaint.attachment
-                        ? [
-                            [
-                              t('disputes.complaint.attachment'),
-                              complaint.attachment,
-                            ] as [string, string],
-                          ]
-                        : []),
-                    ]}
-                  />
-                  {dispute.decideBy && (
-                    <StatementSection
-                      title={t('disputes.expertSide.title')}
-                      icon={ClipboardList}
-                      rows={[
+            <DisclosureCard title={t('disputes.statements')} icon={MessageSquareText} expanded>
+              <StatementSection
+                title={t('disputes.complaint.title')}
+                icon={MessageSquareText}
+                rows={[
+                  [t('disputes.complaint.issue'), complaint.issue],
+                  [
+                    t('disputes.complaint.description'),
+                    complaint.description,
+                  ],
+                  ...(complaint.attachment
+                    ? [
                         [
-                          t('disputes.expertSide.statement'),
-                          dispute.expertStatement ??
-                            (dispute.statementDueBy &&
-                            new Date(dispute.statementDueBy).getTime() <= now
-                              ? t('disputes.expertSide.statementMissed')
-                              : t('disputes.expertSide.noStatement')),
-                        ],
-                        [
-                          t('disputes.expertSide.summary'),
-                          dispute.reviewSummary ??
-                            t('disputes.expertSide.noSummary'),
-                        ],
-                      ]}
-                    />
-                  )}
-                </DisclosureCard>
-              </div>
-            </div>
+                          t('disputes.complaint.attachment'),
+                          complaint.attachment,
+                        ] as [string, string],
+                      ]
+                    : []),
+                ]}
+              />
+              {dispute.decideBy && (
+                <StatementSection
+                  title={t('disputes.expertSide.title')}
+                  icon={ClipboardList}
+                  rows={[
+                    [
+                      t('disputes.expertSide.statement'),
+                      dispute.expertStatement ??
+                        (dispute.statementDueBy &&
+                        new Date(dispute.statementDueBy).getTime() <= now
+                          ? t('disputes.expertSide.statementMissed')
+                          : t('disputes.expertSide.noStatement')),
+                    ],
+                    [
+                      t('disputes.expertSide.summary'),
+                      dispute.reviewSummary ??
+                        t('disputes.expertSide.noSummary'),
+                    ],
+                  ]}
+                />
+              )}
+            </DisclosureCard>
 
             {evidence && (
               <DisclosureCard title={t('disputes.evidence')} icon={Files} expanded>
@@ -377,14 +347,7 @@ export default function AdminDisputeDetailPage() {
 
             {/* A real case: the locked versions side by side, the errors listed and who did what */}
             {dispute.decideBy && (
-              <CaseEvidence caseId={dispute.id} scope="admin" />
-            )}
-            {dispute.decideBy && !dispute.resolvedAt && (
-              <DisputeFilesPanel
-                caseId={dispute.id}
-                userId={user?.id}
-                onAssignmentChange={() => void refetch()}
-              />
+              <CaseEvidence caseId={dispute.id} scope="admin" section="versionsAndSteps" />
             )}
 
             {dispute.history.length > 0 && (
@@ -394,40 +357,52 @@ export default function AdminDisputeDetailPage() {
             )}
           </div>
 
-          {showDecision && (
-            <div className="paper min-w-0 shadow-none @[60rem]:min-h-[calc(var(--dispute-height,0px)+2px)]">
-              <div ref={decision}>
-                <DisputeDecision
-                  hoursLeft={hoursLeft}
-                  slaHours={disputeSlaHours(dispute)}
-                  decided={!!dispute.resolvedAt}
-                  escalated={!!dispute.escalatedAt}
-                  awaitingStatementUntil={
-                    !dispute.expertStatement &&
-                    dispute.statementDueBy &&
-                    new Date(dispute.statementDueBy).getTime() > now
-                      ? dispute.statementDueBy
-                      : undefined
-                  }
-                  fee={dispute.fee}
-                  platformFeePct={dispute.platformFeePct}
-                  ifUpheld={dispute.ifUpheld}
-                  ifRejected={dispute.ifRejected}
-                  onEscalate={(reason) =>
-                    escalate(reason).then(() =>
-                      setToast(t('disputes.escalation.toast'))
-                    )
-                  }
-                  onDecide={(outcome, reason) =>
-                    // A decided dispute leaves the open queue this page reads, so go back to the list and say so there
-                    decide({ outcome, reason }).then(() =>
-                      navigate('/admin/disputes', {
-                        state: { toast: t('disputes.decided') },
-                      })
-                    )
-                  }
+          {(showDecision || dispute.decideBy) && (
+            <div className="min-w-0 space-y-5">
+              {dispute.decideBy && (
+                <CaseEvidence caseId={dispute.id} scope="admin" section="fileOpens" />
+              )}
+              {dispute.decideBy && !dispute.resolvedAt && (
+                <DisputeFilesPanel
+                  caseId={dispute.id}
+                  userId={user?.id}
+                  onAssignmentChange={() => void refetch()}
                 />
-              </div>
+              )}
+              {showDecision && (
+                <div className="paper min-w-0 shadow-none">
+                  <DisputeDecision
+                    hoursLeft={hoursLeft}
+                    slaHours={disputeSlaHours(dispute)}
+                    decided={!!dispute.resolvedAt}
+                    escalated={!!dispute.escalatedAt}
+                    awaitingStatementUntil={
+                      !dispute.expertStatement &&
+                      dispute.statementDueBy &&
+                      new Date(dispute.statementDueBy).getTime() > now
+                        ? dispute.statementDueBy
+                        : undefined
+                    }
+                    fee={dispute.fee}
+                    platformFeePct={dispute.platformFeePct}
+                    ifUpheld={dispute.ifUpheld}
+                    ifRejected={dispute.ifRejected}
+                    onEscalate={(reason) =>
+                      escalate(reason).then(() =>
+                        setToast(t('disputes.escalation.toast'))
+                      )
+                    }
+                    onDecide={(outcome, reason) =>
+                      // A decided dispute leaves the open queue this page reads, so go back to the list and say so there
+                      decide({ outcome, reason }).then(() =>
+                        navigate('/admin/disputes', {
+                          state: { toast: t('disputes.decided') },
+                        })
+                      )
+                    }
+                  />
+                </div>
+              )}
             </div>
           )}
         </div>

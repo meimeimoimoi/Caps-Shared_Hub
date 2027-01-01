@@ -1631,7 +1631,7 @@
     "hashDiffers": "Nội dung không khớp lúc gửi",
     "compare": "So sánh với: {{before}}",
     "steps": "Các bước của hồ sơ",
-    "fileOpens": "Lượt mở tệp ({{count}})",
+    "fileOpens": "Nhật ký mở tệp trong hồ sơ",
     "noFileOpens": "Chưa ghi nhận lượt mở tệp nào.",
     "actor": {
       "CLIENT": "Khách hàng",

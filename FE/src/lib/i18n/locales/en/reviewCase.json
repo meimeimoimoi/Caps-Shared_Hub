@@ -1632,7 +1632,7 @@
     "hashDiffers": "Content differs from what was sent",
     "compare": "Compare with: {{before}}",
     "steps": "Case steps",
-    "fileOpens": "File openings ({{count}})",
+    "fileOpens": "Case file openings",
     "noFileOpens": "No file openings recorded.",
     "actor": {
       "CLIENT": "Client",

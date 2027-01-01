@@ -48,7 +48,7 @@ const topicParts: Record<string, string[]> = {
   'workflow.case': ['review-cases', 'expert-dashboard'],
   'workflow.chat-reports': ['chat-reports'],
   'expert.excuses': ['excuse-requests'],
-  'workflow.disputes': ['disputes', 'dispute', 'staff-dispute-files'],
+  'workflow.disputes': ['disputes', 'dispute', 'staff-dispute-files', 'evidence'],
   'workflow.claims': ['claims'],
   'workflow.reports': ['reports'],
   'notifications.read': ['notifications'],

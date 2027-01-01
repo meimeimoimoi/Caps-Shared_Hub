@@ -45,7 +45,8 @@ function EvidenceActivity({
     <li className="flex items-start gap-3 p-3 md:p-4">
       <span
         aria-hidden
-        className="bg-accent-soft text-accent-text grid size-9 shrink-0 place-items-center rounded-lg text-sm font-semibold"
+        className={cn('grid size-9 shrink-0 place-items-center rounded-lg text-sm font-semibold',
+          step ? 'bg-accent-soft text-accent-text' : 'bg-sunken text-fg-muted')}
       >
         {step ?? <FileText size={18} />}
       </span>
@@ -62,7 +63,7 @@ function EvidenceActivity({
                   ? 'bg-info-soft text-info'
                   : actor === 'EXPERT'
                     ? 'bg-success-soft text-success'
-                    : 'bg-accent-soft text-accent-text'
+                    : step ? 'bg-accent-soft text-accent-text' : 'bg-sunken text-fg'
               )}
             >
               {t(`evidence.actor.${actor}`)}
@@ -93,9 +94,11 @@ function EvidenceActivity({
 export function CaseEvidence({
   caseId,
   scope = 'party',
+  section = 'all',
 }: {
   caseId: string
   scope?: AttachmentScope
+  section?: 'all' | 'fileOpens' | 'versionsAndSteps'
 }) {
   const { t } = useTranslation('reviewCase')
   const admin = scope === 'admin'
@@ -106,7 +109,7 @@ export function CaseEvidence({
     ? 'motion-details'
     : 'border-border-subtle border-t pt-3'
   const summaryClass = admin
-    ? 'action-hover rounded-control -mx-3 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 font-semibold text-fg-strong no-underline! motion-safe:transition-colors outline-none! focus-visible:bg-accent focus-visible:text-on-accent focus-visible:[&>svg]:text-on-accent [&::-webkit-details-marker]:hidden'
+    ? 'rounded-control -mx-3 flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 px-3 font-semibold text-fg-strong no-underline! motion-safe:transition-colors outline-none! focus-visible:bg-accent focus-visible:text-on-accent focus-visible:[&>svg]:text-on-accent [&::-webkit-details-marker]:hidden'
     : defaultSummaryClass
   const chevron = admin && (
     <ChevronDown
@@ -122,6 +125,31 @@ export function CaseEvidence({
   })
   // The expert's access to the files ended 7 days after the case closed: nothing to show, not a failure
   if (error instanceof ApiError && error.status === 404) return null
+  const fileOpens = admin && data ? (
+    <DisclosureCard
+      neutral
+      title={t('evidence.fileOpens')}
+      count={data.fileOpens.length}
+      icon={FolderOpen}
+    >
+      {data.fileOpens.length === 0 ? (
+        <EmptyState appearance="default" title={t('evidence.noFileOpens')} />
+      ) : (
+        <ul className={activityList}>
+          {data.fileOpens.map((o, i) => (
+            <EvidenceActivity
+              key={i}
+              title={o.fileName}
+              actor={o.role}
+              at={o.openedAt}
+            />
+          ))}
+        </ul>
+      )}
+    </DisclosureCard>
+  ) : null
+  if (section === 'fileOpens') return fileOpens
+
   const versions = (
     <div className="space-y-4 [overflow-wrap:anywhere]">
       {isPending && <p role="status">{t('evidence.loading')}</p>}
@@ -332,27 +360,7 @@ export function CaseEvidence({
           {steps}
         </DisclosureCard>
       )}
-      {data && (
-        <DisclosureCard
-          title={t('evidence.fileOpens', { count: data.fileOpens.length })}
-          icon={FolderOpen}
-        >
-          {data.fileOpens.length === 0 ? (
-            <EmptyState appearance="accent" title={t('evidence.noFileOpens')} />
-          ) : (
-            <ul className={activityList}>
-              {data.fileOpens.map((o, i) => (
-                <EvidenceActivity
-                  key={i}
-                  title={o.fileName}
-                  actor={o.role}
-                  at={o.openedAt}
-                />
-              ))}
-            </ul>
-          )}
-        </DisclosureCard>
-      )}
+      {section === 'all' && fileOpens}
     </>
   )
 }
