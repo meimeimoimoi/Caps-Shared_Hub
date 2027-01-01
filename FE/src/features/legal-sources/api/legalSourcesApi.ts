@@ -27,6 +27,8 @@ export async function listLegalSources(
     params: {
       q: filter.q.trim() || undefined,
       docType: filter.docType || undefined,
+      sortBy: filter.sort?.key,
+      descending: filter.sort?.direction === 'desc',
       page: filter.page,
       pageSize: filter.pageSize ?? PAGE_SIZE,
     },

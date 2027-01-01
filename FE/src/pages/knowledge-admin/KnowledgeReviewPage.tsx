@@ -351,7 +351,7 @@ function ReviewWorkspace({
                       type="button"
                       onClick={goNext}
                       disabled={busy || reviewedArticles === total}
-                      className="btn btn-press border-accent/15 bg-accent-soft text-accent-text hover:bg-accent/15 ml-auto h-10! rounded-lg border px-3 text-xs shadow-none"
+                      className="btn btn-press border-accent/15 bg-accent-soft text-accent-text action-hover ml-auto h-10! rounded-lg border px-3 text-xs shadow-none"
                     >
                       Điều chưa rà soát tiếp{' '}
                       <ChevronRight size={15} aria-hidden="true" />
@@ -456,7 +456,7 @@ function ReviewWorkspace({
                   <button
                     type="button"
                     onClick={() => setEditing(true)}
-                    className="btn border-accent/15 bg-accent-soft text-accent-text hover:bg-accent/15 h-10! rounded-lg border px-3 text-sm transition-colors"
+                    className="btn border-accent/15 bg-accent-soft text-accent-text action-hover h-10! rounded-lg border px-3 text-sm transition-colors"
                   >
                     <Pencil size={16} aria-hidden="true" />
                     Sửa nội dung
@@ -590,7 +590,7 @@ function ReviewWorkspace({
       </div>
 
       <DecisionBar
-        className="border-border-subtle bg-paper static! mt-4 gap-3! rounded-xl border p-3! shadow-none sm:px-4! [&_button.btn]:h-10! [&_button.btn]:rounded-lg [&_button.btn]:text-sm [&_button.btn]:shadow-none! [&>div]:max-w-full [&>div]:min-w-0 [&>div]:items-center [&>ul]:min-w-0 [&>ul]:flex-1 [&>ul]:basis-full [&>ul]:gap-x-3 [&>ul]:text-xs xl:[&>ul]:basis-auto"
+        className="border-border-subtle bg-paper static! mt-4 gap-3! rounded-2xl border p-3! shadow-none sm:px-4! [&_button.btn]:h-10! [&_button.btn]:rounded-lg [&_button.btn]:text-sm [&_button.btn]:shadow-none! [&>div]:max-w-full [&>div]:min-w-0 [&>div]:items-center [&>ul]:min-w-0 [&>ul]:flex-1 [&>ul]:basis-full [&>ul]:gap-x-3 [&>ul]:text-xs xl:[&>ul]:basis-auto"
         blockers={blockers}
         ready={`Sẵn sàng duyệt · ${total}/${total} điều · ${CHECK_TOTAL}/${CHECK_TOTAL} đối chiếu`}
         danger={
@@ -660,7 +660,7 @@ function ReviewWorkspace({
           title={`Bóc tách lại ${review.meta.number}?`}
           description="Chạy lại đúng tài liệu đã tải lên khi lần trước lỗi tạm thời hoặc bộ bóc tách đã được cập nhật. Văn bản sẽ trở lại hàng đợi để rà soát. Nếu tài liệu sai, hãy từ chối và tải tài liệu khác."
           confirmLabel="Yêu cầu bóc tách lại"
-          reasonLabel="Lý do bóc tách lại (bắt buộc)"
+          reasonLabel="Lý do bóc tách lại"
           onClose={() => setReprocessing(false)}
           onConfirm={(reason) =>
             state.reprocess(reason).then(() => {

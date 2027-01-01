@@ -175,4 +175,4 @@ export const docTypeOf = (
 
 /** Match the calm canvas and softly outlined panels used by case acceptance. */
 export const KNOWLEDGE_WORKSPACE_CLASS =
-  "bg-desk-2 [&_main]:mx-auto [&_main]:max-w-[1440px] [&_main]:text-sm [&_main_.paper]:rounded-xl [&_main_.paper]:border [&_main_.paper]:border-border-subtle [&_main_.paper]:shadow-none [&_main_h2]:font-sans [&_main_h2]:text-lg [&_main_h2]:leading-snug [&_main_h3]:font-sans"
+  "bg-desk-2 [&_main]:mx-auto [&_main]:max-w-[1440px] [&_main]:text-sm [&_main_.paper]:border [&_main_.paper]:border-border-subtle [&_main_.paper]:shadow-none [&_main_h2]:font-sans [&_main_h2]:text-lg [&_main_h2]:leading-snug [&_main_h3]:font-sans"

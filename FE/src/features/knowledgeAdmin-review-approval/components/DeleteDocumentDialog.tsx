@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useId, useState } from 'react'
 import { FileText, LoaderCircle, Trash2 } from 'lucide-react'
 import { Modal } from '@/components/ui/feedback/modal'
@@ -100,9 +101,7 @@ export function DeleteDocumentDialog({
             className="text-fg-strong text-sm font-medium"
           >
             Lý do xóa{' '}
-            <span className="text-danger" aria-hidden="true">
-              *
-            </span>
+            <RequiredMark />
             <span className="sr-only"> (bắt buộc)</span>
           </label>
           <span className="text-fg-muted num text-xs">

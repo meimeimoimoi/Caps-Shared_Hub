@@ -90,7 +90,7 @@ export default function KnowledgeDocumentsPage() {
               }}
               aria-label="Xóa bộ lọc"
               title="Xóa bộ lọc"
-              className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent rounded-control inline-flex size-11 shrink-0 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="text-fg-muted action-hover focus-visible:outline-accent rounded-control inline-flex size-11 shrink-0 items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <FilterX size={19} aria-hidden="true" />
             </button>

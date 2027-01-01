@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import { StatusRail } from '@/components/ui/navigation/status-rail'
 import {
   ListToolbar,
@@ -64,7 +66,7 @@ const stageLabel = (stage: string) =>
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap'
 const rowCls =
-  'border-border-subtle hover:bg-sunken/50 border-t transition-colors [&>td]:px-4 [&>td]:py-4'
+  'border-border-subtle data-row border-t [&>td]:px-4 [&>td]:py-4'
 
 /* One crawl run: worker milestones while it runs, then the documents it sent to ingestion */
 export default function KnowledgeCrawlRunPage() {
@@ -88,7 +90,12 @@ export default function KnowledgeCrawlRunPage() {
         (filter === 'skipped' && !!document.skipped) ||
         (filter === 'error' && document.parseStatus !== 'PARSED'))
   )
-  const paged = usePagination(filteredDocs, JSON.stringify([id, query, filter]))
+  const sorted = useTableSort(filteredDocs, {
+    number: (d) => d.documentNumber,
+    parse: (d) => d.parseStatus,
+    skipped: (d) => Number(Boolean(d.skipped)),
+  })
+  const paged = usePagination(sorted.rows, JSON.stringify([id, query, filter, sorted.sort]))
   const clearFilters = () => {
     setQuery('')
     setFilter('all')
@@ -342,9 +349,9 @@ export default function KnowledgeCrawlRunPage() {
                       </colgroup>
                       <thead>
                         <tr className={headCls}>
-                          <th>Số hiệu</th>
-                          <th>Bóc tách</th>
-                          <th>Kết quả</th>
+                          <SortableTh column="number" {...sorted}>Số hiệu</SortableTh>
+                          <SortableTh column="parse" {...sorted}>Bóc tách</SortableTh>
+                          <SortableTh column="skipped" {...sorted}>Kết quả</SortableTh>
                         </tr>
                       </thead>
                       <tbody>
@@ -465,7 +472,7 @@ export default function KnowledgeCrawlRunPage() {
                 >
                   <summary
                     id="run-log"
-                    className="text-fg-strong hover:bg-sunken/50 focus-visible:bg-sunken flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-base font-semibold focus-visible:outline-none [&::-webkit-details-marker]:hidden"
+                    className="text-fg-strong data-row focus-visible:bg-sunken flex min-h-16 cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 text-base font-semibold focus-visible:outline-none [&::-webkit-details-marker]:hidden"
                   >
                     <span>
                       Nhật ký xử lý{' '}

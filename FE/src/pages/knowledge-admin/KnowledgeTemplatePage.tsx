@@ -340,9 +340,9 @@ export default function KnowledgeTemplatePage() {
                 <details
                   key={`${group}:${needle}`}
                   open={!manyFields || gi === 0 || Boolean(needle)}
-                  className="border-border-subtle group/grp overflow-hidden rounded-xl border"
+                  className="border-border-subtle group/grp overflow-hidden rounded-2xl border"
                 >
-                  <summary className="bg-sunken/50 hover:bg-sunken focus-visible:bg-accent-soft focus-visible:outline-fg-muted flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold transition-colors outline-none group-open/grp:rounded-b-none focus-visible:outline-2 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
+                  <summary className="bg-sunken/50 data-row focus-visible:bg-accent-soft focus-visible:outline-fg-muted flex cursor-pointer list-none items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-semibold outline-none group-open/grp:rounded-b-none focus-visible:outline-2 focus-visible:-outline-offset-2 [&::-webkit-details-marker]:hidden">
                     <ChevronDown
                       size={16}
                       aria-hidden="true"
@@ -359,7 +359,7 @@ export default function KnowledgeTemplatePage() {
                     {fields.map((f) => (
                       <li
                         key={f.id}
-                        className="hover:bg-sunken/40 flex items-center gap-3 py-3"
+                        className="data-row flex items-center gap-3 py-3"
                       >
                         <div className="flex min-w-0 flex-1 items-center gap-2">
                           <p className="text-fg-strong">
@@ -512,7 +512,7 @@ export default function KnowledgeTemplatePage() {
                       'border-border-subtle focus-visible:outline-accent w-full rounded-lg border p-3 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2',
                       v === selected
                         ? 'border-accent/30 bg-accent-soft'
-                        : 'hover:bg-sunken'
+                        : 'data-row'
                     )}
                   >
                     <span className="flex flex-wrap items-center justify-between gap-2">

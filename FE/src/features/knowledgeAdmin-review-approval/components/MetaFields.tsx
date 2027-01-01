@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useId } from 'react'
 import { CustomSelect } from '@/components/ui/forms/custom-select'
 import { DatePicker } from '@/components/ui/forms/date-picker'
@@ -33,9 +34,7 @@ export function MetaFields({ value, onChange, narrow }: MetaFieldsProps) {
     <div className="flex flex-col gap-1.5">
       <label htmlFor={`${id}-${key}`} className={labelCls}>
         {label}{' '}
-        <span className="text-accent-text" aria-hidden="true">
-          *
-        </span>
+        <RequiredMark />
       </label>
       <input
         id={`${id}-${key}`}
@@ -62,7 +61,8 @@ export function MetaFields({ value, onChange, narrow }: MetaFieldsProps) {
         {textField('number', 'Số hiệu văn bản', 'Ví dụ: 78/2014/TT-BTC')}
         <CustomSelect
           floating
-          label="Loại văn bản *"
+          label="Loại văn bản"
+          required
           className={
             narrow
               ? '[&>span]:text-fg-muted [&>span]:text-xs [&>span]:font-medium'
@@ -80,9 +80,7 @@ export function MetaFields({ value, onChange, narrow }: MetaFieldsProps) {
         <div className="[&>div>button]:border-border-subtle [&>div>button]:bg-paper [&>div>button]:text-fg-strong [&>div>button]:focus-visible:ring-fg-muted/20 [&>div>button]:focus:!border-border-subtle [&_button:focus-visible]:!outline-fg-muted flex flex-col gap-1.5 [&>div>button]:shadow-none [&>div>button]:focus:!shadow-none [&>div>button]:focus:!outline-none [&>div>button]:focus-visible:ring-2 [&>div>button]:focus-visible:outline-none">
           <label htmlFor={`${id}-issued`} className={labelCls}>
             Ngày ban hành{' '}
-            <span className="text-accent-text" aria-hidden="true">
-              *
-            </span>
+            <RequiredMark />
           </label>
           <DatePicker
             floating
@@ -98,9 +96,7 @@ export function MetaFields({ value, onChange, narrow }: MetaFieldsProps) {
         <div className="[&>div>button]:border-border-subtle [&>div>button]:bg-paper [&>div>button]:text-fg-strong [&>div>button]:focus-visible:ring-fg-muted/20 [&>div>button]:focus:!border-border-subtle [&_button:focus-visible]:!outline-fg-muted flex flex-col gap-1.5 [&>div>button]:shadow-none [&>div>button]:focus:!shadow-none [&>div>button]:focus:!outline-none [&>div>button]:focus-visible:ring-2 [&>div>button]:focus-visible:outline-none">
           <label htmlFor={`${id}-effective`} className={labelCls}>
             Ngày hiệu lực{' '}
-            <span className="text-accent-text" aria-hidden="true">
-              *
-            </span>
+            <RequiredMark />
           </label>
           <DatePicker
             floating

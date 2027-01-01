@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import { Modal } from '@/components/ui/feedback/modal'
 
@@ -17,7 +18,7 @@ export function RejectDialog({
   title,
   description,
   confirmLabel,
-  reasonLabel = 'Lý do từ chối (bắt buộc)',
+  reasonLabel = 'Lý do từ chối',
   onClose,
   onConfirm,
 }: RejectDialogProps) {
@@ -64,7 +65,7 @@ export function RejectDialog({
       }
     >
       <label className="mt-5 flex flex-col gap-2 text-sm font-semibold">
-        {reasonLabel}
+        <span>{reasonLabel}<RequiredMark /></span>
         <textarea
           required
           rows={3}

@@ -109,7 +109,7 @@ export default function KnowledgeVersionPage() {
         />
       </div>
 
-      <div className="border-border-subtle bg-paper rounded-surface mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border p-4 text-sm">
+      <div className="border-border-subtle bg-paper rounded-2xl mt-6 flex flex-wrap items-center gap-x-6 gap-y-3 border p-4 text-sm">
         <span>
           <span className="num">{count('MODIFIED')}</span> Điều sửa
         </span>
@@ -153,7 +153,7 @@ export default function KnowledgeVersionPage() {
         </p>
       )}
 
-      <div className="border-border-subtle bg-paper rounded-surface mt-4 flex gap-3 border p-4 text-sm">
+      <div className="border-border-subtle bg-paper rounded-2xl mt-4 flex gap-3 border p-4 text-sm">
         <Info size={16} aria-hidden="true" className="mt-0.5 shrink-0" />
         <div>
           <p className="text-fg-strong font-semibold">

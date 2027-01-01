@@ -1,3 +1,6 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useSortState } from '@/hooks/useTableSort'
+import { RowAction } from '@/components/ui/actions/row-action'
 import {
   ListSearchInput,
   ListFilter,
@@ -6,7 +9,7 @@ import {
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { FilterX, ArrowRight } from 'lucide-react'
+import { FilterX } from 'lucide-react'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import type { StatusMeta } from '@/lib/constants'
 import { HelpTip } from '@/components/ui/feedback/help-tip'
@@ -33,7 +36,7 @@ import type { LegalSource } from '../../features/legal-sources/types'
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold [&>th]:whitespace-nowrap'
 const rowCls =
-  'border-border-subtle hover:bg-sunken/60 border-t transition-colors [&>td]:px-4 [&>td]:py-4'
+  'border-border-subtle data-row border-t [&>td]:px-4 [&>td]:py-4'
 
 const validity = (s: LegalSource) =>
   s.latestEffectiveFrom
@@ -71,7 +74,12 @@ export default function KnowledgeLegalSourcesPage() {
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
   const search = useDebouncedValue(q)
-  const sources = useLegalSources({ q: search, docType, page, pageSize })
+  const ordering = useSortState({ key: 'number', direction: 'asc' })
+  const onSort = (column: string) => {
+    ordering.onSort(column)
+    setPage(1)
+  }
+  const sources = useLegalSources({ q: search, docType, page, pageSize, sort: ordering.sort })
   const items = sources.data?.items ?? []
   const total = sources.data?.total ?? 0
   const today = new Intl.DateTimeFormat('en-CA', {
@@ -139,7 +147,7 @@ export default function KnowledgeLegalSourcesPage() {
               onClick={clearFilters}
               aria-label="Xóa bộ lọc"
               title="Xóa bộ lọc"
-              className="text-fg-muted hover:text-accent-text hover:bg-accent-soft focus-visible:outline-accent inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+              className="text-fg-muted action-hover focus-visible:outline-accent inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
             >
               <FilterX size={16} aria-hidden="true" /> Xóa bộ lọc
             </button>
@@ -203,12 +211,12 @@ export default function KnowledgeLegalSourcesPage() {
                 <col className="w-40" />
                 <col className="w-52" />
                 <col className="w-48" />
-                <col className="w-44" />
+                <col className="w-28" />
               </colgroup>
               <thead>
                 <tr className={headCls}>
-                  <th className="text-left">Văn bản</th>
-                  <th className="text-left">Cơ quan ban hành</th>
+                  <SortableTh column="number" sort={ordering.sort} onSort={onSort}>Văn bản</SortableTh>
+                  <SortableTh column="authority" sort={ordering.sort} onSort={onSort}>Cơ quan ban hành</SortableTh>
                   <th className="text-left">
                     <span className="inline-flex items-center gap-1">
                       Hiệu lực{' '}
@@ -240,7 +248,7 @@ export default function KnowledgeLegalSourcesPage() {
                           navigate(`/knowledge/legal-sources/${source.id}`)
                         )
                       }
-                      className={`group ${rowCls} focus-within:bg-sunken/60 cursor-pointer`}
+                      className={`group ${rowCls} focus-within:bg-row-hover cursor-pointer`}
                     >
                       <td className="min-w-0">
                         <p
@@ -294,14 +302,11 @@ export default function KnowledgeLegalSourcesPage() {
                         )}
                       </td>
                       <td className="text-right whitespace-nowrap">
-                        <Link
+                        <RowAction
+                          label="Xem chi tiết"
                           to={`/knowledge/legal-sources/${source.id}`}
                           aria-label={`Xem chi tiết ${source.documentNumber}`}
-                          className="text-accent-text hover:bg-accent/10 focus-visible:outline-accent rounded-control inline-flex min-h-11 items-center gap-2 px-3 font-semibold no-underline focus-visible:outline-2 focus-visible:outline-offset-2"
-                        >
-                          Xem chi tiết{' '}
-                          <ArrowRight size={16} aria-hidden="true" />
-                        </Link>
+                        />
                       </td>
                     </tr>
                   )

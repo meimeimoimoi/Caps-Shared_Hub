@@ -1,3 +1,6 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
+import { useTableSort } from '@/hooks/useTableSort'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { KNOWLEDGE_WORKSPACE_CLASS } from '../../features/knowledgeAdmin-review-approval/constants'
 import { useId, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -53,7 +56,7 @@ type Tab = (typeof tabs)[number]['key']
 const headCls =
   'bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
 const rowCls =
-  'border-border-subtle hover:bg-sunken/50 border-t transition-colors [&>td]:px-4 [&>td]:py-4'
+  'border-border-subtle data-row border-t [&>td]:px-4 [&>td]:py-4'
 
 export default function KnowledgeDocumentPage() {
   const { t } = useTranslation(['knowledge', 'common'])
@@ -157,6 +160,13 @@ function DocumentView({
   const [deleting, setDeleting] = useState(false)
   const [fileError, setFileError] = useState<string | null>(null)
   // Only an indexed current version can be retired
+  const sorted = useTableSort(doc.versions, {
+    version: (v) => v.no,
+    collected: (v) => Date.parse(v.collectedAt),
+    source: (v) => SOURCE_LABEL[v.source],
+    reviewer: (v) => v.reviewer,
+    status: (v) => DOCUMENT_STATUS[v.status].label,
+  })
   const current = doc.versions.find((v) => v.no === doc.currentVersion)
   const articles = doc.chapters.flatMap((c) => c.articles)
   const [articleId, setArticleId] = useState(articles[0]?.id)
@@ -430,11 +440,11 @@ function DocumentView({
                 <table className="w-full min-w-150 text-sm">
                   <thead>
                     <tr className={headCls}>
-                      <th className="text-left">Phiên bản</th>
-                      <th className="text-right">Thu thập</th>
-                      <th className="text-left">Nguồn</th>
-                      <th className="text-left">Người duyệt</th>
-                      <th className="text-left">Trạng thái xử lý</th>
+                      <SortableTh column="version" sort={sorted.sort} onSort={sorted.onSort} className="text-left">Phiên bản</SortableTh>
+                      <SortableTh column="collected" sort={sorted.sort} onSort={sorted.onSort} className="text-right">Thu thập</SortableTh>
+                      <SortableTh column="source" sort={sorted.sort} onSort={sorted.onSort} className="text-left">Nguồn</SortableTh>
+                      <SortableTh column="reviewer" sort={sorted.sort} onSort={sorted.onSort} className="text-left">Người duyệt</SortableTh>
+                      <SortableTh column="status" sort={sorted.sort} onSort={sorted.onSort} className="text-left">Trạng thái xử lý</SortableTh>
                     </tr>
                   </thead>
                   <tbody>
@@ -448,7 +458,7 @@ function DocumentView({
                         </td>
                       </tr>
                     )}
-                    {doc.versions.map((v) => (
+                    {sorted.rows.map((v) => (
                       <tr key={v.no} className={rowCls}>
                         <td className="text-fg-strong font-medium">
                           <div className="flex flex-wrap items-center gap-2">
@@ -610,7 +620,7 @@ function DocumentView({
           title={`Ngừng sử dụng ${doc.number}?`}
           description="Văn bản chuyển sang Ngừng sử dụng và không còn được dùng làm căn cứ cho AI/RAG."
           confirmLabel="Ngừng sử dụng"
-          reasonLabel="Lý do ngừng sử dụng (bắt buộc)"
+          reasonLabel="Lý do ngừng sử dụng"
           onClose={() => setRetiring(false)}
           onConfirm={(reason) =>
             onRetire(reason).then(() => {
@@ -724,7 +734,7 @@ function MetadataEditor({
       />
       {statusChanged && (
         <label className="flex flex-col gap-1.5 text-sm font-semibold">
-          Lý do đổi trạng thái (bắt buộc)
+          <span>Lý do đổi trạng thái<RequiredMark /></span>
           <textarea
             required
             rows={3}
@@ -859,7 +869,8 @@ function RagStatus({
           {needsDate && (
             <div className="max-w-xs space-y-1.5 pt-2">
               <label htmlFor={dateId} className="text-fg-strong font-semibold">
-                Ngày hiệu lực (bắt buộc)
+                Ngày hiệu lực<RequiredMark />
+                <span className="sr-only"> (bắt buộc)</span>
               </label>
               <DatePicker
                 floating

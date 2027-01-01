@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import {
   ReviewRequirements,
   useReviewRequirements,
@@ -112,10 +113,7 @@ function Field({
         <span>
           {label}
           {required && (
-            <span aria-hidden="true" className="text-danger">
-              {' '}
-              *
-            </span>
+            <RequiredMark />
           )}
         </span>
         {/* Negative margin keeps the help button from making this label taller than its neighbours */}
@@ -258,12 +256,12 @@ function SuggestionDisclosure({ title, compact = false, children }: {
         )}>
         {title}
         <ChevronDown size={compact ? 14 : 18} aria-hidden="true" className={cn(
-          'text-accent-text shrink-0 transition-transform duration-300 motion-reduce:transition-none',
+          'text-accent-text shrink-0 motion-chevron',
           !compact && 'ml-auto', open && 'rotate-180',
         )} />
       </button>
       <div id={panelId} inert={!open} className={cn(
-        'grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none',
+        'grid motion-disclosure',
         compact && 'col-span-full row-start-3 min-w-0',
         open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0',
       )}>
@@ -758,7 +756,7 @@ export default function KnowledgeTemplateNewPage() {
 
       <div
         className={cn(
-          '[&_section.paper]:border-border mx-auto grid gap-6 [&_h2]:font-sans [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-sans [&_section.paper]:rounded-xl [&_section.paper]:border [&_section.paper]:shadow-none',
+          '[&_section.paper]:border-border mx-auto grid gap-6 [&_h2]:font-sans [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:font-sans [&_section.paper]:border [&_section.paper]:shadow-none',
           // Top-aligned so the side column can pin instead of stretching to the form's height
           !showEditor
             ? 'max-w-3xl'
@@ -1057,7 +1055,7 @@ export default function KnowledgeTemplateNewPage() {
                       {issues.map(issue => (
                         <li key={targetId(issue) + issue.message}>
                           <button type="button" onClick={() => focusIssue(issue)}
-                            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm transition-colors hover:bg-sunken hover:text-accent-text focus-visible:bg-accent-soft">
+                            className="flex w-full items-center justify-between gap-2 rounded-lg px-2 py-2 text-left text-sm data-row hover:text-accent-text focus-visible:bg-accent-soft">
                             {issue.message}
                             <ChevronRight size={14} className="shrink-0 text-fg-muted" aria-hidden="true" />
                           </button>
@@ -1261,11 +1259,11 @@ export default function KnowledgeTemplateNewPage() {
                     return (
                       <div
                         key={`g:${s.name}`}
-                        className="border-border-subtle rounded-xl border"
+                        className="border-border-subtle rounded-2xl border"
                       >
                         {/* Renamed on leaving the box: every keystroke would otherwise regroup the list under the caret.
                             Drawn as the group's title in a tinted header; its box only shows on hover and focus */}
-                        <div className="bg-sunken border-border-subtle rounded-t-xl border-b px-3 py-1.5">
+                        <div className="bg-sunken border-border-subtle rounded-t-2xl border-b px-3 py-1.5">
                           <input
                             key={head.group}
                             id={`group-${head.key}`}
@@ -1754,7 +1752,7 @@ export default function KnowledgeTemplateNewPage() {
                         <button
                           type="button"
                           onClick={() => setPurpose(purposeHint)}
-                          className="text-accent-text rounded-control min-h-8 self-start px-1 text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+                          className="text-accent-text rounded-control min-h-8 self-start px-1 text-sm font-medium action-compact focus-visible:outline-2 focus-visible:outline-offset-2"
                         >
                           Dùng gợi ý phạm vi
                         </button>
@@ -1776,7 +1774,7 @@ export default function KnowledgeTemplateNewPage() {
                     />
                     {topicHints.length > 0 && (
                       <details className="group">
-                        <summary className="text-accent-text rounded-control flex min-h-8 w-fit cursor-pointer list-none items-center gap-1.5 px-1 text-sm font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+                        <summary className="text-accent-text rounded-control flex min-h-8 w-fit cursor-pointer list-none items-center gap-1.5 px-1 text-sm font-medium action-compact focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
                           Gợi ý chủ đề
                           <ChevronDown size={14} aria-hidden="true" className="group-open:rotate-180" />
                         </summary>

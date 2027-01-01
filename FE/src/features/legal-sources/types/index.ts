@@ -40,6 +40,7 @@ export interface AmendmentNode {
 }
 
 export interface LegalSourceFilter {
+  sort?: import('@/lib/table-sort').TableSort
   q: string
   docType: string
   /** Starts at 1 */

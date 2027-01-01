@@ -1,8 +1,9 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Info, Upload } from 'lucide-react'
+import { Info, Upload, ClipboardCheck } from 'lucide-react'
 import { useNavToast } from '@/hooks/useNavToast'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
@@ -15,7 +16,6 @@ import { UPLOAD_RESULT } from '../../features/knowledgeAdmin-review-approval/con
 import { useUploads } from '../../features/knowledgeAdmin-review-approval/hooks/useUploads'
 import type { UploadResult } from '../../features/knowledgeAdmin-review-approval/types'
 
-const actionCls = 'btn btn-press btn-secondary h-9 px-3 text-sm no-underline'
 
 export default function KnowledgeUploadsPage() {
   const nav = useKnowledgeNav()
@@ -33,23 +33,20 @@ export default function KnowledgeUploadsPage() {
     // Ingestion has no version comparison yet, so a new version is reviewed like any queued upload
     if ((u.result === 'QUEUED' || u.result === 'NEW_VERSION') && u.documentId)
       return (
-        <Link
+        <RowAction
+          label="Rà soát"
+          icon={ClipboardCheck}
           to={`/knowledge/documents/${u.documentId}/review`}
-          className={actionCls}
-        >
-          Rà soát
-        </Link>
+        />
       )
     if (u.result === 'PARSE_FAILED' || u.result === 'FILE_INVALID')
       return (
-        <button
-          type="button"
+        <RowAction
+          label="Tải lại"
+          icon={Upload}
           onClick={() => setUploadOpen(true)}
           aria-label={`Tải lại ${u.fileName}`}
-          className={actionCls}
-        >
-          Tải lại
-        </button>
+        />
       )
     return null
   }
@@ -98,16 +95,14 @@ export default function KnowledgeUploadsPage() {
               <SortableTh column="fileName" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Tệp</SortableTh>
               <SortableTh column="result" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Kết quả</SortableTh>
               <th className="text-left">Việc cần làm</th>
-              <th>
-                <span className="sr-only">Thao tác</span>
-              </th>
+              <th scope="col" className="text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody>
             {sorting.rows.map((u) => (
               <tr
                 key={u.id}
-                className="border-border-subtle border-t align-top [&>td]:px-4 [&>td]:py-3"
+                className="data-row border-border-subtle border-t align-top [&>td]:px-4 [&>td]:py-3"
               >
                 <td>
                   <div className="text-fg-strong font-semibold break-all">

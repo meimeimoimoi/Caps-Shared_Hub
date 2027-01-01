@@ -1,3 +1,4 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { useTranslation } from 'react-i18next'
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { Pagination } from '@/components/ui/navigation/pagination'
@@ -6,7 +7,7 @@ import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowRight, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { activateTableRow } from '@/components/ui/navigation/row-navigation'
 import { formatDate } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -22,7 +23,7 @@ import type { ManagedTemplate } from '../../features/knowledgeAdmin-templates/ty
 
 // Filter selects sit in the search row, so their visible label is hidden (the label stays for screen readers)
 const filterCls = 'w-48 [&>span:first-child]:sr-only'
-const rowCls = 'border-border-subtle hover:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-3'
+const rowCls = 'border-border-subtle data-row cursor-pointer border-t [&>td]:px-4 [&>td]:py-3'
 const headCls = 'bg-sunken text-fg-muted whitespace-nowrap [&>th]:px-4 [&>th]:py-3 [&>th]:font-semibold'
 
 
@@ -62,6 +63,7 @@ export default function KnowledgeTemplatesPage() {
     code: (template) => template.code,
     name: (template) => template.title,
     version: (template) => template.versions[0]?.version,
+    drafts: (template) => template.versions.reduce((sum, version) => sum + version.workspaces, 0),
     status: (template) => listStatus[statusOf(template)].label,
     published: (template) => template.versions[0]?.publishedAt,
   })
@@ -133,7 +135,7 @@ export default function KnowledgeTemplatesPage() {
               <col className="w-32" />
               <col className="w-40" />
               <col className="w-32" />
-              <col className="w-36" />
+              <col className="w-28" />
             </colgroup>
             <thead>
               <tr className={headCls}>
@@ -141,7 +143,7 @@ export default function KnowledgeTemplatesPage() {
                 <SortableTh column="name" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Tên mẫu</SortableTh>
                 <SortableTh column="version" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Phiên bản</SortableTh>
                 <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort} className="text-left">Trạng thái</SortableTh>
-                <th className="text-right">Bản nháp đang dùng</th>
+                <SortableTh column="drafts" sort={sorting.sort} onSort={sorting.onSort} className="text-right">Bản nháp đang dùng</SortableTh>
                 <SortableTh column="published" sort={sorting.sort} onSort={sorting.onSort} className="text-right">Phát hành</SortableTh>
                 <th className="text-right">Thao tác</th>
               </tr>
@@ -185,13 +187,11 @@ export default function KnowledgeTemplatesPage() {
                       {cur?.publishedAt ? formatDate(cur.publishedAt) : '—'}
                     </td>
                     <td className="text-right">
-                      <Link
+                      <RowAction
+                        label="Xem chi tiết"
                         to={path}
                         aria-label={`Xem chi tiết mẫu ${tpl.title}`}
-                        className="text-accent-text focus-visible:outline-accent inline-flex min-h-11 items-center gap-2 rounded font-semibold whitespace-nowrap hover:underline"
-                      >
-                        Xem chi tiết <ArrowRight size={16} aria-hidden="true" />
-                      </Link>
+                      />
                     </td>
                   </tr>
                 )

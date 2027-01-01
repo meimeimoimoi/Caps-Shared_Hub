@@ -58,6 +58,9 @@ export function demoPage(filter: LegalSourceFilter): LegalSourcePage {
         s.title.toLowerCase().includes(q)) &&
       (!filter.docType || s.docType === filter.docType)
   )
+  const field = filter.sort?.key === 'authority' ? 'issuingAuthority' : 'documentNumber'
+  const direction = filter.sort?.direction === 'desc' ? -1 : 1
+  items.sort((a, b) => direction * (a[field] ?? '').localeCompare(b[field] ?? '', 'vi'))
   const pageSize = filter.pageSize ?? DEFAULT_PAGE_SIZE
   return {items:items.slice((filter.page-1)*pageSize,filter.page*pageSize),page:filter.page,pageSize,total:items.length}
 }
