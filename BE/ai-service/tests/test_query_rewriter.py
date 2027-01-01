@@ -128,6 +128,40 @@ class QueryRewriterTests(unittest.TestCase):
                 self.assertIsNone(res.effective_tax_period)
                 self.assertFalse(res.was_rewritten)
 
+    def test_period_only_reply_keeps_original_tax_not_the_assistants_paraphrase(self):
+        original = "Thuế TNCN của nhân viên có thuộc doanh thu tính TNDN không?"
+        history = [_turn("user", original, None, None), _turn("assistant", "Năm nào?", None, None)]
+        with patch("app.modules.rag.query.query_rewriter.invoke_chat_ollama") as model:
+            result = QueryRewriter.rewrite("2026", history, None)
+            self.assertEqual(result.effective_question, original + "\nClarification: 2026")
+            model.assert_not_called()
+
+    def test_employee_tax_followup_does_not_import_article_or_override_new_year(self):
+        from app.modules.rag.query.chat_privacy import relevant_history
+        history = [_turn("user", "PIT có tính vào revenue để tính CIT không?"),
+                   _turn("assistant", "Theo Điều 8, khoản 1, phụ trội thuộc doanh thu.")]
+        question = "Thuế TNCN có được trừ khi tính lợi nhuận chịu thuế không?"
+        with patch("app.modules.rag.query.query_rewriter.invoke_chat_ollama") as model:
+            self.assertEqual(QueryRewriter.rewrite(question, history, None).effective_tax_period,
+                             "2025-01-01..2025-12-31")
+            self.assertEqual(QueryRewriter.rewrite(question, history, "2026").effective_tax_period, "2026")
+            self.assertIsNone(QueryRewriter.rewrite(question + " năm 2026", history, None).effective_tax_period)
+            reset = "Đổi công ty, " + question
+            self.assertIsNone(QueryRewriter.rewrite(reset, relevant_history(reset, history), None).effective_tax_period)
+            model.assert_not_called()
+
+    def test_rewrite_cannot_replace_a_tax_with_salary_or_change_the_amount(self):
+        with patch("app.modules.rag.query.query_rewriter.invoke_chat_ollama") as model:
+            for question, rewrite in (
+                ("Còn thuế TNCN?", "Lương nhân viên có tính vào doanh thu không?"),
+                ("Còn 25 triệu?", "Khoản chi 15 triệu được trừ không?"),
+                ("Còn khoản này?", "Chi phí 99 triệu theo Nghị định 999/2026/NĐ-CP?"),
+            ):
+                model.return_value = SimpleNamespace(
+                    content='{"is_follow_up":true,"standalone_question":"' + rewrite + '"}')
+                self.assertEqual(QueryRewriter.rewrite(question, self.history, None).effective_question, question)
+
+
     def test_medium_length_question_lacking_subject_and_period_invokes_llm(self):
         questions = [
             "Hạn nộp hồ sơ quyết toán là khi nào?",

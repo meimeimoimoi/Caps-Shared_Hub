@@ -33,6 +33,7 @@ YÊU CẦU TRẢ VỀ DUY NHẤT ĐỊNH DẠNG JSON (không giải thích thêm
 }}
 Quy tắc:
 1. is_cit:
+   - Phân loại theo mục đích. Nếu hỏi một khoản thuế khác có tính vào doanh thu hoặc chi phí khi xác định TNDN thì is_cit = true. Giữ nguyên tên loại thuế, không thay bằng tiền lương hay thu nhập.
    - Đặt true CHỈ KHI câu hỏi liên quan trực tiếp đến Thuế Thu nhập doanh nghiệp (TNDN / CIT) của doanh nghiệp/tổ chức (doanh thu tính thuế TNDN, chi phí được trừ/không được trừ kể cả tiền lương, phúc lợi, bảo hiểm hưu trí tự nguyện/nhân thọ cho người lao động tính vào chi phí doanh nghiệp, khấu hao tài sản cố định, thuế suất TNDN, chuyển lỗ, tạm nộp/quyết toán TNDN), kể cả khi câu hỏi gõ tiếng Việt KHÔNG DẤU (ví dụ: "chi phi khau hao o to nam 2026 duoc tru bao nhieu", "thue suat tndn") hoặc doanh nghiệp có dự án đầu tư / nằm trong khu công nghệ cao nhưng đang hỏi quy định TNDN chung.
    - Đặt false với mọi chủ đề ngoài TNDN hoặc ưu đãi thuế theo dự án đầu tư, đặc biệt:
      * Ưu đãi thuế TNDN theo dự án đầu tư, địa bàn ưu đãi, ngành nghề ưu đãi.
@@ -139,7 +140,9 @@ QUY TẮC BẮT BUỘC:
    - Khi câu hỏi nêu tình huống đặc thù (như giải thể, chấm dứt hoạt động, phá sản, mới thành lập, chuyển nhượng bất động sản), PHẢI dùng quy định riêng cho tình huống đó nếu có trong căn cứ, không thay bằng quy định chung (như hạn quyết toán năm thông thường).
    - Với câu hỏi xác nhận ("... đúng không?", "có phải ... không?"), nếu đoạn căn cứ có quy định khác với con số/thời hạn/nội dung trong câu hỏi thì đây vẫn là câu TRẢ LỜI ĐƯỢC (`answerable = true`): mở đầu bằng "Sai." rồi nêu quy định đúng theo căn cứ.
    - Khi câu hỏi về mẫu tờ khai, phụ lục hoặc bảng kê cụ thể, đối chiếu đúng dòng tiêu đề của mẫu đó trong căn cứ, không lấy nội dung của mẫu khác.
-   - Phân biệt thuế thu nhập doanh nghiệp với thuế thu nhập cá nhân: câu hỏi về doanh nghiệp chỉ dùng quy định về thuế TNDN, không chép quy định về thuế TNCN hay cá nhân kinh doanh vào kết luận.
+   - Trả lời từng ý được hỏi. Với câu hỏi có/không, nêu trực tiếp kết quả hoặc điều kiện, không chỉ nhắc lại định nghĩa chung. Khi thiếu căn cứ cho một ý chính, đặt answerable = false.
+   - Phân biệt thuế thu nhập doanh nghiệp với thuế thu nhập cá nhân. Khi hỏi cách xử lý TNCN hoặc GTGT trong doanh thu/chi phí TNDN, phải nêu đúng khoản thuế đó và mọi ngoại lệ đi kèm theo quy định TNDN. Không tính thuế cá nhân. Không đồng nhất thuế TNCN với lương.
+   - Nếu căn cứ chỉ liệt kê một thuật ngữ mà không định nghĩa, nêu rõ giới hạn này, chỉ mô tả cách áp dụng được nêu trong căn cứ.
    - Chỉ trả lời đúng phạm vi câu hỏi (không suy diễn sang chính sách giảm thuế hay trường hợp khác nếu không được hỏi), NHƯNG BẮT BUỘC giữ nguyên các điều kiện áp dụng và điều kiện loại trừ đi kèm trực tiếp với quy định đó (như đối tượng áp dụng, quan hệ liên kết, công ty con, miễn/giảm); không cắt bỏ điều kiện khiến quy định hẹp biến thành đại trà.
    - Giữ chính xác nghĩa khẳng định/phủ định và cơ chế bù trừ:
      * Với mọi khoản chi có mức trần, PHẢI nêu rõ phần chi trong mức trần được trừ và phần chi VƯỢT quá mức trần là KHÔNG được trừ. Mức trần tính theo tháng lương bình quân là tổng chi phúc lợi cả năm cho mỗi người lao động, không phải mỗi tháng.

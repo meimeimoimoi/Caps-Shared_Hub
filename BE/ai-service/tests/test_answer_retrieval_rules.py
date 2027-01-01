@@ -67,6 +67,114 @@ class PremiseFigureHintTests(unittest.TestCase):
         self.assertIn("[1] nêu 10%", mock_llm.invoke.call_args_list[1].args[0])
 
 
+class AnswerCoverageTests(unittest.TestCase):
+    question = "Thuế TNCN của nhân viên có được tính vào chi phí được trừ khi tính thuế TNDN không?"
+    period = "2026-01-01 đến 2026-12-31"
+
+    def test_listed_term_requires_a_definition(self):
+        listed = _hit("Doanh thu bao gồm trợ giá, phụ thu, phụ trội mà doanh nghiệp được hưởng.")
+        defined = _hit("Phụ trội là khoản bổ sung theo thỏa thuận.")
+        with patch("app.modules.rag.generation.generator.llm_model") as model:
+            result = GroundedGenerator.generate_answer("Phụ trội là gì?", [listed], self.period)
+            self.assertEqual(result["answer_status"], AnswerStatus.REJECTED)
+            self.assertIn("liệt kê", result["answer"])
+            model.invoke.assert_not_called()
+            model.invoke.return_value = SimpleNamespace(content=json.dumps({
+                "answerable": True, "used_sources": [2],
+                "conclusion": "Phụ trội là khoản bổ sung theo thỏa thuận [2].",
+            }))
+            result = GroundedGenerator.generate_answer("Phụ trội là gì?", [listed, defined], self.period)
+            self.assertEqual(result["answer_status"], AnswerStatus.ANSWERED)
+
+    def test_payroll_exception_comes_from_the_cited_clause_before_validation(self):
+        exception = "doanh nghiệp ký hợp đồng lao động quy định tiền lương không bao gồm thuế thu nhập cá nhân"
+        provision = _hit("Các khoản chi không được trừ\nNội dung: Thuế thu nhập cá nhân, trừ trường hợp "
+                         + exception + "; tiền chậm nộp.")
+        with patch("app.modules.rag.generation.generator.llm_model") as model:
+            model.invoke.return_value = SimpleNamespace(content=json.dumps({
+                "answerable": True, "used_sources": [2], "conclusion": "Không trừ thuế TNCN của nhân viên [2].",
+            }))
+            result = GroundedGenerator.generate_answer(
+                self.question, [_hit("Công tác phí."), provision], self.period,
+            )
+        self.assertEqual(result["answer_status"], AnswerStatus.ANSWERED)
+        self.assertIn(exception + " [1]", result["answer"])
+        self.assertNotIn("tiền chậm nộp", result["answer"])
+        self.assertEqual(model.invoke.call_count, 1)
+
+    def test_multiple_questions_name_only_the_missing_topic(self):
+        hit = _hit("Thuế thu nhập cá nhân không được trừ khi tính thuế thu nhập doanh nghiệp.")
+        household = _hit("Hộ kinh doanh kê khai doanh thu để tính thuế thu nhập cá nhân.")
+        question = "Thuế TNCN có tính vào doanh thu và có được trừ vào chi phí khi tính TNDN không?"
+        result = GroundedGenerator.generate_answer(question, [hit, household], self.period)
+        self.assertEqual(result["answer_status"], AnswerStatus.REJECTED)
+        self.assertIn("doanh thu", result["answer"])
+        self.assertNotIn("chi phí", result["answer"])
+
+    def test_combined_rate_and_deadline_cannot_pass_with_just_a_rate(self):
+        hit = _hit("Thuế suất thuế thu nhập doanh nghiệp là 20%.")
+        with patch("app.modules.rag.generation.generator.llm_model") as model:
+            model.invoke.return_value = SimpleNamespace(content=json.dumps({
+                "answerable": True, "used_sources": [1], "conclusion": "Thuế suất TNDN là 20% [1].",
+            }))
+            result = GroundedGenerator.generate_answer(
+                "Thuế suất TNDN là bao nhiêu và hạn nộp là khi nào?", [hit], self.period,
+            )
+        self.assertEqual(result["answer_status"], AnswerStatus.REJECTED)
+        self.assertIn("thời hạn", result["answer"])
+        self.assertFalse(result["citations"])
+
+    def test_targeted_search_keeps_direct_provision_and_temporal_filter(self):
+        from app.modules.rag.retrieval import retriever
+        travel = _hit("Tiền đi công tác của nhân viên.", hit_id=1)
+        direct = _hit("Các khoản chi không được trừ: thuế thu nhập cá nhân.", hit_id=2)
+        with (
+            patch.object(retriever.TemporalRetriever, "_search", return_value=[travel]),
+            patch.object(retriever.TemporalRetriever, "_query", return_value=[direct, travel]) as query,
+            patch.object(retriever, "_embed_query_cached", return_value=[0.1]),
+            patch.object(retriever, "_fetch_split_part_siblings", return_value=[]),
+        ):
+            selected = retriever.TemporalRetriever.retrieve_for_chat(self.question, "2026-01-01", "2026-12-31")
+        self.assertEqual(selected[0].id, direct.id)
+        self.assertEqual(sum(hit.id == direct.id for hit in selected), 1)
+        query.assert_called_once()
+        filters = str(query.call_args.args[1])
+        for term in ("status", "effective_from", "effective_to", "thuế thu nhập cá nhân"):
+            self.assertIn(term, filters)
+
+    def test_travel_allowance_cannot_answer_employee_tax_even_with_high_vector_score(self):
+        hit = _hit("Chi phí công tác của nhân viên được trừ khi có chứng từ.", score=0.96)
+        with patch("app.modules.rag.generation.generator.llm_model") as model:
+            result = GroundedGenerator.generate_answer(self.question, [hit], self.period)
+            model.invoke.assert_not_called()
+        self.assertEqual(result["answer_status"], AnswerStatus.REJECTED)
+        self.assertIn("chi phí", result["answer"])
+
+    def test_definition_or_missing_exception_cannot_pass_or_fall_back_to_quote(self):
+        from app.modules.rag.retrieval.reranker import set_rerank_score
+        hit = _hit("Các khoản chi không được trừ: thuế thu nhập cá nhân, trừ trường hợp hợp đồng "
+                   "lao động quy định tiền lương không bao gồm thuế thu nhập cá nhân.")
+        set_rerank_score(hit, 0.95)
+        for reply in ("Chi phí là khoản chi của doanh nghiệp [1].", "Không được trừ thuế TNCN [1]."):
+            with self.subTest(reply=reply), patch("app.modules.rag.generation.generator.llm_model") as model:
+                model.invoke.return_value = SimpleNamespace(content=json.dumps(
+                    {"answerable": True, "used_sources": [1], "conclusion": reply}))
+                result = GroundedGenerator.generate_answer(self.question, [hit], self.period)
+                self.assertEqual(result["answer_status"], AnswerStatus.REJECTED)
+                self.assertFalse(result["citations"])
+                self.assertLessEqual(model.invoke.call_count, 2)
+
+    def test_low_rerank_does_not_retry_on_vector_similarity_alone(self):
+        from app.modules.rag.retrieval.reranker import set_rerank_score
+        hit = _hit("Doanh nghiệp phải kê khai đầy đủ.", score=0.95)
+        set_rerank_score(hit, 0.01)
+        with patch("app.modules.rag.generation.generator.llm_model") as model:
+            model.invoke.return_value = SimpleNamespace(content='{"answerable":false,"used_sources":[],"conclusion":""}')
+            result = GroundedGenerator.generate_answer("Hồ sơ chuyển lỗ gồm những gì?", [hit], self.period)
+            self.assertEqual(result["answer_status"], AnswerStatus.REJECTED)
+            self.assertEqual(model.invoke.call_count, 1)
+
+
 class DocumentBackfillTests(unittest.TestCase):
     DECREE = _hit("Mức tính tiền chậm nộp và thời gian tính được thực hiện theo Luật Quản lý thuế.", doc="252/2026/NĐ-CP")
     LAW = _hit("Mức tính tiền chậm nộp bằng 0,03%/ngày tính trên số tiền thuế chậm nộp.", doc="108/2025/QH15")
