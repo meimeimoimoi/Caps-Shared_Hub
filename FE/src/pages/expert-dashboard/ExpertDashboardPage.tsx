@@ -287,7 +287,7 @@ export default function ExpertDashboardPage() {
                         <Link
                           to={`/expert/cases/${encodeURIComponent(item.id)}`}
                           state={returnState}
-                          className="group hover:bg-accent-soft/40 focus-visible:bg-accent-soft grid gap-4 px-5 py-5 transition-colors focus-visible:outline-none motion-reduce:transition-none sm:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)] sm:items-center sm:px-6"
+                          className="group data-row focus-visible:bg-accent-soft grid gap-4 px-5 py-5 focus-visible:outline-none motion-reduce:transition-none sm:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)] sm:items-center sm:px-6"
                         >
                           <div className="min-w-0">
                             <h3 className="text-fg-strong group-hover:text-accent-text text-base font-semibold break-words">

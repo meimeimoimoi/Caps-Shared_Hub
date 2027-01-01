@@ -158,7 +158,7 @@ export default function ExpertSettingsPage() {
           })}
         </nav>
         <section
-          className="ep-settings-content min-w-0 rounded-xl bg-[var(--ep-surface)] p-8 ring-1 ring-[var(--ep-line)] max-[1101px]:p-6 max-[768px]:p-5"
+          className="ep-settings-content min-w-0 rounded-2xl bg-[var(--ep-surface)] p-8 ring-1 ring-[var(--ep-line)] max-[1101px]:p-6 max-[768px]:p-5"
           aria-labelledby="settings-section-heading"
         >
           <header className="flex items-center gap-2 pb-5 [&_h2]:text-[22px] [&_h2]:font-semibold [&_h2:focus]:outline-none [&_p]:mt-2 [&_p]:text-[14px] [&_p]:text-[var(--ep-muted)]">
@@ -260,7 +260,7 @@ export default function ExpertSettingsPage() {
                   </HelpTip>
                 </div>
                 <Link
-                  className="ep-settings-text-link inline-flex items-center gap-[5px] [padding:3px_0] text-[12px] whitespace-nowrap text-[var(--ep-accent-text)]! [&:hover]:underline [&:hover]:underline-offset-1"
+                  className="ep-settings-text-link inline-flex items-center gap-[5px] [padding:3px_0] text-[12px] whitespace-nowrap text-[var(--ep-accent-text)]! action-compact"
                   to={{ pathname: '/expert/services', search }}
                 >
                   {t('myServices')}

@@ -157,7 +157,7 @@ export default function DashboardPage() {
                   >
                     <Link
                       to={`/cases/${c.id}`}
-                      className="group hover:bg-sunken/50 focus-visible:outline-accent flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg py-4 focus-visible:outline-2 focus-visible:outline-offset-2"
+                      className="group data-row focus-visible:outline-accent flex flex-wrap items-center gap-x-6 gap-y-3 rounded-lg py-4 focus-visible:outline-2 focus-visible:outline-offset-2"
                     >
                       <div className="min-w-0 flex-1 basis-64">
                         <StatusBadge

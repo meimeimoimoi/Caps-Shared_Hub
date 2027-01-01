@@ -1,3 +1,4 @@
+import { useStaffPasskeyEnabled } from '@/features/auth/hooks/useStaffState'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import {
   useState,
@@ -65,6 +66,8 @@ const BILLING_MONTHS = 12
  * the account has permission for. */
 export default function AdminDashboardPage() {
   const nav = useAdminNav()
+  const passkey = useStaffPasskeyEnabled()
+  const isLocked = (error: unknown) => passkey && requiresStaffVerification(error)
   const { t } = useTranslation('admin')
   const f = useFormatters()
   const [now, setNow] = useState(() => Date.now())
@@ -79,7 +82,7 @@ export default function AdminDashboardPage() {
         predicate: (query) =>
           query.queryKey[0] === 'private' && query.state.status === 'error',
       }).reduce((flags, query) =>
-        flags | (requiresStaffVerification(query.state.error) ? 1 : 2), 0),
+        flags | (isLocked(query.state.error) ? 1 : 2), 0),
     () => 0
   )
   const online = useSyncExternalStore(
@@ -89,13 +92,14 @@ export default function AdminDashboardPage() {
   )
   const [slow, setSlow] = useState(false)
   const waitingForUser = useStaffPrompt((s) => !!s.prompt || s.devicePrompts > 0)
+  // No slow warning while a passkey prompt waits for the user; the cleanup ends it when either changes
   useEffect(() => {
-    if (!fetching || waitingForUser) {
-      setSlow(false)
-      return
-    }
+    if (!fetching || waitingForUser) return
     const timer = window.setTimeout(() => setSlow(true), 8000)
-    return () => window.clearTimeout(timer)
+    return () => {
+      window.clearTimeout(timer)
+      setSlow(false)
+    }
   }, [fetching, waitingForUser])
   const refresh = () => {
     setNow(Date.now())
@@ -220,7 +224,7 @@ export default function AdminDashboardPage() {
       section="overview"
       breadcrumb={t('navigation.overview')}
     >
-      <div className="[&_.paper]:rounded-xl! [&_.paper]:shadow-sm! [&_h1]:font-sans! [&_h2]:font-sans!">
+      <div className="[&_.paper]:shadow-sm! [&_h1]:font-sans! [&_h2]:font-sans!">
       <PageHeader
         title={t('dashboard.title')}
         help={t('dashboard.ui.help')}
@@ -297,7 +301,7 @@ export default function AdminDashboardPage() {
                       to={n.to}
                       className={cn(
                         // Urgency shows in the icon only: tinting every row highlights nothing
-                        'group motion-interactive hover:bg-desk-2 flex items-center gap-4 px-5 py-3.5 no-underline md:px-6'
+                        'group motion-interactive data-row flex items-center gap-4 px-5 py-3.5 no-underline md:px-6'
                       )}
                     >
                       <span
@@ -351,7 +355,7 @@ export default function AdminDashboardPage() {
             {canReview && (
               <KpiCard
                 icon={ClipboardCheck}
-                locked={requiresStaffVerification(applications.error)}
+                locked={isLocked(applications.error)}
                 label={t('dashboard.kpi.pending')}
                 value={applications.data && pending.length}
                 failed={applications.isError}
@@ -369,7 +373,7 @@ export default function AdminDashboardPage() {
             {canApprove && (
               <KpiCard
                 icon={ShieldCheck}
-                locked={requiresStaffVerification(queryClient.getQueryState(adminKeys.queueCounts('approval'))?.error)}
+                locked={isLocked(queryClient.getQueryState(adminKeys.queueCounts('approval'))?.error)}
                 label={t('dashboard.kpi.finalApproval')}
                 value={nav.approvalPendingCount}
                 failed={nav.queuesFailed}
@@ -387,7 +391,7 @@ export default function AdminDashboardPage() {
             {canApprove && (
               <KpiCard
                 icon={UsersRound}
-                locked={requiresStaffVerification(experts.error)}
+                locked={isLocked(experts.error)}
                 label={t('dashboard.kpi.experts')}
                 value={experts.data?.servingExperts}
                 failed={experts.isError}
@@ -401,7 +405,7 @@ export default function AdminDashboardPage() {
             {canSeeMoney && (
               <KpiCard
                 icon={Wallet}
-                locked={requiresStaffVerification(billing.error)}
+                locked={isLocked(billing.error)}
                 label={t('dashboard.kpi.held')}
                 value={billing.data && held.amount}
                 failed={billing.isError}
@@ -424,7 +428,7 @@ export default function AdminDashboardPage() {
             id="dash-vetting"
             title={t('dashboard.vetting')}
             empty={
-              requiresStaffVerification(applications.error)
+              isLocked(applications.error)
                 ? t('staffVerification.locked')
                 : applications.isError
                 ? t('dashboard.kpi.failed')
@@ -452,7 +456,7 @@ export default function AdminDashboardPage() {
             id="dash-escrow"
             title={t('dashboard.escrow')}
             empty={
-              requiresStaffVerification(billing.error)
+              isLocked(billing.error)
                 ? t('staffVerification.locked')
                 : billing.isError
                 ? t('dashboard.kpi.failed')
@@ -482,7 +486,7 @@ export default function AdminDashboardPage() {
                   <li key={fee.serviceCode}>
                     <Link
                       to="/admin/platform-fees"
-                      className="hover:bg-desk-2 motion-interactive -mx-2 flex items-baseline gap-4 rounded px-2 py-2.5 no-underline"
+                      className="data-row motion-interactive -mx-2 flex items-baseline gap-4 rounded px-2 py-2.5 no-underline"
                     >
                       <span className="text-fg-muted num w-14 shrink-0">
                         {f.dateOnly(fee.pending!.effectiveFrom.slice(0, 10), {
@@ -512,7 +516,7 @@ export default function AdminDashboardPage() {
               >
                 {fees.isLoading
                   ? t('dashboard.loading')
-                  : requiresStaffVerification(fees.error)
+                  : isLocked(fees.error)
                     ? t('staffVerification.locked')
                     : fees.isError && !fees.data
                     ? t('dashboard.ui.upcomingFailed')

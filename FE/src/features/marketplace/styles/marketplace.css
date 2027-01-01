@@ -571,7 +571,7 @@
   border: 1px solid var(--rule);
   border-radius: 10px;
   background: var(--sheet);
-  transition: border-color 0.25s var(--ease-out);
+  transition: background-color var(--ui-row-duration) ease;
 }
 /* Hiện dần khi cuộn tới (useRevealRows gắn data-mk-in + --i theo thứ tự trong lượt) */
 #shub-home.mk .mk-row[data-mk-reveal]:not([data-mk-in]) {
@@ -583,7 +583,7 @@
   animation-delay: calc(var(--i, 0) * 80ms);
 }
 #shub-home.mk .mk-row:hover {
-  border-color: var(--ink-2);
+  background-color: var(--ui-row-hover);
 }
 @keyframes mk-rowIn {
   from {

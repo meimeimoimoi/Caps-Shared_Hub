@@ -32,7 +32,7 @@ export function ExpertBioView({
     .toUpperCase()
 
   return (
-    <article className={`border-border bg-paper text-fg rounded-xl border ${preview ? 'eb-preview-card' : ''}`}>
+    <article className={`border-border bg-paper text-fg rounded-2xl border ${preview ? 'eb-preview-card' : ''}`}>
       <header className="border-border flex flex-wrap items-center gap-5 border-b p-6 md:p-8">
         {bio.avatarUrl && bio.avatarUrl !== failedAvatar ? (
           <img

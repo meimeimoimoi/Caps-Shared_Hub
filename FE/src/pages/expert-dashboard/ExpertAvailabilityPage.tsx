@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useRef, useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { RegistrationJourney } from '@/features/expert-registration/components/RegistrationJourney'
@@ -66,7 +67,7 @@ export default function ExpertAvailabilityPage() {
     <div className="mx-auto max-w-[1360px] [&_h1]:font-sans [&_h1]:text-[30px]! max-sm:[&_h1]:text-[26px]! [&_h2]:font-sans">
       <PageHeader title={t('availabilityPage.title')} help={t('availabilityPage.description')} />
       {context.data?.stage === 'SERVICE_SETUP' && <RegistrationJourney phase="setup" />}
-      {context.data?.services.some((service) => service.qualificationStatus === 'APPROVED_FOR_SERVICE') && <section className="mt-6 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6"><h2 className="font-semibold">{t('setupActivation.title')}</h2><ApprovedSetup currentStep="availability" setup={{ serviceCode: context.data.services.find((service) => service.qualificationStatus === 'APPROVED_FOR_SERVICE')!.serviceId, context: context.data, loading: context.isPending, failed: context.isError }} />{context.isError && <button className="btn btn-secondary mt-3" onClick={() => void context.refetch()}>{t('refresh')}</button>}</section>}
+      {context.data?.services.some((service) => service.qualificationStatus === 'APPROVED_FOR_SERVICE') && <section className="mt-6 rounded-2xl border border-border-subtle bg-paper p-5 sm:p-6"><h2 className="font-semibold">{t('setupActivation.title')}</h2><ApprovedSetup currentStep="availability" setup={{ serviceCode: context.data.services.find((service) => service.qualificationStatus === 'APPROVED_FOR_SERVICE')!.serviceId, context: context.data, loading: context.isPending, failed: context.isError }} />{context.isError && <button className="btn btn-secondary mt-3" onClick={() => void context.refetch()}>{t('refresh')}</button>}</section>}
       {saved && <p role="status" className="mt-4 rounded-lg bg-success-soft p-3 text-sm text-success">{t('setupActivation.saved')}</p>}
 
       {error && (
@@ -91,7 +92,7 @@ export default function ExpertAvailabilityPage() {
 
       {data && (
         <>
-          <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
+          <section className="mt-6 rounded-2xl border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
             <div className="inline-flex items-center gap-2">
               <h2 className="font-semibold text-[var(--ep-ink)]">{t('availabilityPage.capacityTitle')}</h2>
               <HelpTip label={t('availabilityPage.capacityTitle')}>
@@ -105,7 +106,7 @@ export default function ExpertAvailabilityPage() {
               className="mt-4 flex flex-wrap items-end gap-3 text-sm"
             >
               <label className="flex flex-col gap-1">
-                <span>{t('availabilityPage.capacityLabel')} <span className="text-danger">*</span></span>
+                <span>{t('availabilityPage.capacityLabel')} <RequiredMark /></span>
                 <input
                   type="number"
                   name="capacity"
@@ -157,7 +158,7 @@ export default function ExpertAvailabilityPage() {
             </p>
           </section>
 
-          <section className="mt-6 rounded-lg border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
+          <section className="mt-6 rounded-2xl border border-[var(--ep-border)] bg-[var(--ep-surface)] p-5">
             <div className="inline-flex items-center gap-2">
               <h2 className="font-semibold text-[var(--ep-ink)]">{t('availabilityPage.servicesTitle')}</h2>
               <HelpTip label={t('availabilityPage.servicesTitle')}>

@@ -36,7 +36,7 @@ export default function ExpertPricingPage() {
         {t('pricing.loading')}
       </div>
     )
-  if (context.isError && !context.data) return <div role="alert" className="rounded-xl bg-paper p-6"><p>{t('pricing.loadFailed')}</p><button type="button" className="btn btn-secondary mt-4" onClick={() => void context.refetch()}>{t('pricing.retry')}</button></div>
+  if (context.isError && !context.data) return <div role="alert" className="rounded-2xl bg-paper p-6"><p>{t('pricing.loadFailed')}</p><button type="button" className="btn btn-secondary mt-4" onClick={() => void context.refetch()}>{t('pricing.retry')}</button></div>
   if (!service)
     return (
       <>
@@ -92,7 +92,7 @@ function PricingService({
           {qualified ? t('approvedForService') : !activeAccount ? t('pricingFlow.inactive.title') : service.qualificationStatus ? display.qualification(service.qualificationStatus) : t('pricingFlow.unregistered.title')}
         </span>}
       />
-      {contextState.stage === 'SERVICE_SETUP' && <><RegistrationJourney phase="setup" /><section className="rounded-xl border border-border-subtle bg-paper p-5 sm:p-6"><h2 className="font-semibold">{t('setupActivation.title')}</h2><ApprovedSetup currentStep="pricing" setup={{ serviceCode: service.serviceId, context: contextState, loading: false, failed: false }} /></section></>}
+      {contextState.stage === 'SERVICE_SETUP' && <><RegistrationJourney phase="setup" /><section className="rounded-2xl border border-border-subtle bg-paper p-5 sm:p-6"><h2 className="font-semibold">{t('setupActivation.title')}</h2><ApprovedSetup currentStep="pricing" setup={{ serviceCode: service.serviceId, context: contextState, loading: false, failed: false }} /></section></>}
       {!qualified ? (
         <PricingReadiness service={service} applicationStatus={applicationStatus} activeAccount={activeAccount} />
       ) : query.isError ? (
@@ -139,7 +139,7 @@ function PricingReadiness({ service, applicationStatus, activeAccount }: { servi
   const nextPath = state === 'application' ? '/expert/application' : state === 'inactive' ? '/expert/overview' : '/expert/qualifications'
   const actionKey = state === 'preparing' || state === 'supplement' || state === 'unregistered' ? 'complete' : state === 'application' ? 'openApplication' : state === 'inactive' ? 'overview' : 'track'
   return (
-    <section className="overflow-hidden rounded-xl border border-border-subtle bg-paper">
+    <section className="overflow-hidden rounded-2xl border border-border-subtle bg-paper">
       <RegistrationJourney phase={registrationPhase(applicationStatus, service.qualificationStatus)} />
       <div className="grid items-start gap-6 px-5 py-6 sm:px-6 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="min-w-0 space-y-4">

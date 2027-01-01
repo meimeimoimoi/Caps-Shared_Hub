@@ -58,7 +58,11 @@ export default function ExpertIncomePage() {
     () =>
       sortRows(
         transactions,
-        (row) => (sort.key === 'amount' ? row.amount : sort.key === 'id' ? row.id : row.date),
+        (row) => {
+          if (sort.key === 'status') return ['pending', 'cleared', 'withdrawn'].indexOf(row.status)
+          if (sort.key === 'amount') return row.amount
+          return sort.key === 'id' ? row.id : row.date
+        },
         sort.direction
       ),
     [transactions, sort]
@@ -170,7 +174,7 @@ export default function ExpertIncomePage() {
               <SortableTh column="amount" sort={sort} onSort={onSort} className="text-right">
                 {t('amount')}
               </SortableTh>
-              <th scope="col">{t('status')}</th>
+              <SortableTh column="status" sort={sort} onSort={onSort}>{t('status')}</SortableTh>
             </tr>
           </thead>
           <tbody>
@@ -202,7 +206,7 @@ export default function ExpertIncomePage() {
         {paged.rows.map((trx) => (
           <li
             key={trx.id}
-            className="rounded-lg border border-[var(--ep-line)] bg-[var(--ep-surface)] p-4"
+            className="data-row rounded-2xl border border-[var(--ep-line)] bg-[var(--ep-surface)] p-4"
           >
             <div className="flex items-start justify-between gap-3">
               <span className="text-sm font-medium">{trx.desc}</span>

@@ -132,7 +132,7 @@ function BioEditor({ saved }: { saved: ExpertBio }) {
         <div className="grid min-w-0 gap-6">
         <form
           noValidate
-          className="min-w-0 rounded-xl border border-border-subtle bg-paper p-5 sm:p-6"
+          className="min-w-0 rounded-2xl border border-border-subtle bg-paper p-5 sm:p-6"
           aria-busy={mutation.isPending}
           onSubmit={(e) => {
             e.preventDefault()
