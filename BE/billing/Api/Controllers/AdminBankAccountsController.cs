@@ -40,10 +40,12 @@ public sealed class AdminBankAccountsController(ICurrentUser currentUser) : Cont
         [FromQuery, MaxLength(32)] string? status = null,
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 20,
-        [FromQuery, MaxLength(16)] string? owner = null
+        [FromQuery, MaxLength(16)] string? owner = null,
+        [FromQuery, MaxLength(32)] string? sortBy = null,
+        [FromQuery] bool descending = true
     )
     {
-        var accounts = await handler.HandleAsync(new(status, page, pageSize, owner), ct);
+        var accounts = await handler.HandleAsync(new(status, page, pageSize, owner, sortBy, descending), ct);
         await audit.HandleAsync(new(UserId, "FULL_BANK_ACCOUNTS", accounts.Items.Length), ct);
         Response.Headers.CacheControl = "private, no-store";
         return Ok(ApiResponse<ReviewBankAccountPageResponse>.Ok(accounts));

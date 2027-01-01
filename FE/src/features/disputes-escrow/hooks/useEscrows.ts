@@ -72,6 +72,7 @@ export function useEscrows(enabled = true) {
     rows,
     {
       caseId: (e) => e.caseId,
+      status: (e) => e.status,
       client: (e) => e.client,
       expert: (e) => e.expert,
       amount: (e) => e.amount,

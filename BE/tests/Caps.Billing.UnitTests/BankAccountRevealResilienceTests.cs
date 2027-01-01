@@ -348,6 +348,8 @@ public sealed class BankAccountRevealResilienceTests
             string? ownerKind,
             int skip,
             int take,
+            string? sortBy,
+            bool descending,
             CancellationToken ct
         ) =>
             Task.FromResult<IReadOnlyList<BankAccount>>(

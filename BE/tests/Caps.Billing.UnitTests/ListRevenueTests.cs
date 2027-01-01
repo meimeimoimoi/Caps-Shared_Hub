@@ -127,6 +127,8 @@ public sealed class ListRevenueTests
             DateTimeOffset endBefore,
             (DateTimeOffset At, Guid Id)? before,
             int take,
+            string sortBy,
+            bool descending,
             CancellationToken ct
         )
         {

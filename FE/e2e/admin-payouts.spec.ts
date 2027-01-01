@@ -399,7 +399,8 @@ test('payout and escrow views preserve guarded money actions and fit the viewpor
     )
     .toBe(true)
   await page.setViewportSize({ width: 1536, height: 1000 })
-  await page.getByRole('button', { name: 'Tiền ký quỹ', exact: true }).click()
+  // The escrow view is a sidebar link since the admin navigation moved its tabs there
+  await page.getByRole('link', { name: 'Tiền ký quỹ', exact: true }).click()
   await expect(rows).toHaveCount(2)
   await page.screenshot({
     path: 'test-results/escrow-list.png',

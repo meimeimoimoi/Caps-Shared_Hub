@@ -12,7 +12,9 @@ namespace Caps.Billing.Application.Features.Stats;
 public sealed record ListRevenueQuery(
     DateOnly From,
     DateOnly To,
-    (DateTimeOffset At, Guid Id)? Before = null
+    (DateTimeOffset At, Guid Id)? Before = null,
+    string SortBy = "settledAt",
+    bool Descending = true
 );
 
 /// <summary>
@@ -33,6 +35,8 @@ public sealed class ListRevenueHandler(IBillingStatsReader stats)
             endBefore,
             query.Before is { } b ? (b.At.ToUniversalTime(), b.Id) : null,
             PageSize + 1,
+            query.SortBy,
+            query.Descending,
             ct
         );
         var items = rows.Take(PageSize).ToArray();

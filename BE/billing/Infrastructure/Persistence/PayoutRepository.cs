@@ -20,6 +20,11 @@ public sealed class PayoutRepository(BillingDbContext db) : IPayoutRepository
         var source = Filter(filter);
         var ordered = sortBy switch
         {
+            "status" => descending ? source.OrderByDescending(x => x.Status) : source.OrderBy(x => x.Status),
+            "kind" => descending ? source.OrderByDescending(x => x.PayoutType) : source.OrderBy(x => x.PayoutType),
+            "completedAt" => descending
+                ? source.OrderBy(x => x.CompletedAt == null).ThenByDescending(x => x.CompletedAt)
+                : source.OrderBy(x => x.CompletedAt == null).ThenBy(x => x.CompletedAt),
             "amount" => descending
                 ? source.OrderByDescending(x => x.Amount)
                 : source.OrderBy(x => x.Amount),

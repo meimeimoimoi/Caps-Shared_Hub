@@ -1,4 +1,5 @@
 import { DEFAULT_PAGE_SIZE } from '@/lib/pagination'
+import { useSortState } from '@/hooks/useTableSort'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
@@ -30,10 +31,11 @@ export function useBankReview(owner: BankAccountOwner) {
   const [status, setStatusState] = useState<string | null>('UNVERIFIED')
   const [page, setPage] = useState(1)
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE)
+  const ordering = useSortState({ key: 'createdAt', direction: 'desc' })
   const query = useQuery({
-    queryKey: [...all, owner, status, page, pageSize],
+    queryKey: [...all, owner, status, page, pageSize, ordering.sort],
     queryFn: ({ signal }) =>
-      getBankAccountsForReview(status, owner, page, signal, pageSize),
+      getBankAccountsForReview(status, owner, page, signal, pageSize, ordering.sort),
     // Keep the current page on screen while the next one loads
     placeholderData: keepPreviousData,
   })
@@ -47,6 +49,11 @@ export function useBankReview(owner: BankAccountOwner) {
     call.finally(() => qc.invalidateQueries({ queryKey: all }))
   return {
     ...query,
+    sort: ordering.sort,
+    onSort: (key: string) => {
+      ordering.onSort(key)
+      setPage(1)
+    },
     names: names.data,
     users: users.data,
     status,

@@ -173,6 +173,8 @@ public sealed class ReviewBankAccountTests
             string? ownerKind,
             int skip,
             int take,
+            string? sortBy,
+            bool descending,
             CancellationToken ct
         ) => throw new NotSupportedException();
 

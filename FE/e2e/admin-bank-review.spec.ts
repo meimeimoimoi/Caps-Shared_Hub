@@ -1,8 +1,6 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 
-test('bank review pages isolate approval, rejection and QR details', async ({
-  page,
-}) => {
+async function mockBankReview(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const user = {
     id: 'billing-admin',
@@ -43,6 +41,9 @@ test('bank review pages isolate approval, rejection and QR details', async ({
   )
   await page.route('**/api/v1/users/me', (route) =>
     route.fulfill({ json: { success: true, data: backend } })
+  )
+  await page.route('**/api/v1/auth/staff-verification/state', (route) =>
+    route.fulfill({ json: { success: true, data: 'VERIFIED' } })
   )
   await page.route('**/api/v1/admin/users?*', (route) =>
     route.fulfill({
@@ -132,6 +133,32 @@ test('bank review pages isolate approval, rejection and QR details', async ({
       },
     })
   })
+  return () => writes
+}
+
+test('bank rows show an accessible orange detail icon for both account types', async ({ page }) => {
+  const writes = await mockBankReview(page)
+  await page.setViewportSize({ width: 1440, height: 1000 })
+  for (const path of ['/admin/bank-accounts', '/admin/refund-accounts']) {
+    await page.goto(path)
+    const details = page.getByRole('button', { name: 'Xem chi tiết', exact: true })
+    await expect(details).toBeVisible()
+    await details.hover()
+    await expect(page.getByRole('tooltip')).toHaveText('Xem chi tiết')
+    await expect(details).toHaveCSS('background-color', 'rgb(204, 74, 0)')
+    await expect(details.locator('svg')).toHaveCSS('color', 'rgb(255, 255, 255)')
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await details.click()
+    await expect(page.getByRole('dialog')).toContainText('000000001234')
+  }
+  expect(writes()).toBe(0)
+})
+
+test('bank review pages isolate approval, rejection and QR details', async ({
+  page,
+}) => {
+  const writes = await mockBankReview(page)
   for (const path of ['/admin/bank-accounts', '/admin/refund-accounts']) {
     await page.setViewportSize({ width: 1440, height: 1000 })
     await page.goto(path)
@@ -242,5 +269,5 @@ test('bank review pages isolate approval, rejection and QR details', async ({
       fullPage: true,
     })
   }
-  expect(writes).toBe(0)
+  expect(writes()).toBe(0)
 })

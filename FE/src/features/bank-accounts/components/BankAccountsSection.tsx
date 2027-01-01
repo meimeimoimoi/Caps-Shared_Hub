@@ -1,3 +1,5 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
+import { RowAction } from '@/components/ui/actions/row-action'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
@@ -74,7 +76,7 @@ export function BankAccountsSection({
   }
 
   return (
-    <section className={ownerKind === 'EXPERT' ? 'mt-8' : 'border-border-subtle bg-paper rounded-xl border px-5 pt-4 pb-2'} aria-labelledby="bank-accounts">
+    <section className={ownerKind === 'EXPERT' ? 'mt-8' : 'border-border-subtle bg-paper rounded-2xl border px-5 pt-4 pb-2'} aria-labelledby="bank-accounts">
       {ownerKind === 'CLIENT' ? (
         <>
           <div className="flex items-center justify-between gap-3">
@@ -88,16 +90,26 @@ export function BankAccountsSection({
           </div>
           <ul className="divide-border-subtle mt-2 divide-y text-sm">
             {accounts.map((a) => (
-              <li key={a.id} className="py-3">
+              <li key={a.id} className="data-row py-3">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <span className="text-fg-strong num text-base font-semibold">{a.bankName} •••• {a.accountLast4}</span>
                   <StatusBadge showIndicator={false} status={{ label: t(`bankAccounts.status.${a.status}`), tone: STATUS_TONE[a.status] }} />
                 </div>
                 <p className="text-fg-muted mt-0.5 break-words">{a.accountHolderName}{a.isDefault && `, ${t('bankAccounts.default').toLowerCase()}`}</p>
                 {a.rejectionReason && <p className="text-danger mt-1">{a.rejectionReason}</p>}
-                <div className="flex gap-5">
-                  <button type="button" className="text-fg-strong min-h-11 cursor-pointer font-semibold underline underline-offset-4" onClick={() => setForm(a)} aria-label={t('bankAccounts.editLabel', { account: `${a.bankName} ${a.accountLast4}` })}>{t('wallet.account.edit', { ns: 'reviewCase' })}</button>
-                  <button type="button" className="text-fg-strong min-h-11 cursor-pointer font-semibold underline underline-offset-4" onClick={() => setRemoving(a)} aria-label={t('bankAccounts.removeLabel', { account: `${a.bankName} ${a.accountLast4}` })}>{t('wallet.account.remove', { ns: 'reviewCase' })}</button>
+                <div className="flex justify-end gap-1">
+                  <RowAction
+                    label={t('wallet.account.edit', { ns: 'reviewCase' })}
+                    icon={Pencil}
+                    onClick={() => setForm(a)}
+                    aria-label={t('bankAccounts.editLabel', { account: `${a.bankName} ${a.accountLast4}` })}
+                  />
+                  <RowAction
+                    label={t('bankAccounts.removeConfirm')}
+                    icon={Trash2}
+                    onClick={() => setRemoving(a)}
+                    aria-label={t('bankAccounts.removeLabel', { account: `${a.bankName} ${a.accountLast4}` })}
+                  />
                 </div>
               </li>
             ))}
@@ -133,7 +145,7 @@ export function BankAccountsSection({
                   <th>{t('bankAccounts.accountNumber')}</th>
                   <SortableTh column="holder" sort={sorting.sort} onSort={sorting.onSort}>{t('bankAccounts.holder')}</SortableTh>
                   <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort}>{t('status')}</SortableTh>
-                  <th>
+                  <th className="text-right">
                     {t('bankAccounts.actions')}
                   </th>
                 </tr>
@@ -166,26 +178,22 @@ export function BankAccountsSection({
                       )}
                     </td>
                     <td className="text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        className="ep-button mr-2"
+                      <RowAction
+                        label={t('wallet.account.edit', { ns: 'reviewCase' })}
+                        icon={Pencil}
                         onClick={() => setForm(a)}
                         aria-label={t('bankAccounts.editLabel', {
                           account: `${a.bankName} ${a.accountLast4}`,
                         })}
-                      >
-                        <Pencil size={14} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        className="ep-button"
+                      />
+                      <RowAction
+                        label={t('bankAccounts.removeConfirm')}
+                        icon={Trash2}
                         onClick={() => setRemoving(a)}
                         aria-label={t('bankAccounts.removeLabel', {
                           account: `${a.bankName} ${a.accountLast4}`,
                         })}
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                      </button>
+                      />
                     </td>
                   </tr>
                 ))}
@@ -423,7 +431,7 @@ function AddBankAccountDialog({
             triggerLeading={<Landmark size={16} aria-hidden="true" />}
           />
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            <span className="flex items-center gap-1.5">{t('bankAccounts.accountNumber')}<span className="text-danger">*</span><HelpTip label={t('bankAccounts.accountNumber')}>{editing ? t('bankUi.editNumber', { last4: editing.accountLast4 }) : t('bankUi.numberHelp')}</HelpTip></span>
+            <span className="flex items-center gap-1.5">{t('bankAccounts.accountNumber')}<RequiredMark /><HelpTip label={t('bankAccounts.accountNumber')}>{editing ? t('bankUi.editNumber', { last4: editing.accountLast4 }) : t('bankUi.numberHelp')}</HelpTip></span>
             <input
               required
               autoComplete="off"
@@ -444,7 +452,7 @@ function AddBankAccountDialog({
             />
           </label>
           <label className="flex flex-col gap-1.5 text-sm font-semibold">
-            <span className="flex items-center gap-1.5">{t('bankAccounts.holder')}<span className="text-danger">*</span><HelpTip label={t('bankAccounts.holder')}>{t('bankUi.holderHelp')}</HelpTip></span>
+            <span className="flex items-center gap-1.5">{t('bankAccounts.holder')}<RequiredMark /><HelpTip label={t('bankAccounts.holder')}>{t('bankUi.holderHelp')}</HelpTip></span>
             <input
               required
               disabled={busy}

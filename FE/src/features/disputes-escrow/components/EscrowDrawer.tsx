@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -388,7 +389,7 @@ export function EscrowDrawer({
         >
           <label className="mt-4 flex flex-col gap-2 text-sm font-semibold">
             <span className="flex items-center gap-2">
-              {t('escrow.refund.ref')}
+              <span>{t('escrow.refund.ref')}<RequiredMark /></span>
               <HelpTip label={t('escrow.refund.ref')}>
                 {t('escrow.refund.refHint')}
               </HelpTip>
@@ -396,6 +397,7 @@ export function EscrowDrawer({
             <input
               autoFocus
               value={ref}
+              aria-required="true"
               onChange={(ev) => setRef(ev.target.value)}
               aria-invalid={!!error}
               aria-describedby={error ? 'refund-ref-error' : undefined}

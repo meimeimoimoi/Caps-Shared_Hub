@@ -1,11 +1,7 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useQuery } from '@tanstack/react-query'
-import {
-  ArrowRight,
-  ChevronDown,
-  FilterX,
-  SlidersHorizontal,
-} from 'lucide-react'
+import { ChevronDown, FilterX, SlidersHorizontal } from 'lucide-react'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
@@ -177,7 +173,7 @@ export function PayoutsTable({
   const signals = (p: Payout) => {
     const expert = payouts.names?.get(p.recipientUserId)
     const badge =
-      'mt-1 block text-xs font-semibold underline-offset-2 hover:underline'
+      'mt-1 block text-xs font-semibold action-inline'
     return (
       <>
         {expert?.accountStatus && expert.accountStatus !== 'ACTIVE' && (
@@ -964,9 +960,9 @@ export function PayoutsTable({
                 <tr className="bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold [&>th]:whitespace-nowrap">
                   <th scope="col">{t('disputes.col.caseId')}</th>
                   <th scope="col">{t('payouts.col.recipient')}</th>
-                  <th scope="col">{t('payouts.filters.kind')}</th>
+                  <SortableTh column="kind" sort={sorting.sort} onSort={sorting.onSort}>{t('payouts.filters.kind')}</SortableTh>
                   <SortableTh column="amount" sort={sorting.sort} onSort={sorting.onSort}>{t('payouts.col.amount')}</SortableTh>
-                  <th scope="col">{t('payouts.col.status')}</th>
+                  <SortableTh column="status" sort={sorting.sort} onSort={sorting.onSort}>{t('payouts.col.status')}</SortableTh>
                   <th
                     scope="col"
                     className="bg-sunken sticky right-0 !text-right"
@@ -999,7 +995,7 @@ export function PayoutsTable({
                         return
                       setSelected(p)
                     }}
-                    className="group border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t [&>td]:px-4 [&>td]:py-5"
+                    className="group border-border-subtle bg-paper data-row focus-within:bg-row-hover cursor-pointer border-t [&>td]:px-4 [&>td]:py-5"
                   >
                     <td>
                       <button
@@ -1046,16 +1042,12 @@ export function PayoutsTable({
                         }}
                       />
                     </td>
-                    <td className="bg-paper sticky right-0 !pl-0 text-right group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
-                      <button
-                        type="button"
+                    <td className="bg-inherit sticky right-0 !pl-0 text-right">
+                      <RowAction
+                        label={t('disputes.view')}
                         disabled={payouts.isPlaceholderData}
                         onClick={() => setSelected(p)}
-                        className="text-accent-text rounded-control hover:bg-accent-soft inline-flex items-center gap-2 py-2 pl-2 font-semibold whitespace-nowrap"
-                      >
-                        {t('disputes.view')}
-                        <ArrowRight size={16} aria-hidden="true" />
-                      </button>
+                      />
                     </td>
                   </tr>
                 ))}

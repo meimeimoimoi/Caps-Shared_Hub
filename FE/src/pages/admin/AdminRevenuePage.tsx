@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useSortState } from '@/hooks/useTableSort'
 import { useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -74,7 +76,8 @@ export default function AdminRevenuePage() {
   const [range, setRange] = useState(() => presetRange('month', new Date()))
   const [open, setOpen] = useState<RevenueRow | null>(null)
   // The page belongs to its range: another range starts again at page 1
-  const rangeKey = `${range.from}/${range.to}`
+  const ordering = useSortState({ key: 'settledAt', direction: 'desc' })
+  const rangeKey = `${range.from}/${range.to}/${ordering.sort.key}/${ordering.sort.direction}`
   const [paging, setPaging] = useState({ key: rangeKey, page: 1 })
   const page = paging.key === rangeKey ? paging.page : 1
   const today = isoDay(new Date())
@@ -94,9 +97,9 @@ export default function AdminRevenuePage() {
   })
   // Keyset pages of 50: billing reads only the next 50 rows, however many cases the range holds
   const pages = useInfiniteQuery({
-    queryKey: statsKeys.revenue(range.from, range.to),
+    queryKey: [...statsKeys.revenue(range.from, range.to), ordering.sort],
     queryFn: ({ pageParam, signal }) =>
-      getRevenuePage(range.from, range.to, pageParam, signal),
+      getRevenuePage(range.from, range.to, pageParam, signal, ordering.sort),
     initialPageParam: null as { at: string; id: string } | null,
     getNextPageParam: (last) =>
       last.nextAt && last.nextId ? { at: last.nextAt, id: last.nextId } : null,
@@ -297,13 +300,13 @@ export default function AdminRevenuePage() {
                       <th scope="col" className="bg-sunken sticky left-0">
                         {t('revenue.col.case')}
                       </th>
-                      <th scope="col">{t('revenue.col.settledAt')}</th>
+                      <SortableTh column="settledAt" {...ordering}>{t('revenue.col.settledAt')}</SortableTh>
                       <th scope="col">{t('revenue.col.service')}</th>
                       <th scope="col">{t('revenue.col.outcome')}</th>
                       {MONEY_COLS.map((key) => (
-                        <th key={key} scope="col" className="!text-right">
+                        <SortableTh key={key} column={key} {...ordering} className="text-right">
                           {t(`revenue.col.${key}`)}
-                        </th>
+                        </SortableTh>
                       ))}
                     </tr>
                   </thead>
@@ -313,13 +316,13 @@ export default function AdminRevenuePage() {
                       <tr
                         key={r.id}
                         onClick={() => setOpen(r)}
-                        className="group hover:bg-sunken cursor-pointer"
+                        className="group bg-paper data-row cursor-pointer"
                       >
                         {/* The code is the keyboard way into the detail; the row click is a mouse shortcut */}
-                        <td className="bg-paper group-hover:bg-sunken sticky left-0">
+                        <td className="bg-inherit sticky left-0">
                           <button
                             type="button"
-                            className="focus-visible:outline-accent font-mono whitespace-nowrap underline-offset-4 hover:underline"
+                            className="focus-visible:outline-accent cursor-pointer font-mono whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2"
                             aria-label={`${t('revenue.detail.open')} ${caseCode(r.reviewCaseId)}`}
                           >
                             {caseCode(r.reviewCaseId)}

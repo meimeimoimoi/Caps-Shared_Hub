@@ -1,15 +1,11 @@
+import { RowAction } from '@/components/ui/actions/row-action'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { ListSearchInput, ListFilter } from '@/components/ui/forms/list-toolbar'
 import { useCallback, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from 'react-i18next'
-import {
-  ArrowRight,
-  CheckCheck,
-  FilterX,
-  LoaderCircle,
-  RefreshCw,
-  } from 'lucide-react'
+import { CheckCheck, FilterX, LoaderCircle, RefreshCw } from 'lucide-react'
 import { foldVietnamese, formatDateTime } from '@/lib/utils'
 import { StatusBadge } from '@/components/ui/display/status-badge'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
@@ -179,8 +175,8 @@ export function BankAccountReviewTable({
               <tr className="bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold">
                 <th>{t(`${copy}.col.owner`)}</th>
                 <th>{t('bankReview.col.account')}</th>
-                <th>{t('bankReview.ui.holder')}</th>
-                <th>{t('bankReview.col.status')}</th>
+                <SortableTh column="holder" sort={review.sort} onSort={review.onSort}>{t('bankReview.ui.holder')}</SortableTh>
+                <SortableTh column="status" sort={review.sort} onSort={review.onSort}>{t('bankReview.col.status')}</SortableTh>
                 <th className="bg-sunken sticky right-0 !text-right">
                   {t('bankReview.col.actions')}
                 </th>
@@ -193,7 +189,7 @@ export function BankAccountReviewTable({
                   key={a.id}
                   tabIndex={review.isPlaceholderData ? -1 : 0}
                   aria-label={`${t('bankReview.ui.detail')}: ${nameOf(a)}`}
-                  className="group border-border-subtle hover:bg-sunken/60 focus-visible:outline-accent bg-paper cursor-pointer border-t [&>td]:px-4 [&>td]:py-5"
+                  className="group border-border-subtle data-row focus-visible:outline-accent bg-paper cursor-pointer border-t [&>td]:px-4 [&>td]:py-5"
                   onKeyDown={(e) => {
                     if (
                       e.target === e.currentTarget &&
@@ -237,16 +233,12 @@ export function BankAccountReviewTable({
                     {a.accountHolderName}
                   </td>
                   <td>{badge(a)}</td>
-                  <td className="bg-paper sticky right-0 group-hover:bg-[color-mix(in_srgb,var(--color-sunken)_60%,var(--color-paper))]">
-                    <button
-                      type="button"
+                  <td className="bg-inherit sticky right-0">
+                    <RowAction
+                      label={t('bankReview.ui.detail')}
                       disabled={review.isPlaceholderData}
-                      className="text-accent-text inline-flex min-h-11 w-full items-center justify-end gap-2 font-semibold whitespace-nowrap"
                       onClick={() => open(a)}
-                    >
-                      {t('bankReview.ui.detail')}
-                      <ArrowRight size={17} aria-hidden="true" />
-                    </button>
+                    />
                   </td>
                 </tr>
               ))}
