@@ -539,7 +539,8 @@ function ClaimForm({ caseId, onDone }: { caseId: string; onDone: () => void }) {
       <div className="flex flex-wrap items-center justify-end gap-3">
         {/* An untouched form needs no list of what is missing */}
         {missingKeys.length > 0 && missingKeys.length < 3 && (
-          <p className="mr-auto">
+          // Grows and wraps its own text, so both buttons stay on one line together
+          <p className="min-w-0 flex-[1_1_14rem]">
             {t('request.missing')}{' '}
             <strong className="text-fg-strong font-semibold">
               {missingKeys.map((key) => t(`claim.missing.${key}`)).join(', ')}
@@ -638,7 +639,12 @@ export function TextAction({
   const [actionError, setActionError] = useState<string | null>(null)
   return (
     <div className="border-border-subtle space-y-3 border-t pt-4 print:hidden">
-      {actionError && <Toast message={{ tone: 'error', text: actionError }} onDone={() => setActionError(null)} />}
+      {actionError && (
+        <Toast
+          message={{ tone: 'error', text: actionError }}
+          onDone={() => setActionError(null)}
+        />
+      )}
       <FormField label={label} htmlFor={id} error={error ?? undefined}>
         <textarea
           id={id}
@@ -646,7 +652,10 @@ export function TextAction({
           maxLength={4000}
           value={text}
           aria-invalid={Boolean(error)}
-          onChange={(e) => { setText(e.target.value); setError(null) }}
+          onChange={(e) => {
+            setText(e.target.value)
+            setError(null)
+          }}
           className={fieldClass}
         />
       </FormField>
