@@ -148,7 +148,7 @@ export function StaffPasskeyPanel({
       className={
         signIn
           ? 'text-white [&_.text-accent-text]:text-[var(--link)] [&_.text-fg-muted]:text-white/75 [&_ol_li::marker]:text-[var(--link)] [&_strong]:text-white'
-          : 'bg-surface border-border-subtle mb-5 rounded-xl border shadow-sm'
+          : 'bg-surface border-border-subtle mb-5 rounded-2xl border shadow-sm'
       }
     >
       <div
@@ -191,7 +191,7 @@ export function StaffPasskeyPanel({
             <ChevronDown
               size={17}
               aria-hidden
-              className={`text-fg-muted ml-auto shrink-0 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}
+              className={`text-fg-muted ml-auto shrink-0 motion-chevron ${open ? 'rotate-180' : ''}`}
             />
           </button>
         ) : signIn && state.data === 'VERIFY' && !recovering ? (
@@ -261,7 +261,7 @@ export function StaffPasskeyPanel({
       <div
         id="staff-controls"
         inert={!open}
-        className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+        className={`grid motion-disclosure ${open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
       >
         <div className="min-h-0 overflow-hidden">
           {(setup || verified) && (
@@ -661,14 +661,14 @@ export function StaffPasskeyPanel({
                       <ChevronDown
                         size={16}
                         aria-hidden
-                        className={`transition-transform duration-300 motion-reduce:transition-none ${recoveryOpen ? 'rotate-180' : ''}`}
+                        className={`motion-chevron ${recoveryOpen ? 'rotate-180' : ''}`}
                       />
                     </button>
                   </div>
                   <div
                     id="staff-recovery"
                     inert={!recoveryOpen}
-                    className={`grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none ${recoveryOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
+                    className={`grid motion-disclosure ${recoveryOpen ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'}`}
                   >
                     <div className="min-h-0 overflow-hidden">
                       {recoveryOpen && (

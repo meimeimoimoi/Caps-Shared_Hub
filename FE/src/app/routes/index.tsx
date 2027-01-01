@@ -153,6 +153,7 @@ const AdminAccountPage = lazy(() => import('@/pages/admin/AdminAccountPage'))
 const SensitiveAuditPage = lazy(
   () => import('@/pages/admin/SensitiveAuditPage')
 )
+const AdminPasskeyPage = lazy(() => import('@/pages/admin/AdminPasskeyPage'))
 const AdminUsersPage = lazy(() => import('@/pages/admin/AdminUsersPage'))
 const AdminClaimsPage = lazy(() => import('@/pages/admin/AdminClaimsPage'))
 const AdminExpertReportsPage = lazy(
@@ -466,6 +467,7 @@ const router = createBrowserRouter(
         />
         <Route path="/admin/pricing" element={<AdminPricingPage />} />
         <Route path="/admin/users" element={<AdminUsersPage />} />
+        <Route path="/admin/passkeys" element={<AdminPasskeyPage />} />
         {import.meta.env.DEV && <Route path="/admin/legal" element={<AdminLegalPage />} />}
         <Route
           path="/admin/expert-reports"

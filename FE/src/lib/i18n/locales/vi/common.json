@@ -129,6 +129,8 @@
     "knowledge": "Tìm số hiệu hoặc tên văn bản"
   },
   "notifications": {
+    "caseUnread_one": "{{code}} · {{count}} tin nhắn chưa đọc",
+    "caseUnread_other": "{{code}} · {{count}} tin nhắn chưa đọc",
     "sensitiveDownloadAlert": "Một tài khoản vừa tải tệp gốc của ít nhất 5 hồ sơ khác nhau trong 10 phút.",
     "sensitiveDownloadAlertSummary": "Tài khoản {{account}} đã tải tệp gốc của {{count}} hồ sơ trong 10 phút, tính đến {{at}}.",
     "sensitiveDownloadAlertUnknownAccount": "chưa rõ tên",
@@ -225,7 +227,8 @@
         "CLAIM_CLOSED": "Yêu cầu bồi thường đã kết thúc.",
         "expertLocked": "Quản trị viên đã đóng hồ sơ vì chuyên gia không thể tiếp tục. Toàn bộ phí sẽ được chuyển khoản hoàn lại.",
         "fieldRevoked": "Chuyên gia của hồ sơ không còn lĩnh vực hồ sơ cần. Bạn có thể dừng và được hoàn toàn bộ phí.",
-        "fieldRevokedStopped": "Bạn đã dừng hồ sơ. Toàn bộ phí sẽ được chuyển khoản hoàn lại."
+        "fieldRevokedStopped": "Bạn đã dừng hồ sơ. Toàn bộ phí sẽ được chuyển khoản hoàn lại.",
+        "unpaidCancelled": "Yêu cầu chưa thanh toán đã bị hủy vì chuyên gia không thể nhận hồ sơ. Bạn chưa bị thu tiền."
       },
       "acceptanceDue": "Kết quả thẩm định sắp tự xác nhận. Hãy nghiệm thu hoặc báo cáo vấn đề trước hạn.",
       "answerDue": "Sắp hết hạn trả lời chuyên gia. Quá hạn, hồ sơ kết thúc và bạn có thể mất toàn bộ phí.",

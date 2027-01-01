@@ -6,6 +6,7 @@ import { staffFingerprint, staffPasskey } from './staff-passkeys'
 import { requestStaffConfirmation, useStaffPrompt } from './staff-prompt'
 
 export class ApiError extends Error {
+  retryAt?: number
   readonly status?: number
   readonly code?: string
   readonly details?: unknown
@@ -54,10 +55,40 @@ export const apiClient = axios.create({
 const canRefresh = (url: string) =>
   !url.includes('/api/v1/auth/') ||
   url.includes('/staff-verification/state') ||
+  url.endsWith('/staff-verification/policy') ||
   url.endsWith('/api/v1/auth/resend-verification') ||
   url.endsWith('/api/v1/auth/logout')
 
 type ScopedConfig = InternalAxiosRequestConfig & { _epoch?: number }
+let readCooldown: { epoch: ReturnType<typeof currentEpoch>; until: number } | undefined
+const recentCalls: { time: number; route: string }[] = []
+
+// Count only local API calls, without headers, request bodies, IDs or query strings.
+function traceRequest(config: ScopedConfig) {
+  const time = Date.now()
+  const path = (config.url ?? '').split(/[?#]/)[0]
+  const route = path.split('/').map(part => !part ? '' :
+    /^[a-z][a-z-]*$|^v\d+$/.test(part) ? part : ':param'
+  ).join('/')
+  while (recentCalls.length && recentCalls[0].time <= time - 60_000) recentCalls.shift()
+  if (recentCalls.length >= 1000) recentCalls.shift()
+  recentCalls.push({ time, route: config.method + ' ' + route })
+  if (recentCalls.length === 100 || recentCalls.length === 200) reportTraffic()
+}
+
+function reportTraffic() {
+  const counts: Record<string, number> = {}
+  for (const { time, route } of recentCalls) {
+    if (time > Date.now() - 60_000) counts[route] = (counts[route] ?? 0) + 1
+  }
+  console.info('[API] Requests in this tab over the last 60 seconds')
+  console.table(counts)
+}
+
+function sharedApi(url: string) {
+  return url.startsWith('/api/v1/') && !url.startsWith('/api/v1/auth/')
+}
+
 function ensureCurrent(config?: ScopedConfig) {
   if (config?._epoch !== undefined && config._epoch !== currentEpoch()) {
     throw new axios.CanceledError('Session changed')
@@ -67,6 +98,13 @@ function ensureCurrent(config?: ScopedConfig) {
 apiClient.interceptors.request.use(async (config: ScopedConfig) => {
   ensureCurrent(config)
   config._epoch = currentEpoch()
+  if (config.method === 'get' && sharedApi(config.url ?? '') && readCooldown &&
+      readCooldown.epoch === config._epoch && Date.now() < readCooldown.until) {
+    const error = new ApiError('Too many requests.', 429, 'RATE_LIMITED')
+    error.retryAt = readCooldown.until
+    throw error
+  }
+  if (import.meta.env.DEV) traceRequest(config)
   if (!config.headers || config.headers.Authorization) return config
   let token = getAccessToken()
   // After a reload only the refresh cookie survives: get an access token before the first call.
@@ -143,7 +181,7 @@ function expireSession() {
 apiClient.interceptors.response.use(
   (response) => { ensureCurrent(response.config); return response },
   async (error) => {
-    if (axios.isCancel(error)) return Promise.reject(error)
+    if (axios.isCancel(error) || error instanceof ApiError) return Promise.reject(error)
     const status = error.response?.status
     const config = error.config as (InternalAxiosRequestConfig & {
       _retried?: boolean
@@ -178,9 +216,9 @@ apiClient.interceptors.response.use(
       try {
         if (data?.code === 'STAFF_VERIFICATION_REQUIRED' && !config._staffSignIn) {
           // The sign-in page owns initial verification. Background requests must not open a second dialog.
-          if (import.meta.env.VITE_STAFF_VERIFICATION === 'true' &&
-              !queryClient.getQueriesData({ queryKey: ['private', 'staff-state'], type: 'active' })
+          if (!queryClient.getQueriesData({ queryKey: ['private', 'staff-state'], type: 'active' })
                 .some(([, state]) => state === 'VERIFIED')) {
+            void queryClient.invalidateQueries({ queryKey: ['private', 'staff-state'] })
             throw new Error('Staff sign-in pending')
           }
           config._staffSignIn = true
@@ -222,12 +260,15 @@ apiClient.interceptors.response.use(
     const backendMessage =
       (typeof data === 'object' && data && (data.message || data.detail)) || error.message
     const failure = new ApiError(backendMessage, status, data?.code, data?.errors)
-    if (status === 429 && url.endsWith('/api/v1/auth/refresh-token')) {
+    if (status === 429) {
+      if (import.meta.env.DEV) reportTraffic()
       const seconds = Number(error.response?.headers?.['retry-after'])
-      refreshCooldown = {
-        epoch: currentEpoch(),
-        until: Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 60) * 1000,
-        error: failure,
+      const until = Date.now() + (Number.isFinite(seconds) && seconds > 0 ? seconds : 60) * 1000
+      failure.retryAt = until
+      if (url.endsWith('/api/v1/auth/refresh-token')) {
+        refreshCooldown = { epoch: currentEpoch(), until, error: failure }
+      } else if (sharedApi(url) && failure.code === 'RATE_LIMITED') {
+        readCooldown = { epoch: currentEpoch(), until }
       }
     }
     return Promise.reject(failure)

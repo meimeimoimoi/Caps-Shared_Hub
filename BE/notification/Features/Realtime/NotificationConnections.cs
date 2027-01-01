@@ -53,7 +53,8 @@ public sealed class NotificationConnections(
     public async Task<IReadOnlyList<string>> AuthorizedAsync(
         IEnumerable<Guid> userIds,
         IEnumerable<string> permissions,
-        CancellationToken ct
+        CancellationToken ct,
+        bool publicAnnouncement = false
     )
     {
         var users = userIds.ToHashSet();
@@ -61,7 +62,7 @@ public sealed class NotificationConnections(
         var authorized = new List<string>();
         foreach (
             var session in connections.Values.Where(s =>
-                users.Contains(s.UserId) || s.Permissions.Overlaps(grants)
+                publicAnnouncement || users.Contains(s.UserId) || s.Permissions.Overlaps(grants)
             )
         )
         {

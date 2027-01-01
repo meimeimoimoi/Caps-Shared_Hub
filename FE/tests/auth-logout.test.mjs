@@ -95,6 +95,20 @@ test('failed server logout does not clear the local session or navigate away', a
   assert.deepEqual(events, ['errors.unavailable'])
 })
 
+test('API limit stops reads for this session without blocking auth or resending writes', async () => {
+  const fixture = clientFixture()
+  const read = (url) => fixture.handlers.request({ method: 'get', url, headers: {} })
+  const config = await fixture.handlers.request({ method: 'post', url: '/api/v1/users/legal/terms/prepare', headers: {} })
+  await assert.rejects(fixture.handlers.failure({
+    config, response: { status: 429, headers: { 'retry-after': '12' }, data: { code: 'RATE_LIMITED' } },
+  }), (error) => error.status === 429 && error.retryAt > Date.now() + 10000 && error.retryAt <= Date.now() + 12000)
+  await assert.rejects(read('/api/v1/users/me'), { status: 429 })
+  await read('/api/v1/auth/staff-verification/state')
+  assert.equal(fixture.retries.length, 0)
+  fixture.switchSession()
+  await read('/api/v1/users/me')
+})
+
 test('a previous session cannot deliver a cached response or retry with the next user', async () => {
   const fixture = clientFixture()
   const config = await fixture.handlers.request({ url: '/api/v1/chat/conversations', headers: {} })

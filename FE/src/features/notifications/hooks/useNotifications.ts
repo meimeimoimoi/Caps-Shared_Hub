@@ -1,3 +1,5 @@
+import { useStaffPasskeyEnabled } from '@/features/auth/hooks/useStaffState'
+import { nextDeadline, useDeadlineRefresh } from '@/hooks/useDeadlineRefresh'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useAuthStore } from '@/features/auth'
@@ -9,6 +11,7 @@ import {
   markNotificationsRead,
 } from '../api/notificationApi'
 import type { AppNotification } from '../types'
+import { useCaseUnread } from '@/features/review-case/hooks/useCaseChat'
 import { caseCode } from '@/features/review-case/mapper'
 
 const notificationsKey = (scope: string) =>
@@ -76,6 +79,7 @@ const caseSteps = {
   expertLocked: 'notifications.reviewCase.status.expertLocked',
   fieldRevoked: 'notifications.reviewCase.status.fieldRevoked',
   fieldRevokedStopped: 'notifications.reviewCase.status.fieldRevokedStopped',
+  unpaidCancelled: 'notifications.reviewCase.status.unpaidCancelled',
   CLAIM_REJECTED: 'notifications.reviewCase.status.CLAIM_REJECTED',
   CLAIM_ACCEPTED: 'notifications.reviewCase.status.CLAIM_ACCEPTED',
   claimAgainstExpert: 'notifications.reviewCase.status.claimAgainstExpert',
@@ -102,30 +106,42 @@ const warningSteps = new Set([
 
 /**
  * The signed-in account's notifications for the header bell, rendered as shell items. New ones arrive
- * through NotificationStream (SignalR); polling every minute is the fallback. Read state lives on the server.
+ * through NotificationStream (SignalR), including read state changes from other tabs.
  */
 export function useNotifications({
   bankAccountsPath,
   staffAccountPath = '/account',
+  expertCases = false,
   staffRecoveryOnly = false,
   includeSensitiveAuditAlerts = false,
 }: {
   /** Where the user manages their bank accounts: a client's wallet instead of the expert income page */
   bankAccountsPath?: string
   staffAccountPath?: string
+  expertCases?: boolean
   staffRecoveryOnly?: boolean
   includeSensitiveAuditAlerts?: boolean
 } = {}) {
+  const passkey = useStaffPasskeyEnabled()
   const { t } = useTranslation('common')
-  const {t:admin}=useTranslation('admin')
+  const { t: admin } = useTranslation('admin')
   const client = useQueryClient()
   const userId = useAuthStore((s) => s.user?.id)
   const token = useAuthStore((s) => s.token)
   const session = useAuthStore((s) => s.sessionScope)
   const scope = String(userId ?? 'anon') + ':' + session
-  const enabled = import.meta.env.DEV && import.meta.env.VITE_D03_ERASURE === 'true'
-    && Boolean(token && userId) && !staffRecoveryOnly
-  const options = { enabled, retry: false, gcTime: 0, refetchInterval: 60_000, refetchOnWindowFocus: true }
+  const enabled =
+    import.meta.env.DEV &&
+    import.meta.env.VITE_D03_ERASURE === 'true' &&
+    Boolean(token && userId) &&
+    !staffRecoveryOnly
+  const options = {
+    enabled,
+    retry: false,
+    gcTime: 0,
+    refetchInterval: 60_000,
+    refetchOnWindowFocus: true,
+  }
   const policy = useQuery({
     ...options,
     queryKey: ['policy-notices', scope],
@@ -136,19 +152,44 @@ export function useNotifications({
     queryKey: ['retention-notices', scope],
     queryFn: ({ signal }) => readNotices(signal),
   })
+  useDeadlineRefresh(nextDeadline(enabled ? policy.data?.map(n => n.effectiveAt) ?? [] : []), policy.refetch)
+  useDeadlineRefresh(nextDeadline(enabled ? reminders.data?.map(n => n.deadline) ?? [] : []), reminders.refetch)
   const local: ShellNotification[] = []
+  const casePath = expertCases ? '/expert/cases/' : bankAccountsPath === '/wallet' ? '/cases/' : null
+  const unread = useCaseUnread(Boolean(casePath && userId && token))
+  if (casePath && userId && token) {
+    for (const { reviewCaseId, unreadCount } of unread.data ?? []) {
+      if (unreadCount <= 0) continue
+      local.push({
+        id: ['case-unread', scope, reviewCaseId, unreadCount].join(':'),
+        text: t('notifications.caseUnread', { code: caseCode(reviewCaseId), count: unreadCount }),
+        to: casePath + encodeURIComponent(reviewCaseId),
+      })
+    }
+  }
   if (enabled) {
-    const date = (value: string) => new Date(value).toLocaleString('vi-VN', {
-      timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'short',
-    })
+    const date = (value: string) =>
+      new Date(value).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+        dateStyle: 'short',
+        timeStyle: 'short',
+      })
     for (const notice of policy.data ?? []) {
       if (Date.parse(notice.effectiveAt) <= Date.now()) continue
-      const show = (value: number) => notice.unit === 'bật'
-        ? value ? 'Bật' : 'Tắt' : value + ' ' + notice.unit
+      const show = (value: number) =>
+        notice.unit === 'bật'
+          ? value
+            ? 'Bật'
+            : 'Tắt'
+          : value + ' ' + notice.unit
       local.push({
         id: ['policy', scope, notice.version].join(':'),
-        text: [notice.label, show(notice.previous) + ' → ' + show(notice.value),
-          'Từ ' + date(notice.effectiveAt), notice.retroactive ? 'Áp dụng cả dữ liệu cũ' : 'Chỉ dữ liệu mới'].join(' · '),
+        text: [
+          notice.label,
+          show(notice.previous) + ' → ' + show(notice.value),
+          'Từ ' + date(notice.effectiveAt),
+          notice.retroactive ? 'Áp dụng cả dữ liệu cũ' : 'Chỉ dữ liệu mới',
+        ].join(' · '),
         to: '/privacy',
         tone: 'warning',
       })
@@ -158,7 +199,10 @@ export function useNotifications({
       const id = encodeURIComponent(item.id)
       const targets: Record<string, [string, string]> = {
         'draft-warning': ['Sắp hết hạn bản nháp', '/drafts/' + id + '/history'],
-        'draft-final-warning': ['Nhắc lần cuối trước khi xóa bản nháp', '/drafts/' + id + '/history'],
+        'draft-final-warning': [
+          'Nhắc lần cuối trước khi xóa bản nháp',
+          '/drafts/' + id + '/history',
+        ],
         'chat-warning': ['Sắp hết hạn hội thoại', '/ai-assistant'],
         'working-warning': ['Sắp hết hạn hồ sơ làm việc', '/cases/' + id],
         'archive-warning': ['Sắp hết hạn tải hồ sơ', '/cases/' + id],
@@ -179,7 +223,6 @@ export function useNotifications({
     queryFn: ({ signal }) => getMyNotifications(signal),
     enabled: Boolean(token && userId),
     staleTime: 30_000,
-    refetchInterval: 60_000,
     refetchOnWindowFocus: true,
     retry: false,
   })
@@ -200,10 +243,13 @@ export function useNotifications({
     return {
       id: n.id,
       text: t(competencyOutcomes[outcome], {
-        service: typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
+        service:
+          typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
       }),
       to:
-        typeof n.data.link === 'string' ? n.data.link : '/expert/qualifications',
+        typeof n.data.link === 'string'
+          ? n.data.link
+          : '/expert/qualifications',
       tone: outcome === 'PENDING_FINAL_APPROVAL' ? undefined : 'warning',
       read: n.readAt != null,
     }
@@ -240,13 +286,18 @@ export function useNotifications({
     return {
       id: n.id,
       text: t(accessChanges[change], {
-        service: typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
+        service:
+          typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
         note: typeof n.data.note === 'string' ? n.data.note : '',
       }),
       to:
-        typeof n.data.link === 'string' ? n.data.link : '/expert/qualifications',
+        typeof n.data.link === 'string'
+          ? n.data.link
+          : '/expert/qualifications',
       tone:
-        change === 'APPROVED' || change === 'REINSTATED' ? undefined : 'warning',
+        change === 'APPROVED' || change === 'REINSTATED'
+          ? undefined
+          : 'warning',
       read: n.readAt != null,
     }
   }
@@ -254,32 +305,36 @@ export function useNotifications({
   // A review case moved on: the text comes from the new status
   const caseStepItem = (n: AppNotification): ShellNotification | null => {
     const step =
-      n.data.toStatus === 'IN_REVIEW'
-        ? n.data.fromStatus === 'AWAITING_USER_INFORMATION'
-          ? 'answered'
-          : 'accepted'
-        : n.data.toStatus === 'DISPUTED' && n.data.fromStatus === 'AWAITING_FIX'
-          ? 'fixNotDelivered'
-          : n.data.toStatus === 'CLAIM_ACCEPTED' &&
-              typeof n.data.link === 'string' &&
-              n.data.link.startsWith('/expert/')
-            ? 'claimAgainstExpert'
-            : n.data.toStatus === 'EXPERT_FIELD_REVOKED'
-              ? 'fieldRevoked'
-              : n.data.note === 'EXPERT_FIELD_REVOKED'
-                ? 'fieldRevokedStopped'
-                : n.data.note === 'EXPERT_LOCKED'
-              ? 'expertLocked'
-              : n.data.note === 'EXPERT_WITHDREW'
-                ? 'expertWithdrew'
-                : n.data.note === 'EXPERT_RETURNED'
-                  ? 'expertReturned'
-                  : // The client gets their own copy of a withdrawal (their link is /cases/…, the expert's /expert/cases/…)
-                    n.data.toStatus === 'WITHDRAWN' &&
-                      typeof n.data.link === 'string' &&
-                      n.data.link.startsWith('/cases/')
-                    ? 'withdrawnClient'
-                    : (n.data.toStatus as keyof typeof caseSteps)
+      // An unpaid booking the expert can no longer take: no money moved, so not the refund copy of its note
+      n.data.toStatus === 'CANCELLED_UNPAID'
+        ? 'unpaidCancelled'
+        : n.data.toStatus === 'IN_REVIEW'
+          ? n.data.fromStatus === 'AWAITING_USER_INFORMATION'
+            ? 'answered'
+            : 'accepted'
+          : n.data.toStatus === 'DISPUTED' &&
+              n.data.fromStatus === 'AWAITING_FIX'
+            ? 'fixNotDelivered'
+            : n.data.toStatus === 'CLAIM_ACCEPTED' &&
+                typeof n.data.link === 'string' &&
+                n.data.link.startsWith('/expert/')
+              ? 'claimAgainstExpert'
+              : n.data.toStatus === 'EXPERT_FIELD_REVOKED'
+                ? 'fieldRevoked'
+                : n.data.note === 'EXPERT_FIELD_REVOKED'
+                  ? 'fieldRevokedStopped'
+                  : n.data.note === 'EXPERT_LOCKED'
+                    ? 'expertLocked'
+                    : n.data.note === 'EXPERT_WITHDREW'
+                      ? 'expertWithdrew'
+                      : n.data.note === 'EXPERT_RETURNED'
+                        ? 'expertReturned'
+                        : // The client gets their own copy of a withdrawal (their link is /cases/…, the expert's /expert/cases/…)
+                          n.data.toStatus === 'WITHDRAWN' &&
+                            typeof n.data.link === 'string' &&
+                            n.data.link.startsWith('/cases/')
+                          ? 'withdrawnClient'
+                          : (n.data.toStatus as keyof typeof caseSteps)
     if (!(step in caseSteps)) return null
     return {
       id: n.id,
@@ -294,17 +349,23 @@ export function useNotifications({
     switch (n.type) {
       case 'SENSITIVE_DOWNLOAD_ALERT': {
         const { accountName, occurredAt, recordCount } = n.data
-        if (typeof occurredAt === 'string'
-          && Number.isFinite(Date.parse(occurredAt)) && typeof recordCount === 'number') {
+        if (
+          typeof occurredAt === 'string' &&
+          Number.isFinite(Date.parse(occurredAt)) &&
+          typeof recordCount === 'number'
+        ) {
           return {
             id: n.id,
             text: t('notifications.sensitiveDownloadAlertSummary', {
-              account: typeof accountName === 'string' && accountName.trim()
-                ? accountName
-                : t('notifications.sensitiveDownloadAlertUnknownAccount'),
+              account:
+                typeof accountName === 'string' && accountName.trim()
+                  ? accountName
+                  : t('notifications.sensitiveDownloadAlertUnknownAccount'),
               count: recordCount,
-              at: new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' })
-                .format(new Date(occurredAt)),
+              at: new Intl.DateTimeFormat(undefined, {
+                dateStyle: 'short',
+                timeStyle: 'short',
+              }).format(new Date(occurredAt)),
             }),
             tone: 'warning',
             read: n.readAt != null,
@@ -314,9 +375,10 @@ export function useNotifications({
         return {
           id: n.id,
           text: t('notifications.sensitiveDownloadAlert'),
-          to: typeof n.data.alertId === 'string'
-            ? `/admin/sensitive-audit?alert=${encodeURIComponent(n.data.alertId)}`
-            : '/admin/sensitive-audit',
+          to:
+            typeof n.data.alertId === 'string'
+              ? `/admin/sensitive-audit?alert=${encodeURIComponent(n.data.alertId)}`
+              : '/admin/sensitive-audit',
           tone: 'warning',
           read: n.readAt != null,
         }
@@ -324,22 +386,38 @@ export function useNotifications({
       case 'STAFF_PASSKEY_RECOVERY_REQUESTED':
       case 'STAFF_PASSKEY_RECOVERY_REJECTED':
       case 'STAFF_PASSKEY_RECOVERY_APPROVED':
+        if (!passkey) return null
         return {
           id: n.id,
-          text: t(n.type === 'STAFF_PASSKEY_RECOVERY_REQUESTED'
-            ? 'notifications.staffRecovery.requested'
-            : n.type === 'STAFF_PASSKEY_RECOVERY_REJECTED' ? 'notifications.staffRecovery.rejected' : 'notifications.staffRecovery.approved'),
-          to: n.type === 'STAFF_PASSKEY_RECOVERY_REQUESTED' ? staffAccountPath + '#staff-recovery' : staffAccountPath,
+          text: t(
+            n.type === 'STAFF_PASSKEY_RECOVERY_REQUESTED'
+              ? 'notifications.staffRecovery.requested'
+              : n.type === 'STAFF_PASSKEY_RECOVERY_REJECTED'
+                ? 'notifications.staffRecovery.rejected'
+                : 'notifications.staffRecovery.approved'
+          ),
+          to:
+            n.type === 'STAFF_PASSKEY_RECOVERY_REQUESTED'
+              ? staffAccountPath + '#staff-recovery'
+              : staffAccountPath,
           tone: 'warning',
           read: n.readAt != null,
         }
       default:
         if (staffRecoveryOnly) return null
     }
-    if(n.type==='TEMPLATE_DECIDED' && typeof n.data.templateId==='string'){
-      const rejected=n.data.status==='REJECTED'
-      return {id:n.id, text:`${n.data.code} · ${admin(rejected?'templateApproval.rejected':'templateApproval.approved')}`,
-        to:`/knowledge/templates/${n.data.templateId}`, tone:rejected?'warning':undefined,read:n.readAt!=null}
+    if (
+      n.type === 'TEMPLATE_DECIDED' &&
+      typeof n.data.templateId === 'string'
+    ) {
+      const rejected = n.data.status === 'REJECTED'
+      return {
+        id: n.id,
+        text: `${n.data.code} · ${admin(rejected ? 'templateApproval.rejected' : 'templateApproval.approved')}`,
+        to: `/knowledge/templates/${n.data.templateId}`,
+        tone: rejected ? 'warning' : undefined,
+        read: n.readAt != null,
+      }
     }
     // The admin took the one extension: the decision is now due later
     if (n.type === 'REVIEW_CASE_DISPUTE_EXTENDED')
@@ -382,7 +460,10 @@ export function useNotifications({
       return {
         id: n.id,
         text: t(`notifications.violation.${kind}`),
-        to: typeof n.data.link === 'string' ? n.data.link : '/expert/availability',
+        to:
+          typeof n.data.link === 'string'
+            ? n.data.link
+            : '/expert/availability',
         tone: 'warning',
         read: n.readAt != null,
       }
@@ -437,7 +518,7 @@ export function useNotifications({
         text: t(
           n.type === 'REVIEW_CASE_REQUESTED'
             ? 'notifications.reviewCase.requested'
-            : 'notifications.reviewCase.responseDue',
+            : 'notifications.reviewCase.responseDue'
         ),
         to: typeof n.data.link === 'string' ? n.data.link : '/expert/cases',
         tone: n.type === 'REVIEW_CASE_RESPONSE_DUE' ? 'warning' : undefined,
@@ -507,26 +588,38 @@ export function useNotifications({
           account: `${String(n.data.bankName ?? '')} •••• ${String(n.data.accountLast4 ?? '')}`,
           reason: typeof n.data.reason === 'string' ? n.data.reason : '',
         }),
-        to: bankAccountsPath ?? (typeof n.data.link === 'string' ? n.data.link : '/expert/income'),
+        to:
+          bankAccountsPath ??
+          (typeof n.data.link === 'string' ? n.data.link : '/expert/income'),
         tone: 'warning',
         read: n.readAt != null,
       }
     // A client's case fee coming back by transfer: recorded, reminded on days 7/14/30 without an account, sent,
     // or failed (give the account again)
-    if (n.type === 'EXPERT_PAYOUT_NOTICE' && n.data.payoutType === 'USER_REFUND') {
+    if (
+      n.type === 'EXPERT_PAYOUT_NOTICE' &&
+      n.data.payoutType === 'USER_REFUND'
+    ) {
       const change =
-        n.data.change === 'SUCCEEDED' ? 'SUCCEEDED'
-        : n.data.change === 'FAILED' || n.data.change === 'ACCOUNT_NEEDED' ? 'FAILED'
-        : n.data.change === 'ACCOUNT_MISSING' ? 'ACCOUNT_MISSING'
-        : n.data.change === 'EXTRA_RECORDED' ? 'EXTRA_RECORDED'
-        : 'RECORDED'
+        n.data.change === 'SUCCEEDED'
+          ? 'SUCCEEDED'
+          : n.data.change === 'FAILED' || n.data.change === 'ACCOUNT_NEEDED'
+            ? 'FAILED'
+            : n.data.change === 'ACCOUNT_MISSING'
+              ? 'ACCOUNT_MISSING'
+              : n.data.change === 'EXTRA_RECORDED'
+                ? 'EXTRA_RECORDED'
+                : 'RECORDED'
       return {
         id: n.id,
         text: t(`notifications.refund.${change}`, {
           amount: Number(n.data.amount).toLocaleString('vi-VN'),
         }),
         to: typeof n.data.link === 'string' ? n.data.link : '/wallet',
-        tone: change === 'FAILED' || change === 'ACCOUNT_MISSING' ? 'warning' : undefined,
+        tone:
+          change === 'FAILED' || change === 'ACCOUNT_MISSING'
+            ? 'warning'
+            : undefined,
         read: n.readAt != null,
       }
     }
@@ -545,7 +638,10 @@ export function useNotifications({
               : '',
         }),
         to: typeof n.data.link === 'string' ? n.data.link : '/expert/income',
-        tone: change === 'RECORDED' || change === 'SUCCEEDED' ? undefined : 'warning',
+        tone:
+          change === 'RECORDED' || change === 'SUCCEEDED'
+            ? undefined
+            : 'warning',
         read: n.readAt != null,
       }
     }
@@ -571,7 +667,8 @@ export function useNotifications({
       return {
         id: n.id,
         text: t('notifications.priceOutOfRange', {
-          service: typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
+          service:
+            typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
           min: Number(n.data.minFee).toLocaleString('vi-VN'),
           max: Number(n.data.maxFee).toLocaleString('vi-VN'),
         }),
@@ -591,7 +688,8 @@ export function useNotifications({
             ? 'notifications.platformFee.announced'
             : 'notifications.platformFee.cancelled',
           {
-            service: typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
+            service:
+              typeof n.data.serviceName === 'string' ? n.data.serviceName : '',
             from: n.data.currentPercent,
             to: n.data.newPercent,
             // The effective day starts at 00:00 Vietnam time, stored in UTC
@@ -621,14 +719,17 @@ export function useNotifications({
   }
 
   return {
-    notifications: [...local, ...(query.data?.items ?? []).flatMap((n) => {
-      const item = toShell(n)
-      if (!item) return []
-      // Case notices name their case, so several open cases can be told apart in the bell
-      return typeof n.data.reviewCaseId === 'string'
-        ? { ...item, text: `${caseCode(n.data.reviewCaseId)} · ${item.text}` }
-        : item
-    })],
+    notifications: [
+      ...local,
+      ...(query.data?.items ?? []).flatMap((n) => {
+        const item = toShell(n)
+        if (!item) return []
+        // Case notices name their case, so several open cases can be told apart in the bell
+        return typeof n.data.reviewCaseId === 'string'
+          ? { ...item, text: `${caseCode(n.data.reviewCaseId)} · ${item.text}` }
+          : item
+      }),
+    ],
     onMarkRead: (ids: string[]) => markRead.mutate(ids),
     onMarkAllRead: () => markAllRead.mutate(),
   }

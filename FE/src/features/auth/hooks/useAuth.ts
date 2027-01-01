@@ -52,11 +52,7 @@ export function useAuth() {
     const staffHome = staffHomePath(u)
     if (staffHome && u.status !== 'PENDING_VERIFICATION') {
       const destination = safeReturnPath(from, staffHome)
-      if (import.meta.env.VITE_STAFF_VERIFICATION === 'true') {
-        navigate('/login/verify', { replace: true, state: { from: destination, fromState } })
-      } else {
-        navigate(destination, { replace: true, state: fromState })
-      }
+      navigate(destination, { replace: true, state: fromState })
       return
     }
     // Every area needs a verified email; the role chosen at sign-up rides along

@@ -36,6 +36,7 @@ public sealed class StaffPasskeys(
     ISessionIssuer sessions,
     ISessionRevocationStore revocations,
     StaffVerification verification,
+    IStaffPolicy policy,
     IConfiguration configuration,
     IHostEnvironment environment,
     TimeProvider clock,
@@ -48,7 +49,7 @@ public sealed class StaffPasskeys(
 
     public async Task<string> GetStateAsync(ClaimsPrincipal actor, CancellationToken ct)
     {
-        var (id, scope) = Identify(actor);
+        var (id, scope) = await IdentifyAsync(actor, ct);
         if (await db.StaffCredentials.AnyAsync(x => x.UserId == id && x.RevokedAt == null, ct))
             return await verification.IsVerifiedAsync(scope) ? "VERIFIED" : "VERIFY";
         var now = clock.GetUtcNow();
@@ -72,7 +73,7 @@ public sealed class StaffPasskeys(
 
     public async Task SendActivationAsync(ClaimsPrincipal actor, bool resend, CancellationToken ct)
     {
-        var (id, _) = Identify(actor);
+        var (id, _) = await IdentifyAsync(actor, ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var user = await users.GetLockedAsync(id, ct);
         if (
@@ -167,7 +168,7 @@ public sealed class StaffPasskeys(
         CancellationToken ct
     )
     {
-        var (id, scope) = Identify(actor);
+        var (id, scope) = await IdentifyAsync(actor, ct);
         if (fingerprint is not null && (enroll || !IsHash(fingerprint)))
         {
             throw StaffVerification.Required();
@@ -257,7 +258,7 @@ public sealed class StaffPasskeys(
         CancellationToken ct
     )
     {
-        var (id, scope) = Identify(actor);
+        var (id, scope) = await IdentifyAsync(actor, ct);
         try
         {
             return await CompleteAsync(actor, challenge, response, id, scope, ct);
@@ -449,7 +450,9 @@ public sealed class StaffPasskeys(
                         }
                     );
                     await verification.VerifyAsync(
-                        StaffVerification.Scope(new ClaimsPrincipal(identity))
+                        (await policy.ReadAsync(ct)).Bind(
+                            StaffVerification.Scope(new ClaimsPrincipal(identity))
+                        )
                     );
                 }
                 await db.SaveChangesAsync(ct);
@@ -530,7 +533,7 @@ public sealed class StaffPasskeys(
 
     public async Task<string> MyRecoveryAsync(ClaimsPrincipal actor, CancellationToken ct)
     {
-        var (id, _) = Identify(actor);
+        var (id, _) = await IdentifyAsync(actor, ct);
         var latest = await db
             .RecoveryRequests.AsNoTracking()
             .Where(x => x.UserId == id)
@@ -551,7 +554,7 @@ public sealed class StaffPasskeys(
         CancellationToken ct
     )
     {
-        var (id, _) = Identify(actor);
+        var (id, _) = await IdentifyAsync(actor, ct);
         await using var tx = await db.Database.BeginTransactionAsync(ct);
         var requester = await users.GetLockedAsync(id, ct);
         if (
@@ -879,10 +882,13 @@ public sealed class StaffPasskeys(
         );
     }
 
-    private (Guid Id, string Scope) Identify(ClaimsPrincipal actor)
+    private async Task<(Guid Id, string Scope)> IdentifyAsync(
+        ClaimsPrincipal actor,
+        CancellationToken ct
+    )
     {
         if (
-            !StaffVerification.Enabled(configuration)
+            !(await policy.ReadAsync(ct)).Enabled
             || actor.FindFirstValue("account_status") != "ACTIVE"
             || !Guid.TryParse(actor.FindFirstValue("sub"), out var id)
             || !actor
@@ -895,7 +901,7 @@ public sealed class StaffPasskeys(
         {
             throw StaffVerification.Required();
         }
-        return (id, StaffVerification.Scope(actor));
+        return (id, (await policy.ReadAsync(ct)).Bind(StaffVerification.Scope(actor)));
     }
 
     private static bool IsHash(string value) =>

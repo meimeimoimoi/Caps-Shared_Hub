@@ -31,6 +31,7 @@ export function safeReturnPath(value: unknown, fallback = DEFAULT_HOME): string 
   // Reject dot segments before router normalization can escape an allowed section.
   if (path.includes('\\') || /(^|\/)\.{1,2}(\/|$)/.test(path))
     return fallback
+  if (path === '/terms') return value
   return allowedSections.some(
     (section) => path === section || path.startsWith(`${section}/`)
   )

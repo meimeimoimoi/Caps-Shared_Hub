@@ -17,7 +17,12 @@ public sealed class RealtimeChangedConsumer(
         var m = context.Message;
         var ct = context.CancellationToken;
         var payload = new { m.Topic };
-        var recipients = await connections.AuthorizedAsync(m.UserIds, m.Permissions, ct);
+        var recipients = await connections.AuthorizedAsync(
+            m.UserIds,
+            m.Permissions,
+            ct,
+            m.Topic == "privacy.announcement"
+        );
         if (recipients.Count > 0)
             await hub.Clients.Clients(recipients).SendAsync(Method, payload, ct);
     }

@@ -2,7 +2,6 @@ using Caps.Common.Application;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Authorization.Infrastructure;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Caps.Common.Security;
@@ -23,10 +22,10 @@ public sealed class RequirePermissionAttribute(Permission permission)
     {
         var http = context.HttpContext;
         var services = http.RequestServices;
-        if (
-            !StaffVerification.IsStaffPermission(permission)
-            || !StaffVerification.Enabled(services.GetRequiredService<IConfiguration>())
-        )
+        if (!StaffVerification.IsStaffPermission(permission))
+            return;
+        var policy = await StaffPolicy.ReadAsync(http);
+        if (!policy.Enabled)
         {
             return;
         }
@@ -37,7 +36,7 @@ public sealed class RequirePermissionAttribute(Permission permission)
         var verification =
             services.GetService<StaffVerification>()
             ?? throw CommonErrors.SessionCheckUnavailable();
-        if (!await verification.IsVerifiedAsync(StaffVerification.Scope(http.User)))
+        if (!await verification.IsVerifiedAsync(policy.Bind(StaffVerification.Scope(http.User))))
         {
             throw StaffVerification.Required();
         }

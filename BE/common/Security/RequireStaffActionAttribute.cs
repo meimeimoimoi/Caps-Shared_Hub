@@ -3,7 +3,6 @@ using System.Text;
 using Caps.Common.Application;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Filters;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Caps.Common.Security;
@@ -23,22 +22,21 @@ public sealed class RequireStaffActionAttribute
     {
         var http = context.HttpContext;
         var services = http.RequestServices;
-        if (!StaffVerification.Enabled(services.GetRequiredService<IConfiguration>()))
+        if (http.Items.ContainsKey(SessionRevocationCheck.UncheckedItem))
+            throw CommonErrors.SessionCheckUnavailable();
+        var policy = await StaffPolicy.ReadAsync(http);
+        if (!policy.Enabled)
         {
-            if (RequireEnabledPolicy)
+            if (RequireEnabledPolicy && policy.Version == 0)
             {
                 throw CommonErrors.SessionCheckUnavailable();
             }
             return;
         }
-        if (http.Items.ContainsKey(SessionRevocationCheck.UncheckedItem))
-        {
-            throw CommonErrors.SessionCheckUnavailable();
-        }
         var verification =
             services.GetService<StaffVerification>()
             ?? throw CommonErrors.SessionCheckUnavailable();
-        var scope = StaffVerification.Scope(http.User);
+        var scope = policy.Bind(StaffVerification.Scope(http.User));
         var proof = http.Request.Headers["X-Caps-Staff-Proof"];
         if (!await verification.IsVerifiedAsync(scope))
         {

@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -34,7 +35,7 @@ function Field({
 }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5 text-sm font-semibold">
-      <span>{label}{required && <span className="text-danger ml-1" aria-hidden="true">*</span>}</span>
+      <span>{label}{required && <RequiredMark />}</span>
       {children}
       {error && (
         <span role="alert" className="text-danger text-caption font-normal">

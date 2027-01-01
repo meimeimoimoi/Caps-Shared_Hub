@@ -4,7 +4,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClient } from '@/lib/query-client'
 import { useAuthStore } from '@/features/auth'
 import { useStaffState } from '@/features/auth/hooks/useStaffState'
-import { staffHomePath } from '@/features/auth/utils/permissions'
+import { hasAnyPermission, Permission, staffHomePath } from '@/features/auth/utils/permissions'
 import { NotificationStream } from '@/features/notifications'
 import { SESSION_EXPIRED_EVENT, SESSION_REFRESHED_EVENT } from '@/lib/session-events'
 import { toUser, type BackendMe } from '@/features/auth/api/authApi'
@@ -18,9 +18,10 @@ interface AppProviderProps {
 
 function SessionNotifications() {
   const user = useAuthStore((s) => s.user)
-  const staff = !!user && !!staffHomePath(user) && import.meta.env.VITE_STAFF_VERIFICATION === 'true'
+  const staff = !!user && !!staffHomePath(user)
   const state = useStaffState(staff)
-  return !staff || state.data === 'VERIFIED' ? <NotificationStream /> : null
+  const knowledge = hasAnyPermission(user, [Permission.KnowledgeManage])
+  return !staff || state.data === 'VERIFIED' || state.data === 'DISABLED' || state.data === 'UNCONFIGURED' ? <NotificationStream knowledge={knowledge} /> : null
 }
 
 export function AppProvider({ children }: AppProviderProps) {
