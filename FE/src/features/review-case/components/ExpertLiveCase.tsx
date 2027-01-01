@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { CaseDisclosure } from './CaseDisclosure'
 import type { DraftField, FixItemDto } from '../types'
 import { TemplateLayout } from '@/features/drafting/components/TemplateLayout'
@@ -163,9 +164,7 @@ function TextAction({
             className="text-fg-strong block text-sm font-semibold"
           >
             {field.label}{' '}
-            <span className="text-danger" aria-hidden="true">
-              *
-            </span>
+            <RequiredMark />
           </label>
           <textarea
             id={field.id}
@@ -674,9 +673,7 @@ function DeliverForm({
             className="text-fg-strong block text-sm font-semibold"
           >
             {t('live.expert.summary')}{' '}
-            <span className="text-danger" aria-hidden="true">
-              *
-            </span>
+            <RequiredMark />
           </label>
           <HelpTip label={t('live.expert.summaryHelpLabel')}>
             {t('live.expert.summaryHelp')}
@@ -699,9 +696,7 @@ function DeliverForm({
             className="text-fg-strong block text-sm font-semibold"
           >
             {t('live.expert.cannotVerifyReason')}{' '}
-            <span className="text-danger" aria-hidden="true">
-              *
-            </span>
+            <RequiredMark />
           </label>
           <textarea
             id={`${id}-reason`}
@@ -722,9 +717,7 @@ function DeliverForm({
           >
             {t('live.expert.citations')}{' '}
             {!cannot && (
-              <span className="text-danger" aria-hidden="true">
-                *
-              </span>
+              <RequiredMark />
             )}
           </label>
           <HelpTip label={t('live.expert.citationsHelpLabel')}>
@@ -917,7 +910,7 @@ function Card({
     return (
       <details
         id={anchor}
-        className="paper border-border-subtle scroll-mt-24 rounded-xl border p-5 md:p-6"
+        className="paper border-border-subtle scroll-mt-24 rounded-2xl border p-5 md:p-6"
       >
         <summary className="text-fg-strong focus-visible:outline-accent cursor-pointer text-base font-semibold">
           {title}
@@ -1001,6 +994,12 @@ export function ExpertLiveCase({
   useEffect(() => {
     if (status && !EDITING_STATUSES.includes(status)) clearDrafts(caseId)
   }, [status, caseId])
+  // Current time kept in state and refreshed every minute, never read during render
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
   const [exitMode, setExitMode] = useState<
     'decline' | 'withdraw' | 'return' | null
   >(null)
@@ -1092,16 +1091,13 @@ export function ExpertLiveCase({
   const returnUntil = dto.acceptedAt
     ? new Date(new Date(dto.acceptedAt).getTime() + 2 * 3_600_000)
     : null
-  const canReturn =
-    canWithdraw && !!returnUntil && returnUntil.getTime() > Date.now()
+  const canReturn = canWithdraw && !!returnUntil && returnUntil.getTime() > now
   // Reporting after the notice deadline counts as not delivered; an open question has stopped the clock when asked
   const reportedLate =
     !!dto.noticeDeadline &&
     new Date(
       open?.createdAt ??
-        (canWithdraw
-          ? Date.now()
-          : (dto.settlement?.settledAt ?? dto.updatedAt))
+        (canWithdraw ? now : (dto.settlement?.settledAt ?? dto.updatedAt))
     ).getTime() > new Date(dto.noticeDeadline).getTime()
   const returned = returnOf(dto.declineReason)
   const contractVersion = dto.agreedContractVersion ?? SERVICE_CONTRACT_VERSION
@@ -1139,7 +1135,7 @@ export function ExpertLiveCase({
     })
   const deliveryUrgent =
     !!view.due?.delivery &&
-    new Date(view.due.delivery).getTime() - Date.now() < URGENT_MS
+    new Date(view.due.delivery).getTime() - now < URGENT_MS
 
   const headerDeadline = view.due?.response
     ? { at: view.due.response, label: t('live.expert.responseDue') }
@@ -1154,7 +1150,8 @@ export function ExpertLiveCase({
     dto.status === 'DISPUTED' &&
     dispute &&
     !dispute.expertStatement &&
-    new Date(dispute.statementDueBy).getTime() > Date.now()
+    new Date(dispute.statementDueBy).getTime() > now
+  const decisionLate = !!dispute && new Date(dispute.decideBy).getTime() < now
   const evidenceDeadline = dispute?.extended
     ? dispute.decideBy
     : dispute?.statementDueBy
@@ -1304,7 +1301,7 @@ export function ExpertLiveCase({
       : dto.problemDescription
 
   return (
-    <div className="ep-live-case mx-auto max-w-[1360px] text-sm [&_.eyebrow]:text-[13px] [&_.eyebrow]:font-semibold [&_.eyebrow]:tracking-normal [&_.eyebrow]:normal-case [&_.paper]:rounded-xl [&_.paper]:shadow-none [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans">
+    <div className="ep-live-case mx-auto max-w-[1360px] text-sm [&_.eyebrow]:text-[13px] [&_.eyebrow]:font-semibold [&_.eyebrow]:tracking-normal [&_.eyebrow]:normal-case [&_.paper]:shadow-none [&_h1]:font-sans [&_h2]:font-sans [&_h3]:font-sans">
       <Link
         to={returnTo}
         className="text-fg-muted mb-5 inline-flex items-center gap-2 text-sm"
@@ -1312,7 +1309,7 @@ export function ExpertLiveCase({
         <ArrowLeft size={16} aria-hidden="true" />
         {returnLabel}
       </Link>
-      <header className="border-border-subtle bg-paper mb-6 grid items-center gap-6 rounded-xl border p-5 md:gap-8 md:p-6">
+      <header className="border-border-subtle bg-paper mb-6 grid items-center gap-6 rounded-2xl border p-5 md:gap-8 md:p-6">
         <div className="min-w-0">
           <h1 className="font-sans text-[25px] leading-[1.4] font-semibold break-words max-sm:text-[22px]">
             {view.title}
@@ -1973,7 +1970,7 @@ export function ExpertLiveCase({
                 </div>
                 {dto.status === 'DISPUTED' && (
                   <CaseStatusNotice>
-                    {new Date(dispute.decideBy).getTime() < Date.now()
+                    {decisionLate
                       ? t('live.expert.decisionLate')
                       : t('expertDetail.dispute.waitDecision', {
                           at: f.at(dispute.decideBy),
@@ -1996,7 +1993,7 @@ export function ExpertLiveCase({
           {dto.settlement && dto.status !== 'RESOLVED' && !archived && (
             <section
               id="expert-settlement"
-              className="paper border-border-subtle scroll-mt-24 space-y-4 rounded-xl border p-5 text-sm md:p-6"
+              className="paper border-border-subtle scroll-mt-24 space-y-4 rounded-2xl border p-5 text-sm md:p-6"
             >
               <h2 className="text-fg-strong text-xl font-semibold">
                 {t('settlement.title')}
@@ -2137,7 +2134,7 @@ export function ExpertLiveCase({
               title={archived ? t('expertDetail.completed.history') : undefined}
               className={
                 archived
-                  ? 'paper border-border-subtle space-y-5 rounded-xl border p-5 md:p-6'
+                  ? 'paper border-border-subtle space-y-5 rounded-2xl border p-5 md:p-6'
                   : 'space-y-6'
               }
             >
@@ -2298,7 +2295,7 @@ export function ExpertLiveCase({
             </Card>
           )}
           {canWithdraw && (
-            <div className="paper border-border-subtle flex flex-wrap items-center justify-end gap-2 rounded-xl border p-5">
+            <div className="paper border-border-subtle flex flex-wrap items-center justify-end gap-2 rounded-2xl border p-5">
               {canReturn && (
                 <>
                   <HelpTip label={t('live.expert.return')}>
@@ -2572,9 +2569,7 @@ export function ExpertLiveCase({
             <fieldset className="space-y-2">
               <legend className="text-fg-strong text-sm font-semibold">
                 {t('expertDetail.returnConfirm.reasonCode')}{' '}
-                <span aria-hidden="true" className="text-danger">
-                  *
-                </span>
+                <RequiredMark />
               </legend>
               {RETURN_REASONS.map((code) => (
                 <label
@@ -2607,9 +2602,7 @@ export function ExpertLiveCase({
                     ? 'expertDetail.returnConfirm.detail'
                     : 'live.expert.declineReason'
               )}{' '}
-              <span aria-hidden="true" className="text-danger">
-                *
-              </span>
+              <RequiredMark />
             </label>
             <textarea
               id={exitReasonId}

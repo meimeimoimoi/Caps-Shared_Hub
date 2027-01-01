@@ -117,6 +117,9 @@ public sealed class GoogleLoginHandlerTests
 
         public Task<User?> LockAsync(Guid id, CancellationToken ct) => FindAsync(id, ct);
 
+        public Task<Guid[]> ListDueSuspensionsAsync(DateTimeOffset now, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<UserSessionState?> GetSessionStateAsync(Guid id, CancellationToken ct) =>
             Task.FromResult<UserSessionState?>(
                 id == user.Id ? new(user.Status, user.TokenVersion) : null
@@ -186,7 +189,7 @@ public sealed class GoogleLoginHandlerTests
     {
         public int StatusChanges { get; private set; }
 
-        public void StatusChanged(User user) => StatusChanges++;
+        public void StatusChanged(User user, string? status = null) => StatusChanges++;
 
         public void Appealed(User user) => throw new NotSupportedException();
 

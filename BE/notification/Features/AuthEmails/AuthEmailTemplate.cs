@@ -96,6 +96,25 @@ public static class AuthEmailTemplate
                 "Cần hỗ trợ?",
                 "Liên hệ bộ phận hỗ trợ nếu bạn gặp vấn đề khi đăng nhập."
             ),
+            // 5 days' notice before a lock (TMĐT law art. 17.2(g)); ExpiresAt is the moment it takes effect
+            "LOCK_NOTICE" => new(
+                $"Thông báo tạm khóa tài khoản – {Brand}",
+                "Tài khoản của bạn sẽ bị tạm khóa sau 5 ngày.",
+                "Tài khoản sẽ bị tạm khóa",
+                $"Quản trị viên {Brand} sẽ tạm khóa tài khoản của bạn lúc {m.ExpiresAt.ToOffset(VietnamOffset).ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture)} (giờ Việt Nam). Lý do: {m.Reason}. Đến lúc đó tài khoản vẫn dùng bình thường; hãy hoàn tất các hồ sơ đang làm. Hồ sơ nào còn mở khi khóa sẽ được đóng và hoàn toàn bộ phí cho khách hàng.",
+                "Đăng nhập",
+                "Cần giải trình?",
+                "Liên hệ bộ phận hỗ trợ của Shared Hub trước thời điểm khóa."
+            ),
+            "LOCK_CANCELLED" => new(
+                $"Hủy thông báo tạm khóa tài khoản – {Brand}",
+                "Tài khoản của bạn sẽ không bị tạm khóa.",
+                "Đã hủy lịch tạm khóa",
+                $"Quản trị viên {Brand} đã hủy lịch tạm khóa tài khoản đã báo trước đó. Tài khoản của bạn tiếp tục hoạt động và nhận hồ sơ mới như bình thường.",
+                "Đăng nhập",
+                "Cần hỗ trợ?",
+                "Liên hệ bộ phận hỗ trợ của Shared Hub."
+            ),
             "APPEAL_ANSWERED" => new(
                 $"Kết quả xem xét giải trình – {Brand}",
                 "Quản trị viên đã xem xét giải trình của bạn.",
@@ -121,7 +140,11 @@ public static class AuthEmailTemplate
         var copy = For(m);
         var local = m.ExpiresAt.ToOffset(VietnamOffset);
         // Notices without a one-time link carry no expiry line
-        string? expires = m.Purpose is "ACCOUNT_REINSTATED" or "APPEAL_ANSWERED"
+        string? expires = m.Purpose
+            is "ACCOUNT_REINSTATED"
+                or "APPEAL_ANSWERED"
+                or "LOCK_NOTICE"
+                or "LOCK_CANCELLED"
             ? null
             : local.ToString("HH:mm 'ngày' dd/MM/yyyy", CultureInfo.InvariantCulture);
         var code =

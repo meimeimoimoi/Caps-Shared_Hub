@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -56,9 +57,8 @@ export function ExpertReportDetail({
   const [submitted, setSubmitted] = useState(false)
   const [showChat, setShowChat] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  const [refund, setRefund] = useState(false)
   const close = useMutation({
-    mutationFn: () => closeExpertReport(report, outcome.trim(), refund),
+    mutationFn: () => closeExpertReport(report, outcome.trim()),
     onSuccess: async () => {
       setConfirming(false)
       await onClosed()
@@ -145,7 +145,7 @@ export function ExpertReportDetail({
                     {label === t('reports.reporter') && reporter ? (
                       <Link
                         to={`/admin/users?user=${report.reporterUserId}`}
-                        className="hover:text-accent-text no-underline hover:underline"
+                        className="no-underline action-inline"
                       >
                         {name}
                       </Link>
@@ -256,7 +256,7 @@ export function ExpertReportDetail({
                     htmlFor={`${id}-outcome`}
                     className="text-fg-strong text-sm font-semibold"
                   >
-                    {t('reports.ui.resultLabel')}
+                    {t('reports.ui.resultLabel')}<RequiredMark />
                   </label>
                   <HelpTip label={t('reports.outcome')}>
                     {t('reports.outcomeShort', { min: MIN_OUTCOME })}
@@ -264,6 +264,7 @@ export function ExpertReportDetail({
                 </div>
                 <textarea
                   id={`${id}-outcome`}
+                  aria-required="true"
                   rows={5}
                   maxLength={2000}
                   value={outcome}
@@ -292,21 +293,10 @@ export function ExpertReportDetail({
                     {outcome.trim().length}/2000
                   </span>
                 </div>
-                {report.canRefundCase && (
-                  <button
-                    type="submit"
-                    disabled={close.isPending}
-                    onClick={() => setRefund(true)}
-                    className="btn btn-primary mt-3 w-full"
-                  >
-                    {t('reports.ui.refund')}
-                  </button>
-                )}
                 <button
                   type="submit"
                   disabled={close.isPending}
-                  onClick={() => setRefund(false)}
-                  className={`btn mt-3 w-full ${report.canRefundCase ? 'btn-secondary' : 'btn-primary'}`}
+                  className="btn btn-primary mt-3 w-full"
                 >
                   {t('reports.close')}
                 </button>
@@ -352,9 +342,7 @@ export function ExpertReportDetail({
       </div>
       {confirming && (
         <Modal
-          title={t(
-            refund ? 'reports.ui.refundConfirmTitle' : 'reports.ui.confirmTitle'
-          )}
+          title={t('reports.ui.confirmTitle')}
           preventClose={close.isPending}
           onClose={() => setConfirming(false)}
           footer={
@@ -382,7 +370,7 @@ export function ExpertReportDetail({
                     aria-hidden="true"
                   />
                 )}
-                {t(refund ? 'reports.ui.refund' : 'reports.close')}
+                {t('reports.close')}
               </button>
             </>
           }
@@ -400,11 +388,7 @@ export function ExpertReportDetail({
                 </p>
               </div>
               <p className="text-fg mt-3 text-sm leading-relaxed">
-                {t(
-                  refund
-                    ? 'reports.ui.refundConfirmBody'
-                    : 'reports.ui.confirmBody'
-                )}
+                {t('reports.ui.confirmBody')}
               </p>
             </div>
             <div>

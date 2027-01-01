@@ -5,10 +5,13 @@ using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.ReviewCases;
 
-/// <summary>A system admin suspended one of the expert's services (expert service event).</summary>
+/// <summary>
+/// A system admin suspended one of the expert's services (expert service event), or every one of them by
+/// announcing a lock of the account (ServiceCode null).
+/// </summary>
 public sealed record RefundSuspendedServiceCommand(
     Guid ExpertUserId,
-    string ServiceCode,
+    string? ServiceCode,
     DateTimeOffset SuspendedAt
 );
 

@@ -54,7 +54,9 @@ public sealed class AdminClaimsController(ICurrentUser currentUser) : Controller
     /// <response code="403">Missing the DisputeResolve permission.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or CLAIM_NOT_FOUND.</response>
     /// <response code="409">CLAIM_STATUS_INVALID.</response>
-    [HttpPost("{caseId:guid}/claim/check")]
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE.</response>
+    [RequireStaffAction(RequireEnabledPolicy = true)]
+    [HttpPost("{caseId:guid}/claim/check"), RequireSessionCheck]
     public async Task<IActionResult> Check(
         Guid caseId,
         CheckClaimRequest r,
@@ -75,7 +77,9 @@ public sealed class AdminClaimsController(ICurrentUser currentUser) : Controller
     /// <response code="403">Missing the DisputeResolve permission.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or CLAIM_NOT_FOUND.</response>
     /// <response code="409">CLAIM_STATUS_INVALID.</response>
-    [HttpPost("{caseId:guid}/claim/close")]
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE.</response>
+    [RequireStaffAction(RequireEnabledPolicy = true)]
+    [HttpPost("{caseId:guid}/claim/close"), RequireSessionCheck]
     public async Task<IActionResult> Close(
         Guid caseId,
         CloseClaimRequest r,

@@ -1,3 +1,4 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
@@ -13,6 +14,7 @@ import { HelpTip } from '@/components/ui/feedback/help-tip'
 import { cn } from '@/lib/utils'
 import { formatVnd } from '@/lib/format-money'
 import { StatusBadge } from '@/components/ui/display/status-badge'
+import type { DisputeSplit } from '../types'
 import {
   DISPUTE_ESCALATION_DAYS,
   DISPUTE_OUTCOME,
@@ -21,24 +23,6 @@ import {
 
 // Same minimum as other audited admin decisions; the reason goes to both parties
 const MIN_REASON_LENGTH = 10
-
-/**
- * VND each party receives, mirroring ReviewCase.Settle on the workflow service with integer (floor) division.
- * The late-delivery refund is not sent to this page, so the amounts assume an on-time delivery; the dialog
- * says so. Upheld: the client gets 50%, the platform the rest. Rejected: the platform fee as booked.
- */
-function outcomeSplit(
-  outcome: DisputeOutcome,
-  fee: number,
-  platformFeePct: number
-) {
-  if (outcome === 'RESOLVE_REFUND_USER') {
-    const client = Math.floor((fee * 50) / 100)
-    return { client, expert: 0, platform: fee - client }
-  }
-  const platform = Math.floor((fee * platformFeePct) / 100)
-  return { client: 0, expert: fee - platform, platform }
-}
 
 interface DisputeDecisionProps {
   hoursLeft: number
@@ -51,6 +35,9 @@ interface DisputeDecisionProps {
   /** Fee held for the case (VND) and the platform fee frozen at booking; shown as amounts when known */
   fee?: number
   platformFeePct?: number
+  /** What each decision pays, from the server (ReviewCase.DisputeSplit); no amounts are shown without them */
+  ifUpheld?: DisputeSplit
+  ifRejected?: DisputeSplit
   /** Rejects when the server refuses; the error stays on the card */
   onDecide: (outcome: DisputeOutcome, reason: string) => Promise<unknown>
   /** Extends the decision deadline once; the reason is stored with who and when */
@@ -67,6 +54,8 @@ export function DisputeDecision({
   awaitingStatementUntil,
   fee,
   platformFeePct,
+  ifUpheld,
+  ifRejected,
   onDecide,
   onEscalate,
 }: DisputeDecisionProps) {
@@ -102,16 +91,22 @@ export function DisputeDecision({
     }
   }
 
+  const allocation =
+    outcome === 'RESOLVE_REFUND_USER'
+      ? ifUpheld
+      : outcome === 'RESOLVE_PAY_EXPERT'
+        ? ifRejected
+        : undefined
   const feeSummary = fee != null && (
-    <dl className="border-border-subtle mt-5 grid grid-cols-[minmax(0,1fr)_auto] items-end gap-4 border-y py-4">
+    <dl className="bg-sunken mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl p-3">
       <div>
         <dt className="text-fg-muted text-sm">{t('disputes.meta.fee')}</dt>
-        <dd className="text-fg-strong mt-1 text-2xl font-semibold tabular-nums">
+        <dd className="text-fg-strong mt-1 text-xl font-semibold [overflow-wrap:anywhere] tabular-nums">
           {formatVnd(fee)}
         </dd>
       </div>
       {platformFeePct != null && (
-        <div className="text-right">
+        <div className="border-border-subtle border-l pl-3 text-right">
           <dt className="text-fg-muted text-xs">
             {t('disputes.meta.platformFee')}
           </dt>
@@ -125,10 +120,10 @@ export function DisputeDecision({
 
   if (decided)
     return (
-      <section className="paper p-5 md:p-6">
+      <section className="p-5 md:p-6">
         <div className="text-success flex items-center gap-3">
           <CircleCheck size={22} aria-hidden="true" />
-          <h2 className="font-serif text-xl font-semibold">
+          <h2 className="text-lg font-semibold">
             {t('disputes.decision.done')}
           </h2>
         </div>
@@ -138,7 +133,7 @@ export function DisputeDecision({
 
   return (
     <form
-      className="paper p-5 md:p-6"
+      className="min-w-0 p-5"
       // Native validation handles required fields before confirmation.
       onSubmit={(e) => {
         e.preventDefault()
@@ -154,7 +149,8 @@ export function DisputeDecision({
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <h2 className="font-serif text-xl font-semibold">
+          <Gavel size={19} className="text-accent-text shrink-0" aria-hidden />
+          <h2 className="text-lg font-semibold">
             {t('disputes.decision.title')}
           </h2>
           <HelpTip label={t('disputes.decision.lockedTitle')}>
@@ -162,7 +158,7 @@ export function DisputeDecision({
           </HelpTip>
         </div>
         <StatusBadge
-          showIndicator={false}
+          className="text-xs font-medium"
           status={{
             // "0 of 48 hours left" reads as a glitch once the deadline has passed
             label:
@@ -173,11 +169,7 @@ export function DisputeDecision({
                     total: slaHours,
                   }),
             tone:
-              hoursLeft <= 12
-                ? 'danger'
-                : hoursLeft <= 24
-                  ? 'warning'
-                  : 'neutral',
+              hoursLeft <= 12 ? 'danger' : hoursLeft <= 24 ? 'warning' : 'info',
           }}
         />
       </div>
@@ -200,76 +192,114 @@ export function DisputeDecision({
         </p>
       )}
       {!awaitingStatementUntil && (
-        <fieldset disabled={pending} className="mt-5">
-          <legend className="text-sm font-semibold">
-            {t('disputes.decision.outcome')}
+        <fieldset disabled={pending} className="mt-5 min-w-0">
+          <legend className="text-fg-strong text-sm font-semibold">
+            {t('disputes.decision.outcome')}{' '}
+            <RequiredMark />
           </legend>
           <div className="mt-2 space-y-2">
-            {Object.entries(DISPUTE_OUTCOME).map(([key, o]) => (
-              <label
+            {Object.entries(DISPUTE_OUTCOME).map(([key, option]) => (
+              <div
                 key={key}
                 className={cn(
-                  'rounded-control flex cursor-pointer gap-3 border p-4 transition-colors has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60',
+                  'has-focus-visible:ring-accent/40 relative rounded-xl border transition-colors has-focus-visible:ring-2',
                   outcome === key
                     ? 'border-accent bg-accent-soft'
-                    : 'border-border-control hover:bg-sunken/50'
+                    : 'border-border hover:border-accent/60'
                 )}
               >
-                <input
-                  type="radio"
-                  name="outcome"
-                  required
-                  checked={outcome === key}
-                  onChange={() => setOutcome(key as DisputeOutcome)}
-                  className="border-border-control bg-paper checked:border-accent focus-visible:outline-accent mt-0.5 size-4 shrink-0 appearance-none rounded-full border checked:border-[5px] focus-visible:outline-2 focus-visible:outline-offset-2"
-                />
-                <span className="min-w-0 text-sm">
-                  <span className="flex items-center gap-2">
-                    <span className="text-fg-strong font-semibold">
-                      {t(
-                        key === 'RESOLVE_REFUND_USER'
-                          ? 'disputes.ui.uphold'
-                          : 'disputes.ui.reject'
-                      )}
+                <label className="flex cursor-pointer items-start gap-3 p-3 text-sm has-disabled:cursor-not-allowed">
+                  <input
+                    type="radio"
+                    name="outcome"
+                    value={key}
+                    required
+                    checked={outcome === key}
+                    onChange={() => setOutcome(key as DisputeOutcome)}
+                    className="bg-paper border-border-control checked:border-accent mt-0.5 size-4 shrink-0 appearance-none rounded-full border outline-none! checked:border-[5px]"
+                  />
+                  <span className="min-w-0">
+                    <span className="text-fg-strong block pr-7 font-semibold">
+                      {t(option.label)}
                     </span>
-                    <HelpTip className="shrink-0" label={t(o.label)}>
-                      {t(o.hint)}
-                    </HelpTip>
+                    <span className="text-fg-muted mt-1 block text-xs leading-relaxed">
+                      {t(option.split)}
+                    </span>
                   </span>
-                  <span className="text-fg-muted text-caption num mt-1 block">
-                    {t(o.split)}
-                  </span>
-                </span>
-              </label>
+                </label>
+                <div className="absolute top-2 right-2">
+                  <HelpTip label={t(option.label)}>{t(option.hint)}</HelpTip>
+                </div>
+              </div>
             ))}
           </div>
-
-          <label className="mt-5 flex flex-col gap-2 text-sm font-semibold">
-            <span className="flex items-center gap-2">
-              {t('disputes.ui.reason')}
-              <HelpTip label={t('disputes.ui.reason')}>
-                {t('disputes.decision.reason')}
-              </HelpTip>
+          {allocation && (
+            <section
+              className="border-border-subtle mt-4 border-b pb-4"
+              aria-live="polite"
+            >
+              <h3 className="text-sm font-semibold">
+                {t('disputes.ui.previewAllocation')}
+              </h3>
+              <dl className="mt-2 space-y-1.5 text-xs">
+                {(
+                  [
+                    ['escrow.drawer.toClient', allocation.client],
+                    ['escrow.drawer.toExpert', allocation.expert],
+                    ['escrow.drawer.toPlatform', allocation.platform],
+                  ] as const
+                ).map(([label, amount]) => (
+                  <div
+                    key={label}
+                    className="flex flex-wrap justify-between gap-1"
+                  >
+                    <dt className="text-fg-muted">{t(label)}</dt>
+                    <dd className="text-fg-strong font-semibold tabular-nums">
+                      {formatVnd(amount)}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+          <div className="mt-4 flex items-center gap-1 text-sm">
+            <label htmlFor="dispute-reason" className="font-semibold">
+              {t('disputes.ui.reason')}{' '}
+              <RequiredMark />
+            </label>
+            <HelpTip label={t('disputes.ui.reason')}>
+              {t('disputes.decision.reason')}
+            </HelpTip>
+          </div>
+          <textarea
+            id="dispute-reason"
+            required
+            rows={3}
+            maxLength={4000}
+            value={reason}
+            aria-describedby="dispute-reason-hint"
+            placeholder={t('disputes.decision.placeholder')}
+            onChange={(e) => setReason(e.target.value)}
+            className="border-border focus:border-accent focus:ring-accent/15 bg-paper placeholder:text-fg-muted mt-2 block w-full resize-y rounded-xl border p-3 text-sm outline-none! focus:ring-2"
+          />
+          <div
+            id="dispute-reason-hint"
+            className="text-fg-muted mt-2 flex flex-wrap justify-between gap-1 text-xs"
+          >
+            <span>
+              {t('disputes.decision.minimum', { count: MIN_REASON_LENGTH })}
             </span>
-            <textarea
-              required
-              rows={4}
-              maxLength={4000}
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              className="border-border-control rounded-control bg-paper placeholder:text-fg-muted focus-visible:border-accent resize-none border px-3 py-3 text-sm font-normal focus-visible:outline-none"
-            />
-          </label>
-
+            <span className="tabular-nums">{reason.length}/4000</span>
+          </div>
           <button
             type="submit"
-            disabled={pending}
+            disabled={
+              pending || !outcome || reason.trim().length < MIN_REASON_LENGTH
+            }
             aria-busy={pending}
             className="btn btn-press btn-primary mt-4 w-full"
           >
-            {decided
-              ? t('disputes.decision.done')
-              : t('disputes.decision.submit')}
+            {t('disputes.decision.review')}
           </button>
         </fieldset>
       )}
@@ -302,7 +332,7 @@ export function DisputeDecision({
                   setExtendTouched(false)
                   setConfirming('escalate')
                 }}
-                className="btn btn-press btn-secondary flex-1"
+                className="btn btn-press btn-secondary action-hover flex-1"
               >
                 {t('disputes.escalation.action')}
               </button>
@@ -341,7 +371,7 @@ export function DisputeDecision({
                 autoFocus={confirming === 'decide'}
                 disabled={pending}
                 onClick={() => setConfirming(null)}
-                className="btn btn-press btn-secondary"
+                className="btn btn-press btn-secondary action-hover"
               >
                 {t('common:actions.cancel')}
               </button>
@@ -398,7 +428,7 @@ export function DisputeDecision({
                     htmlFor="dispute-extension-reason"
                     className="text-fg-strong text-sm font-semibold"
                   >
-                    {t('disputes.ui.extensionReason')}
+                    <span>{t('disputes.ui.extensionReason')}<RequiredMark /></span>
                   </label>
                   <HelpTip label={t('disputes.escalation.reason')}>
                     {t('disputes.decision.reasonMin', {
@@ -408,6 +438,7 @@ export function DisputeDecision({
                 </div>
                 <textarea
                   id="dispute-extension-reason"
+                  aria-required="true"
                   autoFocus
                   rows={4}
                   disabled={pending}
@@ -419,7 +450,7 @@ export function DisputeDecision({
                   aria-describedby={
                     extensionInvalid ? 'dispute-extension-error' : undefined
                   }
-                  className="border-border-control rounded-control bg-paper text-fg-strong placeholder:text-fg-muted focus-visible:border-accent aria-invalid:border-danger block w-full resize-none border px-3 py-3 text-sm font-normal focus-visible:outline-none"
+                  className="border-border focus:ring-accent/15 rounded-control bg-paper text-fg-strong placeholder:text-fg-muted focus-visible:border-accent aria-invalid:border-danger block w-full resize-none border px-3 py-3 text-sm font-normal outline-none! focus:ring-2 focus-visible:outline-none"
                 />
                 <div className="mt-2 flex min-h-5 items-start justify-between gap-3 text-xs">
                   <span
@@ -463,59 +494,53 @@ export function DisputeDecision({
                   {t('disputes.decision.confirmBody')}
                 </p>
               </div>
-              {fee != null &&
-              (outcome === 'RESOLVE_REFUND_USER' || platformFeePct != null) ? (
-                (() => {
-                  const split = outcomeSplit(outcome, fee, platformFeePct ?? 0)
-                  return (
-                    <section aria-label={t('disputes.ui.previewAllocation')}>
-                      <h3 className="text-fg-strong text-sm font-semibold">
-                        {t('disputes.ui.previewAllocation')}
-                      </h3>
-                      <dl className="divide-border-subtle border-border-subtle rounded-control mt-2 divide-y border px-3 text-sm">
-                        {(
-                          [
-                            ['escrow.drawer.total', fee],
-                            ['escrow.drawer.toClient', split.client],
-                            ['escrow.drawer.toExpert', split.expert],
-                            ['escrow.drawer.toPlatform', split.platform],
-                          ] as const
-                        ).map(([label, amount], index) => (
-                          <div
-                            key={label}
-                            className="flex items-center justify-between gap-4 py-2.5"
-                          >
-                            <dt
-                              className={
-                                index === 0
-                                  ? 'text-fg-strong font-semibold'
-                                  : 'text-fg-muted'
-                              }
-                            >
-                              {t(label)}
-                            </dt>
-                            <dd
-                              className={cn(
-                                'text-fg-strong font-semibold whitespace-nowrap tabular-nums',
-                                index === 0 && 'text-base'
-                              )}
-                            >
-                              {formatVnd(amount)}
-                            </dd>
-                          </div>
-                        ))}
-                      </dl>
-                      <p className="text-fg mt-3 flex items-start gap-2 text-xs leading-relaxed">
-                        <Info
-                          size={15}
-                          aria-hidden="true"
-                          className="text-fg-muted mt-0.5 shrink-0"
-                        />
-                        {t('disputes.decision.amountsNoLate')}
-                      </p>
-                    </section>
-                  )
-                })()
+              {fee != null && allocation ? (
+                <section aria-label={t('disputes.ui.previewAllocation')}>
+                  <h3 className="text-fg-strong text-sm font-semibold">
+                    {t('disputes.ui.previewAllocation')}
+                  </h3>
+                  <dl className="divide-border-subtle border-border-subtle rounded-control mt-2 divide-y border px-3 text-sm">
+                    {(
+                      [
+                        ['escrow.drawer.total', fee],
+                        ['escrow.drawer.toClient', allocation.client],
+                        ['escrow.drawer.toExpert', allocation.expert],
+                        ['escrow.drawer.toPlatform', allocation.platform],
+                      ] as const
+                    ).map(([label, amount], index) => (
+                      <div
+                        key={label}
+                        className="flex items-center justify-between gap-4 py-2.5"
+                      >
+                        <dt
+                          className={
+                            index === 0
+                              ? 'text-fg-strong font-semibold'
+                              : 'text-fg-muted'
+                          }
+                        >
+                          {t(label)}
+                        </dt>
+                        <dd
+                          className={cn(
+                            'text-fg-strong font-semibold whitespace-nowrap tabular-nums',
+                            index === 0 && 'text-base'
+                          )}
+                        >
+                          {formatVnd(amount)}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                  <p className="text-fg mt-3 flex items-start gap-2 text-xs leading-relaxed">
+                    <Info
+                      size={15}
+                      aria-hidden="true"
+                      className="text-fg-muted mt-0.5 shrink-0"
+                    />
+                    {t('disputes.decision.amountsAsBooked')}
+                  </p>
+                </section>
               ) : (
                 <p className="text-fg text-sm leading-relaxed">
                   {t(DISPUTE_OUTCOME[outcome].split)}

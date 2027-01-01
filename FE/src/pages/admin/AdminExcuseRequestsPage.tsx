@@ -1,3 +1,7 @@
+import { useTableSort } from '@/hooks/useTableSort'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { RowAction } from '@/components/ui/actions/row-action'
+import { CircleX, ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -69,6 +73,10 @@ export default function AdminExcuseRequestsPage() {
         )
       )
     : all
+  const sorted = useTableSort(rows, {
+    expert: (row) => row.expertName ?? row.expertEmail,
+    requested: (row) => Date.parse(row.violation.excuseRequestedAt ?? ''),
+  })
 
   return (
     <AdminLayout
@@ -96,28 +104,28 @@ export default function AdminExcuseRequestsPage() {
         placeholder={t('excuseRequests.search')}
       />
 
-      <section className="bg-paper border-border-subtle mt-5 overflow-x-auto rounded-xl border">
+      <section className="bg-paper border-border-subtle mt-5 overflow-x-auto rounded-2xl border">
         <table className="w-full min-w-[760px] text-left text-sm">
           <thead className="text-fg-muted border-border-subtle border-b text-xs">
             <tr>
-              <th scope="col" className="px-4 py-3 font-medium">{t('excuseRequests.expert')}</th>
+              <SortableTh column="expert" sort={sorted.sort} onSort={sorted.onSort} className="px-4 py-3 font-medium">{t('excuseRequests.expert')}</SortableTh>
               <th scope="col" className="px-4 py-3 font-medium">{t('excuseRequests.violation')}</th>
               <th scope="col" className="px-4 py-3 font-medium">{t('excuseRequests.request')}</th>
-              <th scope="col" className="px-4 py-3 font-medium">{t('excuseRequests.requestedAt')}</th>
+              <SortableTh column="requested" sort={sorted.sort} onSort={sorted.onSort} className="px-4 py-3 font-medium">{t('excuseRequests.requestedAt')}</SortableTh>
               <th scope="col" className="px-4 py-3 text-right font-medium">
                 {t('listUi.actions')}
               </th>
             </tr>
           </thead>
           <tbody className="divide-border-subtle divide-y">
-            {rows.map((r) => {
+            {sorted.rows.map((r) => {
               const v = r.violation
               // Used up: excusing would fail, so only declining is offered
               const usedUp = r.excusesLeft <= 0
               // Asked before 2026-12-20, when an upheld complaint could still be excused
               const refused = v.kind === 'DISPUTE_UPHELD'
               return (
-                <tr key={`${v.reviewCaseId}-${v.kind}`} className="align-top">
+                <tr key={`${v.reviewCaseId}-${v.kind}`} className="data-row align-top">
                   <td className="px-4 py-3">
                     <p className="text-fg-strong font-semibold">{r.expertName ?? '—'}</p>
                     <p className="text-fg-muted text-xs">{r.expertEmail}</p>
@@ -151,10 +159,10 @@ export default function AdminExcuseRequestsPage() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex justify-end gap-2">
-                      <button
-                        type="button"
-                        disabled={usedUp || refused}
-                        title={
+                      <RowAction
+                        label={t('experts.violations.excuse')}
+                        icon={ShieldCheck}
+                        hint={
                           refused
                             ? t(
                                 'experts.violations.errors.VIOLATION_NOT_EXCUSABLE'
@@ -163,18 +171,14 @@ export default function AdminExcuseRequestsPage() {
                               ? t('excuseRequests.limitReachedHint')
                               : undefined
                         }
+                        disabled={usedUp || refused}
                         onClick={() => setExcusing(r)}
-                        className="btn btn-press btn-primary disabled:cursor-not-allowed disabled:opacity-60"
-                      >
-                        {t('experts.violations.excuse')}
-                      </button>
-                      <button
-                        type="button"
+                      />
+                      <RowAction
+                        label={t('experts.violations.decline')}
+                        icon={CircleX}
                         onClick={() => setDeclining(r)}
-                        className="btn btn-press btn-secondary"
-                      >
-                        {t('experts.violations.decline')}
-                      </button>
+                      />
                     </div>
                   </td>
                 </tr>

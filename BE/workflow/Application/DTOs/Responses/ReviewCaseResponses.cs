@@ -125,10 +125,9 @@ public sealed record ReviewCaseResponse(
             c.CannotVerifyReason,
             c.Citations,
             Json(sourceContent),
-            // The client sees the revision only once it is delivered; the expert also sees the draft
-            c.DeliveredAt
-                is not null
-            || forExpert
+            // The client sees the revision only once it is delivered, and not after a full refund for a locked
+            // expert; the expert also sees the draft
+            (c.DeliveredAt is not null && c.DeclineReason != ReviewCase.ExpertLocked) || forExpert
                 ? Json(
                     // During a fix the expert goes on from their own draft; the client keeps the first delivery
                     forExpert && c.Status == ReviewCaseStatus.AwaitingFix

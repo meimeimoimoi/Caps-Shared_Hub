@@ -265,6 +265,7 @@ public sealed class ExpertWithdrawReviewTests
 
         public Task<IReadOnlyList<ReviewCase>> ListStuckAsync(
             Guid expertUserId,
+            IReadOnlyCollection<string> statuses,
             CancellationToken ct
         ) => throw new NotSupportedException();
 

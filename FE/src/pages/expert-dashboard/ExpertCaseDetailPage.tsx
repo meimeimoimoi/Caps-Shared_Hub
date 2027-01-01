@@ -159,7 +159,7 @@ function CaseWorkspace({
         <div className="ep-request-layout mb-6 grid grid-cols-[1fr_340px] items-stretch gap-6 max-[900px]:grid-cols-1">
           {/* Left column: Request details */}
           <div className="ep-request-main flex h-full flex-col gap-5">
-            <section className="flex h-full flex-col overflow-hidden rounded-xl bg-[var(--ep-surface)] bg-none [border:1px_solid_var(--ep-line)]">
+            <section className="flex h-full flex-col overflow-hidden rounded-2xl bg-[var(--ep-surface)] bg-none [border:1px_solid_var(--ep-line)]">
               <div className="flex items-center gap-3 [padding:18px_22px] [border-bottom:1px_solid_var(--ep-line)]">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--ep-accent-glow)] bg-none text-[var(--ep-accent-text)]">
                   <Clock3 size={18} aria-hidden="true" />
@@ -235,7 +235,7 @@ function CaseWorkspace({
                   {documents.map((name) => (
                     <li
                       key={name}
-                      className="flex items-center gap-3 rounded-lg [padding:12px_14px] transition-colors duration-[var(--motion-feedback)] hover:bg-[var(--ep-surface-raised)] hover:bg-none [&:not(:last-child)]:[border-bottom:1px_solid_var(--ep-line)]"
+                      className="flex items-center gap-3 rounded-lg [padding:12px_14px] data-row [&:not(:last-child)]:[border-bottom:1px_solid_var(--ep-line)]"
                     >
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[var(--ep-surface-raised)] bg-none text-[var(--ep-muted)]">
                         <FileText size={16} aria-hidden="true" />
@@ -387,7 +387,7 @@ function CaseWorkspace({
       )}
       {ws.currentStep === 2 && (
         <section
-          className="ep-review-preparation overflow-hidden rounded-xl border border-[var(--ep-border)] bg-[var(--ep-surface)]"
+          className="ep-review-preparation overflow-hidden rounded-2xl border border-[var(--ep-border)] bg-[var(--ep-surface)]"
           aria-labelledby="review-preparation-heading"
         >
           <header className="flex items-center justify-between gap-8 border-b border-[var(--ep-line)] p-8 max-[1100px]:flex-col max-[1100px]:items-stretch max-[768px]:p-5">
@@ -487,7 +487,7 @@ function CaseWorkspace({
                 {documents.map((name) => (
                   <li
                     key={name}
-                    className="flex items-start gap-3 border-b border-[var(--ep-line)] py-4"
+                    className="data-row flex items-start gap-3 border-b border-[var(--ep-line)] py-4"
                   >
                     <FileText
                       size={19}
@@ -568,7 +568,7 @@ function CaseWorkspace({
             </aside>
           )}
           <section
-            className="ep-case-task-panel min-w-0 overflow-hidden rounded-xl bg-[var(--ep-surface)] bg-none [border:1px_solid_var(--ep-border)]"
+            className="ep-case-task-panel min-w-0 overflow-hidden rounded-2xl bg-[var(--ep-surface)] bg-none [border:1px_solid_var(--ep-border)]"
             aria-label={tasks[ws.activeTask].title}
           >
             <div className="ep-case-task-body min-h-[410px] p-7 max-[768px]:p-5 [&_.ep-case-help]:mt-4 [&_.ep-case-help]:text-[12px] [&_>_h2]:mb-[10px] [&_>_h2]:text-[20px] [&_p]:max-w-[65ch] [&_p]:text-[14px] [&_p]:[text-wrap:balance] [&_p]:text-[var(--ep-muted)]">

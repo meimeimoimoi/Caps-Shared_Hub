@@ -10,6 +10,12 @@ public static class UserStatus
 
     /// <summary>Locked by a System Admin: the account cannot sign in until it is reinstated.</summary>
     public const string Suspended = "SUSPENDED";
+
+    /// <summary>
+    /// Only sent on AccountStatusChangedEvent while a lock is announced: the account stays ACTIVE and works, but
+    /// takes no new work (TMĐT law art. 17.2(g) notice).
+    /// </summary>
+    public const string LockScheduled = "LOCK_SCHEDULED";
 }
 
 /// <summary>Role codes the code depends on.</summary>

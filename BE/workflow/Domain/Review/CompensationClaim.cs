@@ -17,6 +17,18 @@ public sealed class CompensationClaim
     public const string Negotiating = "NEGOTIATING";
     public const string Closed = "CLOSED";
 
+    /// <summary>
+    /// Working days the admin has to check the papers, published as the first response time (Decree 248 art. 7(3),
+    /// Trí 27/12). Shown to both sides and flagged when missed; nothing happens on its own.
+    /// </summary>
+    public const int WorkingDaysToCheck = 2;
+
+    /// <summary>
+    /// Years after the case ended the client may still claim (Trí 27/12): the tax authority collects tax and late
+    /// interest up to 10 years back (Tax Administration Law 108/2025 art. 44(8)), and the evidence is kept as long.
+    /// </summary>
+    public const int YearsToClaim = 10;
+
     /// <summary>Working days the expert has to answer once the papers are checked.</summary>
     public const int WorkingDaysToReply = 5;
 
@@ -103,6 +115,28 @@ public sealed class CompensationClaim
         CheckNote = note;
         ReplyDueBy = accepted ? calendar.AddWorkingDays(now, WorkingDaysToReply) : null;
     }
+
+    /// <summary>When the admin should have checked the papers; null once they did.</summary>
+    public DateTimeOffset? CheckDueBy(WorkCalendar calendar) =>
+        Status == Submitted ? calendar.AddWorkingDays(SubmittedAt, WorkingDaysToCheck) : null;
+
+    /// <summary>The deadline the admin must hear about: papers left unchecked, or the 30 days over. Null if none.</summary>
+    public (string Step, DateTimeOffset Due)? PassedDeadline(
+        DateTimeOffset now,
+        WorkCalendar calendar
+    ) =>
+        Status switch
+        {
+            Submitted when CheckDueBy(calendar) is { } due && due <= now => (
+                ReviewCase.ClaimCheckDue,
+                due
+            ),
+            Negotiating when NegotiateBy is { } due && due <= now => (
+                ReviewCase.ClaimNegotiationEnded,
+                due
+            ),
+            _ => null,
+        };
 
     // The answer starts the negotiation; a late one still counts and does not start it again
     internal bool Reply(string reply, DateTimeOffset now)

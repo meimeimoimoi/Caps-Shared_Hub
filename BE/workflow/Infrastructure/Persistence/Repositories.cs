@@ -293,14 +293,12 @@ public sealed class ExpertReportRepository(WorkflowDbContext db) : IExpertReport
 
     public async Task<IReadOnlyList<ReviewCase>> ListStuckAsync(
         Guid expertUserId,
+        IReadOnlyCollection<string> statuses,
         CancellationToken ct
     ) =>
         await db
             .ReviewCases.AsNoTracking()
-            .Where(x =>
-                x.ExpertUserId == expertUserId
-                && ReviewCase.StuckWhenExpertLocked.Contains(x.Status)
-            )
+            .Where(x => x.ExpertUserId == expertUserId && statuses.Contains(x.Status))
             .ToListAsync(ct);
 
     public void Add(ExpertReport report) => db.ExpertReports.Add(report);

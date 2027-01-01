@@ -1,8 +1,9 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, FilterX, RefreshCw } from 'lucide-react'
+import { FilterX, RefreshCw } from 'lucide-react'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
 import { PageHeader } from '@/components/ui/layout/page-header'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -35,7 +36,6 @@ export function ExpertReports() {
   const open = useQuery({
     queryKey: disputesKeys.reports(false),
     queryFn: ({ signal }) => getExpertReports(false, signal),
-    refetchInterval: 60000,
   })
   const closed = useQuery({
     queryKey: disputesKeys.reports(true),
@@ -88,6 +88,7 @@ export function ExpertReports() {
     {
       case: (report) => caseCode(report.reviewCaseId),
       reporter: reporterName,
+      status: (report) => report.closedAt ? 1 : 0,
       expert: expertName,
       created: (report) => Date.parse(report.createdAt),
     },
@@ -318,7 +319,7 @@ export function ExpertReports() {
                     >
                       {t('reports.ui.created')}
                     </SortableTh>
-                    <th scope="col">{t('disputes.col.status')}</th>
+                    <SortableTh column="status" sort={sorted.sort} onSort={sorted.onSort}>{t('disputes.col.status')}</SortableTh>
                     <th
                       scope="col"
                       className="bg-sunken sticky right-0 z-10 !text-right"
@@ -349,7 +350,7 @@ export function ExpertReports() {
                           return
                         show(report)
                       }}
-                      className="group border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-4 [&>td]:py-5"
+                      className="group border-border-subtle bg-paper data-row focus-within:bg-row-hover cursor-pointer border-t [&>td]:px-4 [&>td]:py-5"
                     >
                       <td>
                         <Link
@@ -392,15 +393,12 @@ export function ExpertReports() {
                           }}
                         />
                       </td>
-                      <td className="bg-paper sticky right-0 !pl-0 text-right group-focus-within:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))] group-hover:bg-[color-mix(in_oklab,var(--color-sunken)_60%,var(--color-paper))]">
-                        <Link
+                      <td className="bg-inherit sticky right-0 !pl-0 text-right">
+                        <RowAction
+                          label={t('disputes.view')}
                           to={href(report)}
                           onClick={() => setSnapshot(report)}
-                          className="text-accent-text rounded-control hover:bg-accent-soft focus-visible:bg-accent-soft -mr-3 inline-flex items-center gap-2 px-3 py-2 font-semibold whitespace-nowrap no-underline focus-visible:outline-none"
-                        >
-                          {t('disputes.view')}
-                          <ArrowRight size={16} aria-hidden="true" />
-                        </Link>
+                        />
                       </td>
                     </tr>
                   ))}

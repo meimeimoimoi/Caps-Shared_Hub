@@ -1,5 +1,6 @@
 using Caps.Common.Api;
 using Caps.Common.Application;
+using Caps.Common.Security;
 using Caps.Workflow.Api.DTOs.Requests;
 using Caps.Workflow.Application.DTOs.Responses;
 using Caps.Workflow.Application.Features.Claims;
@@ -41,7 +42,8 @@ public sealed class ReviewCaseClaimsController(ICurrentUser currentUser) : Contr
     /// <response code="400">CLAIM_AMOUNT_INVALID, TEXT_REQUIRED, ATTACHMENT_REQUIRED, ATTACHMENT_TOO_LARGE or ATTACHMENT_TYPE_INVALID.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not the client).</response>
     /// <response code="409">CASE_STATUS_INVALID or CLAIM_EXISTS.</response>
-    [HttpPost]
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost, RequireSessionCheck]
     [RequestSizeLimit(UploadLimit), RequestFormLimits(MultipartBodyLengthLimit = UploadLimit)]
     public async Task<IActionResult> Submit(
         Guid caseId,
@@ -75,7 +77,8 @@ public sealed class ReviewCaseClaimsController(ICurrentUser currentUser) : Contr
     /// <response code="400">TEXT_REQUIRED.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND (also when the caller is not the expert) or CLAIM_NOT_FOUND.</response>
     /// <response code="409">CLAIM_STATUS_INVALID: already answered, or not waiting for the expert.</response>
-    [HttpPost("reply")]
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost("reply"), RequireSessionCheck]
     public async Task<IActionResult> Reply(
         Guid caseId,
         ReplyToClaimRequest r,

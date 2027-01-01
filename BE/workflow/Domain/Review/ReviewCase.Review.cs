@@ -18,7 +18,11 @@ public sealed partial class ReviewCase
     {
         EnsureExpert(expertProfileId);
         EnsureStep(ReviewCaseStatus.PendingExpertResponse, ResponseDeadline, now);
-        // A decline or close kept while billing was down no longer applies
+        // The expert may take back their own decline kept while billing was down, never a system close
+        if (DeclineReason is ExpertFull or ServiceSuspended or FieldRevoked or ExpertLocked)
+        {
+            throw WorkflowErrors.CaseStatusInvalid(Status);
+        }
         DeclineReason = null;
         AcceptedAt = now;
         StartedAt = now;

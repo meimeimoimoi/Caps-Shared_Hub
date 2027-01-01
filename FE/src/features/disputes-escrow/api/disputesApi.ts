@@ -4,7 +4,12 @@ import { CURRENT_ADMIN } from '@/features/expert-vetting/constants'
 import { i18n } from '@/lib/i18n'
 import { DISPUTE_OUTCOME } from '../constants'
 import { getPublicExpert } from '@/features/marketplace/api/marketplaceApi'
-import type { Dispute, DisputeDecisionInput, Escrow } from '../types'
+import type {
+  Dispute,
+  DisputeDecisionInput,
+  DisputeSplit,
+  Escrow,
+} from '../types'
 import { toEscrow, type EscrowDto } from './escrowMappers'
 import { caseCode } from '@/features/review-case/mapper'
 
@@ -48,6 +53,21 @@ async function settle(call: Promise<unknown>) {
 const notConnected = () =>
   new Error(String(i18n.t('escrow.notConnected', { ns: 'admin' })))
 
+interface SettlementDto {
+  clientRefund: number
+  platformFee: number
+  expertAmount: number
+}
+
+const toSplit = (s?: SettlementDto | null): DisputeSplit | undefined =>
+  s
+    ? {
+        client: s.clientRefund,
+        expert: s.expertAmount,
+        platform: s.platformFee,
+      }
+    : undefined
+
 /** AdminDisputeResponse of the workflow service */
 interface AdminDisputeDto {
   reviewCaseId: string
@@ -57,6 +77,9 @@ interface AdminDisputeDto {
   expertProfileId: string
   fee: number
   platformFeePct: number
+  /** ReviewSettlement for each decision; only for the assigned admin of an open dispute */
+  ifUpheld?: SettlementDto | null
+  ifRejected?: SettlementDto | null
   result: string | null
   reviewSummary: string | null
   overdue: boolean
@@ -120,6 +143,8 @@ function toDispute(x: AdminDisputeDto, expert: string): Dispute {
     escalatedAt: d.extended ? d.decideBy : undefined,
     fee: x.fee,
     platformFeePct: x.platformFeePct,
+    ifUpheld: toSplit(x.ifUpheld),
+    ifRejected: toSplit(x.ifRejected),
     expertStatement: d.expertStatement ?? undefined,
     statementDueBy: d.statementDueBy,
     reviewSummary: x.reviewSummary ?? undefined,
@@ -148,6 +173,20 @@ function closingEntry(d: AdminDisputeDto['dispute'], at: string) {
       .filter(Boolean)
       .join('. '),
   }
+}
+
+// Navigation needs deadlines only, never closed history or marketplace profiles.
+export async function getDisputeDeadlines(signal?: AbortSignal) {
+  if (isExpertDemo) return (await fixtures()).mockDisputes.filter(d => !d.resolvedAt)
+  const { data } = await api.get<Envelope<AdminDisputeDto[]>>(`${CASES}/disputes`, {
+    params: { closed: false },
+    signal,
+  })
+  return data.filter(x => !x.dispute.closedAt).map(({ dispute: d }) => ({
+    openedAt: d.openedAt,
+    decideBy: d.decideBy,
+    escalatedAt: d.extended ? d.decideBy : undefined,
+  }))
 }
 
 // Open queue first, then the closed history, in one list: the page filters by status locally
@@ -274,11 +313,8 @@ export async function escalateDispute(id: string, reason: string) {
 }
 
 /* ── Escrow ── */
-export async function getEscrows(signal?: AbortSignal): Promise<Escrow[]> {
-  if (isExpertDemo) return structuredClone((await fixtures()).mockEscrows)
-  // Collect every server page before client filtering and sorting.
+async function escrowRows(signal?: AbortSignal, byCase?: Map<string, CasePartiesDto>) {
   const rows = new Map<string, EscrowDto>()
-  const byCase = new Map<string, CasePartiesDto>()
   let page = 1
   let total = 0
   do {
@@ -290,21 +326,31 @@ export async function getEscrows(signal?: AbortSignal): Promise<Escrow[]> {
       }
     )
     for (const row of res.data.items) rows.set(row.id, row)
-    // At most 100 escrows a page, the parties endpoint's limit: no chunking needed
-    const parties = await caseParties(
-      res.data.items.map((e) => e.reviewCaseId),
-      signal
-    )
-    for (const p of parties) byCase.set(p.reviewCaseId, p)
+    if (byCase && res.data.items.length) {
+      const parties = await caseParties(res.data.items.map(e => e.reviewCaseId), signal)
+      for (const p of parties) byCase.set(p.reviewCaseId, p)
+    }
     total = res.data.total
     if (res.data.items.length < 100) break
     page++
   } while ((page - 1) * 100 < total)
+  return [...rows.values()]
+}
+
+export async function getEscrowStatuses(signal?: AbortSignal) {
+  if (isExpertDemo) return (await fixtures()).mockEscrows
+  return (await escrowRows(signal)).map(row => ({ status: toEscrow(row).status }))
+}
+
+export async function getEscrows(signal?: AbortSignal): Promise<Escrow[]> {
+  if (isExpertDemo) return structuredClone((await fixtures()).mockEscrows)
+  const byCase = new Map<string, CasePartiesDto>()
+  const rows = await escrowRows(signal, byCase)
   const names = await expertNames(
     [...byCase.values()].map((p) => p.expertProfileId),
     signal
   )
-  return [...rows.values()].map((e) => {
+  return rows.map((e) => {
     const p = byCase.get(e.reviewCaseId)
     return {
       ...toEscrow(e),
@@ -396,8 +442,6 @@ export interface ExpertReport {
   closedBy: string | null
   closedAt: string | null
   outcome: string | null
-  /** The expert was locked during this case: staff may close it with a full refund */
-  canRefundCase?: boolean
 }
 
 /** Open reports newest first, or the closed ones most recently closed first */
@@ -413,14 +457,10 @@ export async function getExpertReports(
   return res.data
 }
 
-/** Closes the report; with refund it also ends the locked expert's case and orders the client's full refund */
-export async function closeExpertReport(
-  report: ExpertReport,
-  outcome: string,
-  refund = false
-) {
-  await api.post(
-    `${CASES}/${report.reviewCaseId}/report/${refund ? 'refund' : 'close'}`,
-    { reportId: report.id, outcome }
-  )
+/** Closes the report with the outcome told to the reporter */
+export async function closeExpertReport(report: ExpertReport, outcome: string) {
+  await api.post(`${CASES}/${report.reviewCaseId}/report/close`, {
+    reportId: report.id,
+    outcome,
+  })
 }

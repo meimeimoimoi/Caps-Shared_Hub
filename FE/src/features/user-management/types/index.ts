@@ -24,5 +24,7 @@ export interface ManagedUser {
   appealAnsweredAt?: string
   /** When the current lock started */
   lockedAt?: string
+  /** An announced lock: the account still works until this time */
+  lockScheduledAt?: string
   history?: { at: string; actor: string; text: string }[]
 }

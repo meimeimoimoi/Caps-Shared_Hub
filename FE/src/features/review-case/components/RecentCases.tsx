@@ -53,7 +53,7 @@ export function RecentCases({ cases }: { cases: ReviewCase[] }) {
               <Link
                 to={`/cases/${c.id}`}
                 className={cn(
-                  'group hover:bg-sunken/50 focus-visible:outline-accent flex items-center gap-4 focus-visible:outline-2 focus-visible:outline-offset-2',
+                  'group data-row focus-visible:outline-accent flex items-center gap-4 focus-visible:outline-2 focus-visible:outline-offset-2',
                   rowClass
                 )}
               >

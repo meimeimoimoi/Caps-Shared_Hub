@@ -54,34 +54,65 @@ public sealed class ExpertUnavailableTests
         return reviewCase;
     }
 
+    // 2026-12-29: the lock closes every open case of the expert with a full refund, delivered or not
     [Fact]
-    public void Only_the_report_of_a_locked_expert_closes_a_running_case()
+    public void A_locked_expert_leaves_every_open_case_refunded_in_full()
     {
-        foreach (var running in new[] { Paid(), Accepted() })
+        foreach (var open in new[] { Paid(), Accepted(), Delivered() })
         {
-            var byClient = running.ReportExpert(
-                Client,
-                "He asks for cash outside the platform",
-                Now
-            );
-            Assert.False(running.RefundableBy(byClient));
-            Assert.Equal(
-                "CASE_STATUS_INVALID",
-                Errors.CodeOf(() => running.CloseForLockedExpert(byClient, Admin, Now))
-            );
+            var closed = open.CloseForLockedExpert(Admin, null, Now);
 
-            var report = running.ReportLockedExpert(Admin, Now);
-            var closed = running.CloseForLockedExpert(report, Admin, Now);
-
-            Assert.Equal(ReviewCaseStatus.ExpertDeclined, running.Status);
-            Assert.Equal(new ReviewSettlement(running.Fee, 0, 0), running.Outcome());
+            Assert.Equal(ReviewCaseStatus.ExpertDeclined, open.Status);
+            Assert.Equal(new ReviewSettlement(open.Fee, 0, 0), open.Outcome());
             // The lock is the sanction; the case adds no points
-            Assert.Null(running.ViolationOf(closed));
+            Assert.Null(open.ViolationOf(closed));
+            Assert.Equal(ReviewCase.ExpertLocked, open.RefundReason());
         }
 
-        // Once delivered the client has a result to accept or contest
-        var delivered = Delivered();
-        Assert.False(delivered.RefundableBy(delivered.ReportLockedExpert(Admin, Now)));
+        // An open dispute ends with the full refund too
+        var disputed = Delivered();
+        var (dispute, _) = disputed.OpenDispute(
+            Client,
+            ReviewDispute.SeriousBreach,
+            "Invented citations",
+            Now
+        );
+        disputed.CloseForLockedExpert(Admin, dispute, Now);
+        Assert.Equal(ReviewDispute.Resolved, dispute.Status);
+        Assert.Equal((short)100, dispute.RefundPct);
+
+        // An unpaid booking just ends; a finished case is left alone
+        var unpaid = ReviewCase
+            .Request(
+                Client,
+                null,
+                Guid.NewGuid(),
+                Guid.NewGuid(),
+                Offers.Sample(Profile, Expert),
+                "Check my CIT return",
+                null,
+                ReviewCase.ContractVersion,
+                Now
+            )
+            .Case;
+        unpaid.CancelUnpaid(ReviewCase.ExpertLocked, Now);
+        Assert.Equal(ReviewCaseStatus.CancelledUnpaid, unpaid.Status);
+        Assert.Equal(
+            "CASE_STATUS_INVALID",
+            Errors.CodeOf(() => unpaid.CloseForLockedExpert(Admin, null, Now))
+        );
+    }
+
+    // A system close kept while billing was down stands: the expert cannot accept the request after all
+    [Fact]
+    public void A_request_closed_by_the_system_cannot_be_accepted()
+    {
+        var waiting = Paid();
+        waiting.KeepCloseReason(ReviewCase.ExpertFull);
+        Assert.Equal(
+            "CASE_STATUS_INVALID",
+            Errors.CodeOf(() => waiting.Accept(Profile, Expert, Now))
+        );
     }
 
     // 2026-12-22: an admin took back the field the case needs; only the client may stop, and only before delivery

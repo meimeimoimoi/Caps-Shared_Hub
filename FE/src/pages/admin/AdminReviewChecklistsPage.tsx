@@ -1,3 +1,5 @@
+import { useTableSort } from '@/hooks/useTableSort'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { EmptyState } from '@/components/ui/feedback/empty-state'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -27,6 +29,12 @@ export default function AdminReviewChecklistsPage() {
   const { queue, detail, decision } = useTemplateApprovals(id)
   const showApproved = !id && params.get('tab') === 'approved'
   const approved = useApprovedTemplates(showApproved)
+  const sorted = useTableSort(approved.data ?? [], {
+    name: (row) => row.name,
+    version: (row) => row.versionNo,
+    decided: (row) => Date.parse(row.decidedAt ?? ''),
+    status: (row) => row.status,
+  })
   const [toast, setToast] = useState<ToastContent | null>(null)
   const [preview, setPreview] = useState(false)
   const [reason, setReason] = useState({ revision: '', text: '' })
@@ -114,23 +122,15 @@ export default function AdminReviewChecklistsPage() {
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="text-fg-muted">
                 <tr>
-                  <th scope="col" className="p-4">
-                    {t('templateApproval.columns.template')}
-                  </th>
-                  <th scope="col" className="p-4">
-                    {t('templateApproval.columns.version')}
-                  </th>
-                  <th scope="col" className="p-4">
-                    {t('templateApproval.columns.status')}
-                  </th>
-                  <th scope="col" className="p-4">
-                    {t('templateApproval.columns.decidedAt')}
-                  </th>
+                  <SortableTh column="name" sort={sorted.sort} onSort={sorted.onSort} className="p-4">{t('templateApproval.columns.template')}</SortableTh>
+                  <SortableTh column="version" sort={sorted.sort} onSort={sorted.onSort} className="p-4">{t('templateApproval.columns.version')}</SortableTh>
+                  <SortableTh column="status" sort={sorted.sort} onSort={sorted.onSort} className="p-4">{t('templateApproval.columns.status')}</SortableTh>
+                  <SortableTh column="decided" sort={sorted.sort} onSort={sorted.onSort} className="p-4">{t('templateApproval.columns.decidedAt')}</SortableTh>
                 </tr>
               </thead>
               <tbody className="divide-border-subtle divide-y">
-                {approved.data.map((row) => (
-                  <tr key={`${row.templateId}-${row.versionNo}`}>
+                {sorted.rows.map((row) => (
+                  <tr key={`${row.templateId}-${row.versionNo}`} className="data-row">
                     <td className="p-4">
                       <div className="font-semibold">{row.name}</div>
                       <div className="text-fg-muted">{row.code}</div>
@@ -167,7 +167,7 @@ export default function AdminReviewChecklistsPage() {
                   ...(item.revision && { revision: item.revision }),
                 })
               }
-              className="hover:bg-sunken flex w-full flex-wrap justify-between gap-2 p-5 text-left"
+              className="data-row flex w-full flex-wrap justify-between gap-2 p-5 text-left"
             >
               <strong>
                 {item.code} · {item.name}

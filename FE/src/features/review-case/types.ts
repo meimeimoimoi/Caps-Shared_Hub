@@ -92,6 +92,8 @@ export interface ReviewCase {
   fieldRevoked?: boolean
   /** The expert gave up the case after accepting it */
   expertWithdrew?: boolean
+  /** The client may rate the expert: same cases as a compensation claim (ReviewCase.Rate) */
+  ratable?: boolean
   /** The expert handed the case back without fault: the listed reason and their details */
   expertReturned?: { code: string; detail: string }
   /** What a new request needs to book the same expert again with the same document (live cases) */
@@ -258,6 +260,8 @@ export interface ClaimDto {
   documentId: string
   documentName: string
   submittedAt: string
+  /** While the papers wait: when the admin should have checked them (2 working days) */
+  checkDueBy?: string | null
   checkNote: string | null
   replyDueBy: string | null
   expertReply: string | null

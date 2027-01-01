@@ -255,6 +255,9 @@ public sealed class LogoutHandlerTests
         public Task<User?> LockAsync(Guid id, CancellationToken ct) =>
             Task.FromResult<User?>(id == user.Id ? user : null);
 
+        public Task<Guid[]> ListDueSuspensionsAsync(DateTimeOffset now, CancellationToken ct) =>
+            throw new NotSupportedException();
+
         public Task<User?> FindAsync(Guid id, CancellationToken ct) =>
             throw new NotSupportedException();
 

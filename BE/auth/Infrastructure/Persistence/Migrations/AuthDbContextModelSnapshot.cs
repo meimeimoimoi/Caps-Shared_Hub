@@ -722,6 +722,10 @@ namespace auth.Migrations
                         .HasDefaultValue("PENDING_VERIFICATION")
                         .HasColumnName("status");
 
+                    b.Property<DateTimeOffset?>("SuspendScheduledAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("suspend_scheduled_at");
+
                     b.Property<DateTimeOffset?>("SuspendedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("suspended_at");

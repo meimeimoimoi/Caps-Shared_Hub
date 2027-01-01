@@ -52,8 +52,8 @@ public sealed partial class ReviewCase
     }
 
     /// <summary>
-    /// The admin's decision: rejected (0) or upheld (DisputeUpheldRefundPct back to the client, the platform keeps
-    /// the rest); the caller settles the escrow.
+    /// The admin's decision: rejected (0) or upheld (DisputeUpheldRefundPct back to the client, the rest split
+    /// as Settle says); the caller settles the escrow.
     /// The admin waits for the expert's statement, or for its window to end.
     /// </summary>
     public ReviewStatusHistory ResolveDispute(
@@ -69,6 +69,12 @@ public sealed partial class ReviewCase
         if (refundPct is not (0 or DisputeUpheldRefundPct))
         {
             throw WorkflowErrors.DisputeRefundInvalid();
+        }
+        // An upheld serious breach (fraud, leaked information) voids the deal: the whole fee goes back (BLDS art.
+        // 127, 131, 423, 427; Trí 2026-12-29), so the expert and the platform keep nothing
+        if (refundPct > 0 && dispute.Reason == ReviewDispute.SeriousBreach)
+        {
+            refundPct = 100;
         }
         var reason = RequiredText(note, "Decision note", fromStaff: true);
         dispute.EnsureDecidable(now);

@@ -22,4 +22,10 @@ public static class VerificationPurpose
 
     /// <summary>Email only (no token): the account was unlocked.</summary>
     public const string AccountReinstated = "ACCOUNT_REINSTATED";
+
+    /// <summary>Email only (no token): the account will be locked on the date given, with the reason.</summary>
+    public const string LockNotice = "LOCK_NOTICE";
+
+    /// <summary>Email only (no token): the admin took back an announced lock.</summary>
+    public const string LockCancelled = "LOCK_CANCELLED";
 }

@@ -22,7 +22,7 @@ public sealed partial class ReviewCase
     /// Service contract a client agrees to when booking (FE page /contract). Bump it together with the FE's
     /// SERVICE_CONTRACT_VERSION whenever the contract text changes, so a client on an old page reloads first.
     /// </summary>
-    public const string ContractVersion = "1.3";
+    public const string ContractVersion = "1.4";
 
     public const int MaxTurnaroundHours = 720;
     public const int MaxNoResponseDays = 30;

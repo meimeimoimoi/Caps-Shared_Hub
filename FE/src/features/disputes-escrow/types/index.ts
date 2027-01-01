@@ -46,6 +46,13 @@ export interface EvidenceExcerpt {
 /** DELIVERY_ISSUE: the case is DISPUTED. USER_NON_RESPONSE_CHALLENGE: the case stays TERMINATED. */
 export type DisputeKind = 'DELIVERY_ISSUE' | 'USER_NON_RESPONSE_CHALLENGE'
 
+/** VND each party receives from one dispute decision */
+export interface DisputeSplit {
+  client: number
+  expert: number
+  platform: number
+}
+
 export interface Dispute {
   assignedToMe?: boolean
   id: string // review case under dispute
@@ -67,6 +74,9 @@ export interface Dispute {
   /** Fee held for the case (VND) and the platform fee frozen at booking */
   fee?: number
   platformFeePct?: number
+  /** What each decision pays, computed by the server from the rules frozen at booking (open disputes only) */
+  ifUpheld?: DisputeSplit
+  ifRejected?: DisputeSplit
   /** The expert's reply to the complaint */
   expertStatement?: string
   /** End of the expert's statement window; the admin cannot decide before it without a statement */

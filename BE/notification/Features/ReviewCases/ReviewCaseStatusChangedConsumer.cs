@@ -13,8 +13,9 @@ namespace Caps.Notification.Features.ReviewCases;
 
 /// <summary>
 /// A review case moved on: keeps an in-app notification for each party who should hear about it, emails the
-/// client when money moves or they must act, emails the expert about a fix request or a dispute (one working day
-/// to answer), and alerts the operations inbox about a new dispute. Contact details never cross between the parties.
+/// client when money moves or they must act, emails the expert about a fix request, a dispute (one working day
+/// to answer) or a compensation claim, and alerts the operations inbox about a new dispute. Contact details never
+/// cross between the parties.
 /// </summary>
 public sealed class ReviewCaseStatusChangedConsumer(
     NotificationDbContext db,
@@ -27,9 +28,20 @@ public sealed class ReviewCaseStatusChangedConsumer(
 {
     public const string Type = "REVIEW_CASE_STATUS_CHANGED";
 
-    private static (bool Client, bool EmailClient, bool Expert) Audience(string? from, string to) =>
+    private static (bool Client, bool EmailClient, bool Expert) Audience(
+        string? from,
+        string to,
+        string? note
+    ) =>
         to switch
         {
+            // An unpaid booking the expert can no longer take (account locked, field taken back); one that simply
+            // expired stays silent, the client saw the payment clock run out
+            "CANCELLED_UNPAID" when note is "EXPERT_LOCKED" or "EXPERT_FIELD_REVOKED" => (
+                true,
+                true,
+                false
+            ),
             "IN_REVIEW" when from == "AWAITING_USER_INFORMATION" => (false, false, true),
             "IN_REVIEW" => (true, false, false),
             "EXPERT_DECLINED" or "EXPERT_TIMEOUT" or "AWAITING_ACCEPTANCE" => (true, true, false),
@@ -54,13 +66,21 @@ public sealed class ReviewCaseStatusChangedConsumer(
     {
         var m = context.Message;
         var ct = context.CancellationToken;
-        var (client, emailClient, expert) = Audience(m.FromStatus, m.ToStatus);
+        var (client, emailClient, expert) = Audience(m.FromStatus, m.ToStatus, m.Note);
         if (expert)
         {
             var path = $"/expert/cases/{m.ReviewCaseId}";
             var notification = await NotifyAsync(m, m.ExpertUserId, path, ct);
-            // The steps the expert must answer within one working day, and a case lost for no delivery
-            if (m.ToStatus is "AWAITING_FIX" or "DISPUTED" or "DELIVERY_OVERDUE")
+            // The steps the expert must answer, a case lost for no delivery, and each step of a compensation claim
+            if (
+                m.ToStatus
+                is "AWAITING_FIX"
+                    or "DISPUTED"
+                    or "DELIVERY_OVERDUE"
+                    or "CLAIM_ACCEPTED"
+                    or "CLAIM_NEGOTIATING"
+                    or "CLAIM_CLOSED"
+            )
             {
                 await EmailOnceAsync(
                     notification,
@@ -102,9 +122,9 @@ public sealed class ReviewCaseStatusChangedConsumer(
             );
             await SendAsync(inbox, content, ct);
         }
-        // The papers wait for an admin
+        // The papers wait for an admin, were not checked in time, or the 30 days to agree ended
         if (
-            m.ToStatus == "CLAIM_SUBMITTED"
+            m.ToStatus is "CLAIM_SUBMITTED" or "CLAIM_CHECK_DUE" or "CLAIM_NEGOTIATION_ENDED"
             && config["Notifications:DisputeEmail"] is { Length: > 0 } claimInbox
         )
         {

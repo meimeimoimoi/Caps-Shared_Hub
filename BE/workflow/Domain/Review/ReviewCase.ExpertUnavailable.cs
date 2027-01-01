@@ -3,54 +3,56 @@ namespace Caps.Workflow.Domain.Review;
 // Cases whose expert can no longer work on them: a locked account or a field taken back
 public sealed partial class ReviewCase
 {
-    /// <summary>Why a case ended: an admin locked the expert's account and closed it (2026-12-21).</summary>
+    /// <summary>Why a case ended: its expert's account was locked (2026-12-21).</summary>
     public const string ExpertLocked = "EXPERT_LOCKED";
 
-    /// <summary>Waiting for the expert, with nothing delivered: a locked expert can never finish these.</summary>
-    public static readonly string[] StuckWhenExpertLocked =
+    /// <summary>
+    /// Open cases a locked expert can no longer serve, delivered or not (2026-12-29). The lock already has its reason,
+    /// so each one closes with a full refund when the lock takes effect; the expert had the notice days to finish.
+    /// </summary>
+    public static readonly string[] ClosedWhenExpertLocked =
     [
         ReviewCaseStatus.PendingExpertResponse,
         ReviewCaseStatus.InReview,
         ReviewCaseStatus.AwaitingUserInformation,
+        ReviewCaseStatus.AwaitingAcceptance,
+        ReviewCaseStatus.AwaitingFix,
+        ReviewCaseStatus.Disputed,
     ];
 
     /// <summary>
-    /// Tells staff that this case is stuck because they locked its expert. The reporter is the admin who locked the
-    /// account, which is what sets it apart from the client's and the system's reports.
-    /// </summary>
-    public ExpertReport ReportLockedExpert(Guid adminUserId, DateTimeOffset now) =>
-        ExpertReport.Create(
-            Id,
-            ExpertUserId,
-            adminUserId,
-            "Hệ thống: tài khoản chuyên gia bị khóa khi hồ sơ này đang chờ chuyên gia. Hãy đóng hồ sơ và hoàn 100% cho khách, hoặc mở khóa để chuyên gia làm tiếp.",
-            now
-        );
-
-    /// <summary>True when this open report lets an admin close the case and refund the client in full.</summary>
-    public bool RefundableBy(ExpertReport report) =>
-        report.IsOpen
-        && report.ReporterUserId != Guid.Empty
-        && report.ReporterUserId != RequesterUserId
-        && StuckWhenExpertLocked.Contains(Status);
-
-    /// <summary>
-    /// The admin ends the stuck case of a locked expert: declined without violation points, and the caller refunds
-    /// the client in full and frees the slot.
+    /// Ends an open case whose expert was locked: declined without violation points (the lock is the sanction), an
+    /// open dispute closed with a full refund, and the caller refunds the client in full and frees the slot. The
+    /// result is never shown afterwards, as the client got their money back for it.
     /// </summary>
     public ReviewStatusHistory CloseForLockedExpert(
-        ExpertReport report,
         Guid adminUserId,
+        ReviewDispute? openDispute,
         DateTimeOffset now
     )
     {
-        EnsureNeutral(adminUserId);
-        if (!RefundableBy(report))
+        if (!ClosedWhenExpertLocked.Contains(Status))
         {
             throw WorkflowErrors.CaseStatusInvalid(Status);
         }
+        if (Status == ReviewCaseStatus.Disputed)
+        {
+            var dispute = openDispute ?? throw WorkflowErrors.DisputeNotFound();
+            EnsureDispute(dispute);
+            dispute.Resolve(adminUserId, 100, ExpertLocked, now);
+        }
         DeclineReason = ExpertLocked;
         return MoveTo(ReviewCaseStatus.ExpertDeclined, adminUserId, ExpertLocked, now);
+    }
+
+    /// <summary>
+    /// The expert can no longer take this unpaid booking (field taken back, account locked): it ends like an unpaid
+    /// booking that expired, and money that lands later is refunded on arrival.
+    /// </summary>
+    public ReviewStatusHistory CancelUnpaid(string reason, DateTimeOffset now)
+    {
+        EnsureStatus(ReviewCaseStatus.AwaitingPayment);
+        return MoveTo(ReviewCaseStatus.CancelledUnpaid, null, reason, now);
     }
 
     /// <summary>

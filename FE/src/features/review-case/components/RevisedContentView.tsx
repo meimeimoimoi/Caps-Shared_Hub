@@ -1,8 +1,9 @@
+import { RequiredMark } from '@/components/ui/forms/required-mark'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { cn } from '@/lib/utils'
 import type { DraftField } from '../types'
-import { fieldText } from './fieldText'
+import { fieldText, wordDiff } from './fieldText'
 
 // Structural keys of a draft, not fields the expert edits
 const HIDDEN = new Set(['title', 'sections'])
@@ -31,6 +32,7 @@ export function RevisedContentView({
   revised,
   schema,
   compact = false,
+  evidence = false,
   selectedKey,
   onSelectField,
 }: {
@@ -38,6 +40,7 @@ export function RevisedContentView({
   revised: Record<string, unknown>
   schema?: DraftField[] | null
   compact?: boolean
+  evidence?: boolean
   selectedKey?: string
   onSelectField?: (key: string) => void
 }) {
@@ -57,6 +60,63 @@ export function RevisedContentView({
   const parts = (['changed', 'removed', 'added'] as const)
     .filter((c) => count(c) > 0)
     .map((c) => t(`live.revised.${c}Count`, { count: count(c) }))
+
+  if (evidence) return (
+    <section className="@container mt-3 text-base [overflow-wrap:anywhere]">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <strong>{t('live.revised.count', { count: total })}</strong>
+        {allRows.length > total && (
+          <button type="button" className="action-compact text-accent-text text-sm font-semibold"
+            onClick={() => setShowAll(!showAll)}>
+            {showAll ? t('live.revised.onlyChanged') : t('live.revised.showAll', { count: allRows.length })}
+          </button>
+        )}
+      </div>
+      <dl className="divide-border-subtle divide-y">
+        {rows.map(({ key, change }) => {
+          const tokens = change === 'changed'
+            ? wordDiff(fieldText(source[key]) ?? '', fieldText(revised[key]) ?? '')
+            : []
+          return (
+            <div key={key} className="py-4 last:pb-0">
+              <dt className="mb-2 flex flex-wrap items-center gap-2 font-semibold">
+                {labelOf(key)}
+                {change && <span className={cn('rounded-md px-2 py-0.5 text-sm',
+                  change === 'removed' ? 'bg-danger-soft text-danger' :
+                  change === 'added' ? 'bg-success-soft text-success' : 'bg-accent-soft text-accent-text'
+                )}>{t(`live.revised.${change}`)}</span>}
+              </dt>
+              {!change ? <dd className="whitespace-pre-wrap">{fieldText(revised[key])}</dd> :
+                <dd className={cn('grid gap-3', change === 'changed' && '@[38rem]:grid-cols-2')}>
+                  {(['before', 'after'] as const).map(side => {
+                    const old = side === 'before'
+                    if (change === (old ? 'added' : 'removed')) return null
+                    return (
+                      <div key={side} className={cn('min-w-0 rounded-lg p-3 leading-7', old ? 'bg-danger-soft/40' : 'bg-success-soft/40')}>
+                        <div className={cn('mb-1 text-sm font-semibold', old ? 'text-danger' : 'text-success')}>
+                          {old ? '− ' : '+ '}{t(`live.revised.${side}`)}
+                        </div>
+                        <p className="text-fg-strong whitespace-pre-wrap">
+                          {change !== 'changed' || !fieldText((old ? source : revised)[key])
+                            ? fieldText((old ? source : revised)[key]) || '—'
+                            : tokens.map(({ kind, text }, i) => {
+                              if (kind === ' ') return text
+                              if (old !== (kind === '-')) return null
+                              return old
+                                ? <del key={i} className="bg-danger/15 font-semibold">{text}</del>
+                                : <ins key={i} className="bg-success/20 font-semibold no-underline">{text}</ins>
+                            })}
+                        </p>
+                      </div>
+                    )
+                  })}
+                </dd>}
+            </div>
+          )
+        })}
+      </dl>
+    </section>
+  )
 
   return (
     <section className={cn('paper', compact ? 'p-5' : 'p-6 md:p-8')}>
@@ -125,9 +185,7 @@ export function RevisedContentView({
                   )}
                 >
                   {change !== 'removed' && (
-                    <span aria-hidden="true" className="text-danger mr-0.5">
-                      *
-                    </span>
+                    <RequiredMark />
                   )}
                   {t(`live.revised.${change}`)}
                 </span>

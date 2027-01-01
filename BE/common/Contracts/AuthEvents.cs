@@ -25,7 +25,8 @@ public sealed record AuthEmailRequestedEvent(
 /// other services can keep their own copy, such as the expert Marketplace filter (BR-M01).
 /// </summary>
 /// <param name="Id">Event id, also used to ignore a redelivered message.</param>
-/// <param name="Status">The new account status, same values as the token's account_status claim.</param>
+/// <param name="Status">The new account status, same values as the token's account_status claim, or LOCK_SCHEDULED
+/// while a lock is announced (the account stays ACTIVE but takes no new work until the lock or its cancel).</param>
 /// <param name="Email">The account's email, so the owner can be told of a suspension.</param>
 /// <param name="Reason">Why a System Admin suspended the account; null for any other status.</param>
 /// <param name="ChangedBy">The System Admin who suspended the account; null for any other status.</param>

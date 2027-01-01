@@ -11,13 +11,13 @@ namespace Caps.Auth.Infrastructure.Messaging;
 public sealed class AccountEventOutboxWriter(AuthDbContext db, TimeProvider clock)
     : IAccountEventOutbox
 {
-    public void StatusChanged(User user)
+    public void StatusChanged(User user, string? status = null)
     {
         var now = clock.GetUtcNow();
         var message = new AccountStatusChangedEvent(
             UuidV7.NewGuid(),
             user.Id,
-            user.Status,
+            status ?? user.Status,
             now,
             user.Email,
             user.SuspendedReason,

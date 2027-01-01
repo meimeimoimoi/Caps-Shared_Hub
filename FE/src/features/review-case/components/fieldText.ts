@@ -10,7 +10,20 @@ export type DiffLine = { kind: ' ' | '-' | '+'; text: string }
 export function lineDiff(before: string, after: string): DiffLine[] {
   const a = before === '' ? [] : before.split('\n')
   const b = after === '' ? [] : after.split('\n')
-  // lcs[i][j]: longest common run of a[i..] and b[j..]
+  return compareTokens(a, b)
+}
+
+export function wordDiff(before: string, after: string): DiffLine[] {
+  const split = (value: string) => value.match(/\s+|[\p{L}\p{M}]+|\d+(?:[.,]\d+)*|./gu) ?? []
+  const a = split(before)
+  const b = split(after)
+  // Bound the comparison matrix for long documents.
+  if (a.length + b.length > 4000 || a.length * b.length > 250000)
+    return [{ kind: '-', text: before }, { kind: '+', text: after }]
+  return compareTokens(a, b)
+}
+
+function compareTokens(a: string[], b: string[]): DiffLine[] {
   const lcs = Array.from({ length: a.length + 1 }, () =>
     new Array<number>(b.length + 1).fill(0)
   )

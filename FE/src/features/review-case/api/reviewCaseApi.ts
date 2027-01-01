@@ -25,7 +25,7 @@ const act = (id: string, path: string, body?: unknown) =>
  * Version of the service contract shown at /contract. Bump it with ReviewCase.ContractVersion in the backend
  * whenever the contract text changes; a booking with any other version is refused with CONTRACT_NOT_AGREED.
  */
-export const SERVICE_CONTRACT_VERSION = '1.3'
+export const SERVICE_CONTRACT_VERSION = '1.4'
 
 export interface NewReviewCase {
   documentId: string
@@ -320,8 +320,14 @@ export interface DocumentErasureRequest {
   copies: { versionId: string; status: ErasureCopyStatus }[]
 }
 
+export const getErasureAvailability = (signal: AbortSignal) =>
+  api.get<{ enabled: boolean }>('/api/v1/documents/erasure-enabled', { signal })
+
 const erasureUrl = (documentId: string) =>
   `/api/v1/documents/${documentId}/erasure`
+
+export const getDeletionEligibility = (documentId: string, signal: AbortSignal) =>
+  api.get<{ direct: boolean }>(`${erasureUrl(documentId)}/eligibility`, { signal })
 
 export const getDocumentErasure = (documentId: string, signal?: AbortSignal) =>
   api.get<DocumentErasureRequest>(erasureUrl(documentId), { signal })
@@ -434,3 +440,17 @@ export const downloadCaseAttachment = (
       timeout: FILE_TIMEOUT,
     })
     .then((r) => r.data)
+
+/** Saves the CSV of every contract the signed-in expert accepted (E-commerce Law art. 17(2)(đ)) */
+export async function downloadMyContractData() {
+  const blob = await api.get<Blob>(`${base}/expert/contract-data`, {
+    responseType: 'blob',
+    timeout: 60_000,
+  })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = 'du-lieu-hop-dong.csv'
+  link.click()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}

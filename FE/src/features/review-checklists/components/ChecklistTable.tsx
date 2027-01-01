@@ -1,3 +1,5 @@
+import { useTableSort } from '@/hooks/useTableSort'
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { StatusBadge } from '@/components/ui/display/status-badge'
@@ -26,7 +28,11 @@ export function ChecklistTable({
 }) {
   const { t } = useTranslation('admin')
   const navigate = useNavigate()
-  const paged = usePagination(rows, resetKey, 10)
+  const sorted = useTableSort(rows, {
+    name: (row) => row.name,
+    updated: (row) => Date.parse(row.versions[0]?.updatedAt ?? ''),
+  })
+  const paged = usePagination(sorted.rows, JSON.stringify([resetKey, sorted.sort]), 10)
   return (
     <section className="paper mt-5 overflow-hidden">
       <div className="overflow-x-auto">
@@ -34,10 +40,10 @@ export function ChecklistTable({
           <caption className="sr-only">{t('reviewChecklists.title')}</caption>
           <thead>
             <tr className="bg-sunken text-fg-muted text-left [&>th]:px-5 [&>th]:py-3 [&>th]:font-semibold">
-              <th scope="col">{t('reviewChecklists.documentType')}</th>
+              <SortableTh column="name" sort={sorted.sort} onSort={sorted.onSort}>{t('reviewChecklists.documentType')}</SortableTh>
               <th scope="col">{t('reviewChecklists.state')}</th>
               <th scope="col">{t('reviewChecklists.count')}</th>
-              <th scope="col">{t('reviewChecklists.updated')}</th>
+              <SortableTh column="updated" sort={sorted.sort} onSort={sorted.onSort}>{t('reviewChecklists.updated')}</SortableTh>
             </tr>
           </thead>
           <tbody>
@@ -51,7 +57,7 @@ export function ChecklistTable({
                   onClick={(event) =>
                     activateTableRow(event, () => navigate(to))
                   }
-                  className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-5 [&>td]:py-4"
+                  className="border-border-subtle data-row focus-within:bg-row-hover cursor-pointer border-t [&>td]:px-5 [&>td]:py-4"
                 >
                   <td className="min-w-56">
                     <Link

@@ -1,9 +1,10 @@
+import { RowAction } from '@/components/ui/actions/row-action'
 import { ListSearchInput, ListFilter, ListToolbar } from '@/components/ui/forms/list-toolbar'
 import { useQuery } from '@tanstack/react-query'
 import { getUsers } from '@/features/user-management/api/usersApi'
 import { usersKeys } from '@/features/user-management/api/queryKeys'
 import { hasAnyPermission, Permission, useAuthStore } from '@/features/auth'
-import { ArrowRight, FilterX, RefreshCw } from 'lucide-react'
+import { FilterX, RefreshCw } from 'lucide-react'
 import { SkeletonRows } from '@/components/ui/display/skeleton-rows'
 import { SortableTh } from '@/components/ui/navigation/sortable-th'
 import { useTableSort } from '@/hooks/useTableSort'
@@ -100,6 +101,7 @@ export default function AdminDisputesPage() {
   const tableSort = useTableSort(
     rows,
     {
+      status: (d) => d.resolvedAt ? 2 : d.escalatedAt ? 1 : 0,
       caseId: (d) => d.code ?? d.id,
       openedAt: (d) => Date.parse(d.openedAt),
       resolvedAt: (d) => (d.resolvedAt ? Date.parse(d.resolvedAt) : null),
@@ -157,16 +159,13 @@ export default function AdminDisputesPage() {
       </span>
     )
   const viewLink = (d: DisputeRow) => (
-    <Link
+    <RowAction
+      label={t('disputes.view')}
       to={`/admin/disputes/${d.id}`}
       aria-label={t('disputes.viewLabel', {
         id: d.code ?? (d.id.startsWith('HS-') ? d.id : '—'),
       })}
-      className="text-accent-text rounded-control hover:bg-accent-soft focus-visible:bg-accent-soft -mr-3 inline-flex items-center gap-2 px-3 py-2 font-semibold whitespace-nowrap no-underline focus-visible:outline-none"
-    >
-      {t('disputes.view')}
-      <ArrowRight size={16} aria-hidden="true" />
-    </Link>
+    />
   )
   return (
     <AdminLayout {...nav} section="disputes" breadcrumb={t('disputes.title')}>
@@ -297,7 +296,7 @@ export default function AdminDisputesPage() {
                           {t('disputes.col.caseId')}
                         </SortableTh>
                         <th scope="col">{t('disputes.col.ground')}</th>
-                        <th scope="col">{t('disputes.col.status')}</th>
+                        <SortableTh column="status" sort={tableSort.sort} onSort={tableSort.onSort}>{t('disputes.col.status')}</SortableTh>
                         <SortableTh
                           column="deadline"
                           sort={tableSort.sort}
@@ -332,7 +331,7 @@ export default function AdminDisputesPage() {
                               return
                             navigate(`/admin/disputes/${d.id}`)
                           }}
-                          className="border-border-subtle hover:bg-sunken/60 focus-within:bg-sunken/60 cursor-pointer border-t transition-colors [&>td]:px-3 [&>td]:py-4"
+                          className="border-border-subtle data-row focus-within:bg-row-hover cursor-pointer border-t [&>td]:px-3 [&>td]:py-4"
                         >
                           <td>
                             <Link

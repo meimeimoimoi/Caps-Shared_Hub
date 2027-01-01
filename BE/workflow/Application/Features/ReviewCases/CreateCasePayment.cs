@@ -31,20 +31,29 @@ public sealed class CreateCasePaymentHandler(
         reviewCase.EnsureRequester(command.UserId);
         reviewCase.EnsureCanPay(clock.GetUtcNow());
         // Suspended, unpriced or full since booking: money sent now would only come back as a manual refund
-        if (
-            reviewCase.ServiceCode is { } serviceCode
-            && await offerings.FindAsync(reviewCase.ExpertProfileId, serviceCode, ct) is null
-        )
-        {
-            throw WorkflowErrors.ExpertServiceUnavailable();
-        }
+        var offer = reviewCase.ServiceCode is { } serviceCode
+            ? await offerings.FindAsync(reviewCase.ExpertProfileId, serviceCode, ct)
+                ?? throw WorkflowErrors.ExpertServiceUnavailable()
+            : null;
         // Paused since booking: nothing is paid yet, so no new money goes into it. Money already sent still counts
         if (
             reviewCase.DocumentType is { } code
-            && await templates.FindByCodeAsync(code, ct) is { IsActive: false }
+            && await templates.FindByCodeAsync(code, ct) is { } template
         )
         {
-            throw WorkflowErrors.DocumentTypeNotOpen();
+            if (!template.IsActive)
+            {
+                throw WorkflowErrors.DocumentTypeNotOpen();
+            }
+            // The expert stopped taking this type or lost a field it needs since booking: same checks as booking
+            if (offer is not null)
+            {
+                if (!template.CanBeReviewedBy(offer.ExpertFields ?? []))
+                {
+                    throw WorkflowErrors.ExpertFieldMissing();
+                }
+                offer.ForDocumentType(template.Code);
+            }
         }
         return await payments.CreateAsync(
             command.UserId,

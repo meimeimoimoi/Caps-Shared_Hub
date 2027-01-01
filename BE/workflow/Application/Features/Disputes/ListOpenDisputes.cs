@@ -1,6 +1,7 @@
 using Caps.Common.Application;
 using Caps.Workflow.Application.Abstractions;
 using Caps.Workflow.Application.DTOs.Responses;
+using Caps.Workflow.Domain.Review;
 
 namespace Caps.Workflow.Application.Features.Disputes;
 
@@ -50,7 +51,11 @@ public sealed class ListOpenDisputesHandler(IReviewDisputeRepository disputes, T
                     mine ? x.Case.ReviewSummary : null,
                     !query.Closed && now > x.Dispute.DecideBy,
                     summary,
-                    AssignedToMe: mine
+                    AssignedToMe: mine,
+                    IfUpheld: mine && !query.Closed
+                        ? x.Case.DisputeSplit(x.Dispute, ReviewCase.DisputeUpheldRefundPct)
+                        : null,
+                    IfRejected: mine && !query.Closed ? x.Case.DisputeSplit(x.Dispute, 0) : null
                 )
             );
         }

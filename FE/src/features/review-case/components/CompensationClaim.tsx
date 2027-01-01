@@ -156,6 +156,8 @@ function ClaimDetails({
     )
   const f = useCaseFormat()
   const [viewing, setViewing] = useState(false)
+  // Read once per mount: a deadline shown a minute stale is fine
+  const [now] = useState(Date.now)
   const rows: [string, ReactNode][] = [
     [t('claim.submittedAt'), f.at(claim.submittedAt)],
     ...AMOUNTS.map((key): [string, ReactNode] => [
@@ -194,13 +196,24 @@ function ClaimDetails({
         ))}
       </ul>,
     ])
+  // Decree 248 art. 7(3): the first response time is published, so both sides see it and when it was missed
+  if (claim.checkDueBy)
+    rows.push([
+      t('claim.check'),
+      t(
+        Date.parse(claim.checkDueBy) > now
+          ? 'claim.checkDue'
+          : 'claim.checkMissed',
+        { at: f.at(claim.checkDueBy) }
+      ),
+    ])
   if (claim.checkNote) rows.push([t('claim.checkNote'), claim.checkNote])
   if (claim.replyDueBy)
     rows.push([
       t('claim.expertReply'),
       claim.expertReply ??
         t(
-          Date.parse(claim.replyDueBy) > Date.now()
+          Date.parse(claim.replyDueBy) > now
             ? 'claim.replyDue'
             : 'claim.replyMissed',
           { at: f.at(claim.replyDueBy) }
@@ -252,6 +265,11 @@ function ClaimDetails({
       {claim.agreed === false && (
         <p className="bg-info-soft text-info rounded-lg p-3">
           {t('claim.nextOutside')}
+        </p>
+      )}
+      {(claim.status === 'NEGOTIATING' || claim.agreed === false) && (
+        <p className="bg-warning-soft text-warning rounded-lg p-3">
+          {t('claim.limitation')}
         </p>
       )}
     </>
@@ -357,6 +375,9 @@ function ClaimForm({ caseId, onDone }: { caseId: string; onDone: () => void }) {
           className={fieldClass}
         />
       </FormField>
+      <p className="bg-warning-soft text-warning rounded-lg p-3">
+        {t('claim.limitation')}
+      </p>
       {error && (
         <p role="alert" className="text-danger">
           {error}

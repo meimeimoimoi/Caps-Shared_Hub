@@ -52,6 +52,9 @@ public sealed class SendCaseMessageTests
         Assert.Equal(sent, push.Message);
         Assert.Equal("Hi", push.Message.Content);
         Assert.True(unitOfWork.SavedBeforePush);
+        Assert.Equal(Expert, Assert.Single(notifier.UnreadRecipients));
+        await handler.HandleAsync(new(Expert, reviewCase.Id, "Reply"), default);
+        Assert.Equal([Expert, Client], notifier.UnreadRecipients);
     }
 
     [Fact]
@@ -65,6 +68,7 @@ public sealed class SendCaseMessageTests
         );
 
         Assert.Empty(notifier.Pushes);
+        Assert.Empty(notifier.UnreadRecipients);
     }
 
     // Built through the real domain steps: requested, paid and accepted, so the chat is open
@@ -117,6 +121,7 @@ public sealed class SendCaseMessageTests
             new FakeMessages(),
             unitOfWork,
             TimeProvider.System,
+            notifier,
             notifier
         );
         return (handler, notifier, unitOfWork);
@@ -124,8 +129,23 @@ public sealed class SendCaseMessageTests
 
     private sealed record Push(Guid ReviewCaseId, Guid[] Recipients, CaseMessageResponse Message);
 
-    private sealed class FakeNotifier : ICaseChatNotifier
+    private sealed class FakeNotifier : ICaseChatNotifier, IRealtimeNotifier
     {
+        public List<Guid> UnreadRecipients { get; } = [];
+
+        public Task ChangedAsync(
+            string topic,
+            IReadOnlyCollection<Guid> userIds,
+            IReadOnlyCollection<Permission> permissions,
+            CancellationToken ct
+        )
+        {
+            Assert.Equal("workflow.unread", topic);
+            Assert.Empty(permissions);
+            UnreadRecipients.Add(Assert.Single(userIds));
+            return Task.CompletedTask;
+        }
+
         public List<Push> Pushes { get; } = [];
 
         public Task MessageCreatedAsync(
@@ -149,7 +169,7 @@ public sealed class SendCaseMessageTests
 
         public Task SaveChangesAsync(CancellationToken ct)
         {
-            SavedBeforePush = notifier.Pushes.Count == 0;
+            SavedBeforePush = notifier.Pushes.Count == 0 && notifier.UnreadRecipients.Count == 0;
             return Task.CompletedTask;
         }
     }

@@ -54,14 +54,18 @@ public sealed class AdminUsersController(ICurrentUser currentUser) : ControllerB
         return Ok(ApiResponse<ManagedUserPageResponse>.Ok(users));
     }
 
-    /// <summary>Locks an account so it can no longer sign in.</summary>
-    /// <remarks>Every session of the account ends at once. An admin cannot lock their own account.</remarks>
-    /// <response code="200">The account, now SUSPENDED.</response>
+    /// <summary>Locks an account so it can no longer sign in, at once or after 5 days' notice.</summary>
+    /// <remarks>
+    /// By default the owner is emailed the reason and the date, and the lock takes effect 5 days later
+    /// (suspendScheduledAt); with immediate (an authority's request) every session ends at once. An admin cannot lock
+    /// their own account.
+    /// </remarks>
+    /// <response code="200">The account, SUSPENDED, or still ACTIVE with suspendScheduledAt set.</response>
     /// <response code="400">SUSPEND_REASON_REQUIRED, ADMIN_REASON_TOO_SHORT (under 10 characters) or invalid input.</response>
     /// <response code="401">Missing, invalid or revoked access token.</response>
     /// <response code="403">Missing the UserManage permission.</response>
     /// <response code="404">USER_NOT_FOUND.</response>
-    /// <response code="409">USER_ALREADY_SUSPENDED.</response>
+    /// <response code="409">USER_ALREADY_SUSPENDED or SUSPENSION_ALREADY_SCHEDULED.</response>
     /// <response code="422">CANNOT_SUSPEND_SELF.</response>
     /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
     [RequireStaffAction]
@@ -73,7 +77,26 @@ public sealed class AdminUsersController(ICurrentUser currentUser) : ControllerB
         CancellationToken ct
     )
     {
-        var user = await handler.HandleAsync(new(UserId, id, r.Reason), ct);
+        var user = await handler.HandleAsync(new(UserId, id, r.Reason, r.Immediate), ct);
+        return Ok(ApiResponse<ManagedUserResponse>.Ok(user));
+    }
+
+    /// <summary>Takes back an announced lock before it takes effect.</summary>
+    /// <response code="200">The account, with no lock announced.</response>
+    /// <response code="401">Missing, invalid or revoked access token.</response>
+    /// <response code="403">Missing the UserManage permission.</response>
+    /// <response code="404">USER_NOT_FOUND.</response>
+    /// <response code="409">SUSPENSION_NOT_SCHEDULED.</response>
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE: the session could not be checked.</response>
+    [RequireStaffAction]
+    [HttpPost("{id:guid}/lock/cancel"), RequireSessionCheck]
+    public async Task<IActionResult> CancelLock(
+        Guid id,
+        [FromServices] ICommandHandler<CancelSuspensionCommand, ManagedUserResponse> handler,
+        CancellationToken ct
+    )
+    {
+        var user = await handler.HandleAsync(new(UserId, id), ct);
         return Ok(ApiResponse<ManagedUserResponse>.Ok(user));
     }
 

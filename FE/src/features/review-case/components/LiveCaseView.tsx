@@ -252,7 +252,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
   const SettlementContainer = c.status === 'COMPLETED' ? CaseDisclosure : 'div'
 
   return (
-    <div className="[&_.paper]:border-border-subtle min-w-0 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:shadow-none [&_h2]:font-sans [&_h3]:font-sans">
+    <div className="[&_.paper]:border-border-subtle min-w-0 [&_.paper]:border [&_.paper]:shadow-none [&_h2]:font-sans [&_h3]:font-sans">
       <nav
         aria-label={t('nav.cases')}
         className="text-fg-muted mb-6 flex items-center gap-2 text-sm"
@@ -571,7 +571,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             />
           )}
         </div>
-        <div className="[&_.paper]:border-border min-w-0 space-y-5 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:p-5 [&_.paper]:shadow-none">
+        <div className="[&_.paper]:border-border min-w-0 space-y-5 [&_.paper]:border [&_.paper]:p-5 [&_.paper]:shadow-none">
           <div id="case-files" className="scroll-mt-24">
             <CaseAttachments
               party={c.result ? 'client' : undefined}
@@ -672,7 +672,7 @@ export function LiveCaseView({ caseId }: { caseId: string }) {
             />
           </div>
           {dto.revisedContent && (
-            <div className="[&_.paper]:border-border min-w-0 xl:sticky xl:top-24 [&_.paper]:rounded-xl [&_.paper]:border [&_.paper]:p-5 [&_.paper]:shadow-none">
+            <div className="[&_.paper]:border-border min-w-0 xl:sticky xl:top-24 [&_.paper]:border [&_.paper]:p-5 [&_.paper]:shadow-none">
               <RevisedContentView
                 source={dto.sourceContent}
                 revised={dto.revisedContent}

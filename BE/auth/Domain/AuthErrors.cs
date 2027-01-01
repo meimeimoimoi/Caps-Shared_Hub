@@ -97,6 +97,20 @@ public static class AuthErrors
     public static AppException UserNotSuspended() =>
         new(ErrorType.Conflict, "USER_NOT_SUSPENDED", "The account is not locked.");
 
+    public static AppException SuspensionAlreadyScheduled() =>
+        new(
+            ErrorType.Conflict,
+            "SUSPENSION_ALREADY_SCHEDULED",
+            "A lock is already announced for this account."
+        );
+
+    public static AppException SuspensionNotScheduled() =>
+        new(
+            ErrorType.Conflict,
+            "SUSPENSION_NOT_SCHEDULED",
+            "No lock is announced for this account."
+        );
+
     public static AppException CannotSuspendSelf() =>
         new(ErrorType.RuleViolation, "CANNOT_SUSPEND_SELF", "You cannot lock your own account.");
 

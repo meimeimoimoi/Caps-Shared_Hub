@@ -95,30 +95,6 @@ public sealed class AdminDisputesController(ICurrentUser currentUser, DisputeFil
         return Ok(ApiResponse<ExpertReportResponse>.Ok(report));
     }
 
-    /// <summary>Closes the running case of a locked expert with a full refund, and its report.</summary>
-    /// <remarks>
-    /// Only from the report filed when the expert was locked, while nothing is delivered (canRefundCase). The expert
-    /// gets no violation points; the refund is still sent by staff.
-    /// </remarks>
-    /// <response code="200">The closed report.</response>
-    /// <response code="400">REPORT_REASON_INVALID.</response>
-    /// <response code="403">Missing the DisputeResolve permission, or ADMIN_IS_PARTY.</response>
-    /// <response code="404">REVIEW_CASE_NOT_FOUND or EXPERT_REPORT_NOT_FOUND.</response>
-    /// <response code="409">CASE_STATUS_INVALID: the case moved on, or another kind of report.</response>
-    /// <response code="503">SERVICE_LINK_UNAVAILABLE or SESSION_CHECK_UNAVAILABLE.</response>
-    [HttpPost("{caseId:guid}/report/refund"), RequireSessionCheck]
-    public async Task<IActionResult> RefundCaseOfLockedExpert(
-        Guid caseId,
-        CloseExpertReportRequest r,
-        [FromServices]
-            ICommandHandler<RefundCaseOfLockedExpertCommand, ExpertReportResponse> handler,
-        CancellationToken ct
-    )
-    {
-        var report = await handler.HandleAsync(new(UserId, caseId, r.ReportId, r.Outcome), ct);
-        return Ok(ApiResponse<ExpertReportResponse>.Ok(report));
-    }
-
     /// <summary>Decides the dispute and settles the case.</summary>
     /// <remarks>The client gets refundPct of the fee; the rest splits by the platform fee frozen at booking.</remarks>
     /// <response code="200">The dispute, RESOLVED; the case is RESOLVED.</response>

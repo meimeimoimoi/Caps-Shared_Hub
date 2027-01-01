@@ -82,6 +82,18 @@ public sealed class HoldPayoutsOfSuspendedAccountTests
         Assert.Single(store.Outbox.Sent);
     }
 
+    // An announced lock is not an unlock: it must not lift a lock already in force
+    [Fact]
+    public async Task An_announced_lock_lifts_nothing()
+    {
+        var store = new Store();
+        await store.Run(Suspend("gian lận"));
+
+        await store.Run(new(Expert, "LOCK_SCHEDULED", "vi phạm", Admin, Now.AddDays(1)));
+
+        Assert.NotNull(await store.Accounts.FindAsync(Expert, default));
+    }
+
     // Unlocked since: the same event delivered again must not lock the account back
     [Fact]
     public async Task A_lock_event_delivered_again_after_the_unlock_holds_nothing()

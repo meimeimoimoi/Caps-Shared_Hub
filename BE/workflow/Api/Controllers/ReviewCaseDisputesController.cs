@@ -51,7 +51,8 @@ public sealed class ReviewCaseDisputesController(ICurrentUser currentUser) : Con
     /// <response code="400">DISPUTE_REASON_INVALID or TEXT_REQUIRED.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND.</response>
     /// <response code="409">CASE_STATUS_INVALID (not awaiting acceptance, or already disputed), CASE_DEADLINE_PASSED or FIX_FIRST (the one fix request was not used).</response>
-    [HttpPost]
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost, RequireSessionCheck]
     public async Task<IActionResult> Open(
         Guid caseId,
         OpenDisputeRequest r,
@@ -84,7 +85,8 @@ public sealed class ReviewCaseDisputesController(ICurrentUser currentUser) : Con
     /// <response code="400">TEXT_REQUIRED.</response>
     /// <response code="404">REVIEW_CASE_NOT_FOUND or DISPUTE_NOT_FOUND.</response>
     /// <response code="409">DISPUTE_STATEMENT_EXISTS or CASE_STATUS_INVALID.</response>
-    [HttpPost("statement")]
+    /// <response code="503">SESSION_CHECK_UNAVAILABLE.</response>
+    [HttpPost("statement"), RequireSessionCheck]
     public async Task<IActionResult> AddStatement(
         Guid caseId,
         CaseTextRequest r,

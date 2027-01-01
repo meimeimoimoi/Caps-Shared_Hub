@@ -15,6 +15,9 @@ public sealed class UserRepository(AuthDbContext db) : IUserRepository, IUserAcc
             .Users.FromSqlInterpolated($"SELECT * FROM identity.users WHERE id = {id} FOR UPDATE")
             .SingleOrDefaultAsync(ct);
 
+    public Task<Guid[]> ListDueSuspensionsAsync(DateTimeOffset now, CancellationToken ct) =>
+        db.Users.Where(x => x.SuspendScheduledAt <= now).Select(x => x.Id).ToArrayAsync(ct);
+
     public Task<UserSessionState?> GetSessionStateAsync(Guid id, CancellationToken ct) =>
         db
             .Users.AsNoTracking()

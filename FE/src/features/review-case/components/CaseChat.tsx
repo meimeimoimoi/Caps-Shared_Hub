@@ -220,7 +220,7 @@ function CaseChat({
 
   return (
     <section
-      className="bg-paper flex h-full min-h-0 flex-col overflow-hidden rounded-xl"
+      className="bg-paper flex h-full min-h-0 flex-col overflow-hidden rounded-2xl"
       aria-labelledby={`${id}-title`}
     >
       <div className="border-accent/15 bg-accent-soft/70 flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3">
@@ -260,7 +260,7 @@ function CaseChat({
           type="button"
           onClick={onMinimize}
           aria-label={t('live.chat.minimize')}
-          className="border-accent/25 bg-paper text-accent-text hover:border-accent hover:bg-accent-soft focus-visible:outline-accent grid size-10 shrink-0 place-items-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
+          className="border-accent/25 bg-paper text-accent-text hover:border-accent action-hover focus-visible:outline-accent grid size-10 shrink-0 place-items-center rounded-lg border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           <Minus size={22} strokeWidth={2.5} aria-hidden="true" />
         </button>
@@ -360,7 +360,7 @@ function CaseChat({
               aria-busy={send.isPending}
               aria-label={t('live.chat.send')}
               title={t('live.chat.send')}
-              className="text-accent-text hover:bg-accent-soft focus-visible:outline-accent disabled:text-fg-muted grid size-11 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 disabled:opacity-40 disabled:hover:bg-transparent"
+              className="text-accent-text action-hover focus-visible:outline-accent disabled:text-fg-muted grid size-11 shrink-0 place-items-center rounded-full transition-colors focus-visible:outline-2 disabled:opacity-40 disabled:hover:bg-transparent"
             >
               {send.isPending ? (
                 <LoaderCircle
@@ -426,7 +426,7 @@ export function FloatingCaseChat({
         inert={!open}
         aria-hidden={!open}
         className={cn(
-          'border-accent/25 bg-paper h-[min(30rem,calc(100dvh-2rem))] w-[min(24rem,calc(100vw-1.5rem))] origin-bottom-right overflow-hidden rounded-xl border shadow-[0_12px_48px_-8px_rgba(0,0,0,0.28),0_2px_8px_rgba(0,0,0,0.08)] transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
+          'border-accent/25 bg-paper h-[min(30rem,calc(100dvh-2rem))] w-[min(24rem,calc(100vw-1.5rem))] origin-bottom-right overflow-hidden rounded-2xl border shadow-[0_12px_48px_-8px_rgba(0,0,0,0.28),0_2px_8px_rgba(0,0,0,0.08)] transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none',
           open
             ? 'pointer-events-auto translate-y-0 scale-100 opacity-100'
             : 'pointer-events-none translate-y-4 scale-95 opacity-0'

@@ -32,7 +32,7 @@ export function CaseStatusCard({
   return (
     <section
       id={anchor}
-      className="paper border-border-subtle min-w-0 scroll-mt-24 rounded-xl border p-5 shadow-none md:p-6"
+      className="paper border-border-subtle min-w-0 scroll-mt-24 rounded-2xl border p-5 shadow-none md:p-6"
       aria-labelledby={headingId}
     >
       <div className="flex flex-wrap items-start justify-between gap-3">

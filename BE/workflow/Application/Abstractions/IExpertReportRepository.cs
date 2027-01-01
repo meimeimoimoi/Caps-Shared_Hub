@@ -19,8 +19,12 @@ public interface IExpertReportRepository
         CancellationToken ct
     );
 
-    /// <summary>The expert's cases in a ReviewCase.StuckWhenExpertLocked status, untracked.</summary>
-    Task<IReadOnlyList<ReviewCase>> ListStuckAsync(Guid expertUserId, CancellationToken ct);
+    /// <summary>The expert's cases in one of the given statuses, untracked.</summary>
+    Task<IReadOnlyList<ReviewCase>> ListStuckAsync(
+        Guid expertUserId,
+        IReadOnlyCollection<string> statuses,
+        CancellationToken ct
+    );
 
     void Add(ExpertReport report);
 

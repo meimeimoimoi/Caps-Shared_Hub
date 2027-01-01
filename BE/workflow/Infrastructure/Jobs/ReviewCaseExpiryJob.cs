@@ -38,6 +38,7 @@ public sealed class ReviewCaseExpiryJob(
         await RemindAsync(ct);
         await AlertOverdueDisputesAsync(ct);
         await StartNegotiationsAsync(ct);
+        await RemindClaimDeadlinesAsync(ct);
         var tried = new List<Guid>();
         while (await FindOverdueAsync(tried, ct) is { Count: > 0 } batch)
         {
@@ -76,6 +77,60 @@ public sealed class ReviewCaseExpiryJob(
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
             logger.LogWarning(e, "Unanswered claims could not be moved on; retrying next minute.");
+        }
+    }
+
+    // The admin hears once when a claim's papers were not checked in time and once when its 30 days end (2026-12-30).
+    // Nothing moves: a human still checks or closes the claim. The note in the history marks it sent
+    private async Task RemindClaimDeadlinesAsync(CancellationToken ct)
+    {
+        try
+        {
+            using var scope = scopes.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<WorkflowDbContext>();
+            var events = scope.ServiceProvider.GetRequiredService<IReviewCaseEvents>();
+            var calendar = scope.ServiceProvider.GetRequiredService<WorkCalendar>();
+            var now = clock.GetUtcNow();
+            var open = await db
+                .CompensationClaims.Where(x =>
+                    x.Status == CompensationClaim.Submitted
+                    || (x.Status == CompensationClaim.Negotiating && x.NegotiateBy <= now)
+                )
+                .ToListAsync(ct);
+            foreach (var claim in open)
+            {
+                if (claim.PassedDeadline(now, calendar) is not { } passed)
+                {
+                    continue;
+                }
+                // A note recorded after this deadline is this claim's: an older claim's came before its own
+                // ponytail: two job instances may both send one reminder; lock the claim row if that ever matters
+                var sent = await db.ReviewStatusHistories.AnyAsync(
+                    x =>
+                        x.ReviewCaseId == claim.ReviewCaseId
+                        && x.ToStatus == passed.Step
+                        && x.CreatedAt >= passed.Due,
+                    ct
+                );
+                var reviewCase = await db.ReviewCases.SingleAsync(
+                    x => x.Id == claim.ReviewCaseId,
+                    ct
+                );
+                if (sent || reviewCase.ClaimDeadlinePassed(claim, now, calendar) is not { } history)
+                {
+                    continue;
+                }
+                db.ReviewStatusHistories.Add(history);
+                await events.StatusChangedAsync(reviewCase, history, ct);
+                await db.SaveChangesAsync(ct);
+            }
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            logger.LogWarning(
+                e,
+                "Claim deadline reminders could not be sent; retrying next minute."
+            );
         }
     }
 

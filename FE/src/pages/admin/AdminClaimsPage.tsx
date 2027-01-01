@@ -1,3 +1,5 @@
+import { SortableTh } from '@/components/ui/navigation/sortable-th'
+import { useTableSort } from '@/hooks/useTableSort'
 import { useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -93,15 +95,24 @@ function ClaimList() {
   const { t } = useTranslation('reviewCase')
   const f = useCaseFormat()
   const [status, setStatus] = useState('open')
+  // Read once per mount: a check deadline a minute stale is fine for a flag
+  const [now] = useState(Date.now)
   const closed = status === 'closed'
   const claims = useQuery({
     queryKey: reviewCaseKeys.claims(closed),
     queryFn: ({ signal }) => listClaims(closed, signal),
-    refetchInterval: 60_000,
   })
   const names = useQuery({
     queryKey: [...disputesKeys.all, 'expert-names'],
     queryFn: ({ signal }) => getExpertNames(signal),
+  })
+  const sorted = useTableSort(claims.data ?? [], {
+    case: (r) => caseCode(r.reviewCaseId),
+    client: (r) => r.requesterEmail,
+    expert: (r) => names.data?.get(r.expertUserId)?.name,
+    total: ({ claim }) => claim.fineAmount + claim.lateInterestAmount + claim.fixingCostAmount,
+    sent: (r) => Date.parse(r.claim.submittedAt),
+    status: (r) => t(`claim.status.${r.claim.status}`),
   })
   return (
     <>
@@ -131,18 +142,18 @@ function ClaimList() {
             <thead>
               <tr className="bg-sunken text-fg-muted [&>th]:px-4 [&>th]:py-4 [&>th]:text-left [&>th]:font-semibold">
                 {COLUMNS.map((col) => (
-                  <th key={col} scope="col">
+                  <SortableTh key={col} column={col} {...sorted}>
                     {t(`claim.admin.col.${col}`)}
-                  </th>
+                  </SortableTh>
                 ))}
               </tr>
             </thead>
             <tbody>
               {!claims.data && <SkeletonRows cols={COLUMNS.length} rows={4} />}
-              {claims.data?.map(({ claim, ...x }) => (
+              {sorted.rows.map(({ claim, ...x }) => (
                 <tr
                   key={claim.id}
-                  className="border-border-subtle border-t [&>td]:px-4 [&>td]:py-5"
+                  className="data-row border-border-subtle border-t [&>td]:px-4 [&>td]:py-5"
                 >
                   <td>
                     <Link
@@ -170,6 +181,17 @@ function ClaimList() {
                         tone: claimTone[claim.status],
                       }}
                     />
+                    {claim.checkDueBy &&
+                      Date.parse(claim.checkDueBy) <= now && (
+                        <StatusBadge
+                          showIndicator={false}
+                          className="ml-2"
+                          status={{
+                            label: t('claim.admin.checkOverdue'),
+                            tone: 'danger',
+                          }}
+                        />
+                      )}
                   </td>
                 </tr>
               ))}

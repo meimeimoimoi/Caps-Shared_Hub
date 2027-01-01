@@ -444,7 +444,7 @@ export function CaseAttachments({
                 open ? g.filter((x) => x !== group) : [...g, group]
               )
             }
-            className="text-accent-text mt-2 min-h-8 text-sm font-medium underline-offset-4 hover:underline"
+            className="text-accent-text mt-2 min-h-8 text-sm font-medium action-compact"
           >
             {open
               ? t('live.files.showLess')
