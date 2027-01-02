@@ -242,6 +242,14 @@ public sealed class ReviewCaseTests
             Errors.CodeOf(() => Paid().Decline(Expert, ExpertUser, " ", Now))
         );
 
+    // A huge text used to time the contact mask out and answer 500
+    [Fact]
+    public void A_huge_text_is_refused_before_the_contact_mask_reads_it() =>
+        Assert.Equal(
+            "TEXT_REQUIRED",
+            Errors.CodeOf(() => Paid().Decline(Expert, ExpertUser, new string('x', 50_000), Now))
+        );
+
     [Fact]
     public void Decline_after_the_response_deadline_is_refused()
     {

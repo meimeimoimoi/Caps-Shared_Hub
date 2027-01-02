@@ -25,8 +25,6 @@ export type Availability =
       state: 'open'
       /** Demo listing: typical response time. */
       responseHours?: number
-      /** API listing: cases the expert can still accept now. */
-      freeSlots?: number
     }
   /** Demo listing gives the reopening date; the API only knows the expert is full now. */
   | { state: 'full'; reopensAt?: string }

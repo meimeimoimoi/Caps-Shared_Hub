@@ -50,7 +50,7 @@ test('maps API experts to the shared marketplace model', () => {
   assert.equal(expert.headline, 'Kế toán trưởng · Công ty ABC')
   assert.equal(expert.initials, 'NA')
   assert.deepEqual(expert.highlights, ['First', 'Second'])
-  assert.deepEqual(expert.availability, { state: 'open', freeSlots: 3 })
+  assert.deepEqual(expert.availability, { state: 'open' })
   // Not shown: every case is due one working day after acceptance
   assert.equal(expert.offers.HUMAN_VERIFICATION.slaHours, undefined)
   assert.equal(expert.offers.HUMAN_VERIFICATION.approvedAt, '2026-10-17')

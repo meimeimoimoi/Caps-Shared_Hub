@@ -297,6 +297,10 @@ public static class WorkflowErrors
             "This expert does not offer this service right now."
         );
 
+    /// <summary>The expert has no free slot; the same code the expert service gives when accepting.</summary>
+    public static AppException ExpertFull() =>
+        new(ErrorType.Conflict, "EXPERT_FULL", "This expert has no free slot right now.");
+
     public static AppException ServiceLinkUnavailable(string service) =>
         new(
             ErrorType.Unavailable,

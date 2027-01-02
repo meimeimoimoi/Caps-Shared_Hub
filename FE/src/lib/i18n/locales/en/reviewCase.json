@@ -1293,7 +1293,7 @@
       },
       "EXPERT_RETURNED": {
         "title": "{{name}} handed the case back",
-        "body": "The expert opened the documents, found they do not match what you booked and handed the case back within the first 2 hours. The whole fee will be refunded by bank transfer to the account you added on the Payments and refunds page. If the document is another type or tax period than the one you picked, book again with the right one."
+        "body": "The expert handed the case back within the first 2 hours for one of these reasons: the document is another type or tax period than the one you booked, your files cannot be read, or the expert has a conflict of interest. The exact reason is on the case. The whole fee will be refunded by bank transfer to the account you added on the Payments and refunds page; you can book again."
       },
       "EXPERT_LOCKED": {
         "title": "An administrator closed this case",
@@ -1584,7 +1584,7 @@
       "NO_DELIVERY": "The expert never delivered before the auto-cancel time: refund at the rate fixed at booking, the expert receives nothing",
       "DISPUTE_UPHELD": "Complaint upheld: refund as decided by the administrator",
       "CLIENT_NO_RESPONSE": "The client did not answer the expert's question in time: split at the rates fixed at booking",
-      "EXPERT_RETURNED": "The expert handed the case back within the first 2 hours because the documents did not match the booking: full refund",
+      "EXPERT_RETURNED": "The expert handed the case back within the first 2 hours (documents did not match, files unreadable or a conflict of interest): full refund",
       "EXPERT_LOCKED": "The expert's account was locked and an administrator closed the case: full refund",
       "EXPERT_FIELD_REVOKED": "The expert lost the field the case needs and the client stopped it: full refund"
     }

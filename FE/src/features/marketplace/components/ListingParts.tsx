@@ -15,9 +15,7 @@ export function AvailabilityTag({
   const format = useFormatters()
   const detail =
     availability.state === 'open'
-      ? availability.freeSlots != null
-        ? t('availability.freeSlots', { count: availability.freeSlots })
-        : availability.responseHours != null
+      ? availability.responseHours != null
           ? t('availability.openDetail', { hours: availability.responseHours })
           : t('availability.openAny')
       : availability.state === 'full'

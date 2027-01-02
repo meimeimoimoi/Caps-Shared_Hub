@@ -127,7 +127,8 @@ public sealed class MarketplaceListing(
                         profile.RatingAvg,
                         profile.RatingCount,
                         offers,
-                        profile.FreeSlots,
+                        // The public listing says only open or full (docs, Trí 01/01/2027), never how many
+                        Math.Min(profile.FreeSlots, 1),
                         MarketplaceRanking.IsNew(facts, now)
                     ),
                     facts

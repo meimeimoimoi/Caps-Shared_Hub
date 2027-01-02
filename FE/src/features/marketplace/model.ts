@@ -72,10 +72,10 @@ export function expertFromDto(dto: MarketplaceExpertDto): Expert {
     completedCases: null,
     eligibleSince: null,
     isNew: dto.isNew,
-    // A full expert stays listed but cannot be requested until an accepted case ends
+    // A full expert stays listed but cannot be requested until an accepted case ends; the count is never shown
     availability:
       dto.freeSlots > 0
-        ? { state: 'open', freeSlots: dto.freeSlots }
+        ? { state: 'open' }
         : { state: 'full' },
     offers: Object.fromEntries(
       dto.services.map((s) => [

@@ -1292,7 +1292,7 @@
       },
       "EXPERT_RETURNED": {
         "title": "{{name}} đã trả lại hồ sơ",
-        "body": "Chuyên gia mở tài liệu và thấy không khớp với yêu cầu bạn đặt, nên trả lại trong 2 giờ đầu. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền. Nếu tài liệu khác loại hoặc khác kỳ tính thuế bạn chọn, hãy đặt lại cho đúng."
+        "body": "Chuyên gia trả lại hồ sơ trong 2 giờ đầu vì một trong các lý do: tài liệu khác loại hoặc khác kỳ tính thuế bạn đã đặt, không đọc được tệp bạn gửi, hoặc chuyên gia có xung đột lợi ích. Lý do cụ thể ghi trong hồ sơ. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền; bạn có thể đặt lại hồ sơ."
       },
       "EXPERT_LOCKED": {
         "title": "Quản trị viên đã đóng hồ sơ",
@@ -1583,7 +1583,7 @@
       "NO_DELIVERY": "Chuyên gia không giao kết quả trước mốc tự hủy: hoàn theo tỷ lệ đã chốt khi đặt, chuyên gia không nhận tiền",
       "DISPUTE_UPHELD": "Khiếu nại được chấp thuận: hoàn theo quyết định của quản trị viên",
       "CLIENT_NO_RESPONSE": "Khách không trả lời câu hỏi của chuyên gia đúng hạn: chia theo tỷ lệ đã chốt khi đặt",
-      "EXPERT_RETURNED": "Chuyên gia trả lại hồ sơ trong 2 giờ đầu vì tài liệu không khớp yêu cầu: hoàn toàn bộ phí",
+      "EXPERT_RETURNED": "Chuyên gia trả lại hồ sơ trong 2 giờ đầu (tài liệu không khớp, không đọc được tệp hoặc xung đột lợi ích): hoàn toàn bộ phí",
       "EXPERT_LOCKED": "Tài khoản chuyên gia bị khóa, quản trị viên đóng hồ sơ: hoàn toàn bộ phí",
       "EXPERT_FIELD_REVOKED": "Chuyên gia bị rút lĩnh vực hồ sơ cần, khách chọn dừng: hoàn toàn bộ phí"
     }

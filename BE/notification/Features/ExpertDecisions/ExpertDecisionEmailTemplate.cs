@@ -277,11 +277,11 @@ public static class ExpertDecisionEmailTemplate
                 "Chuyên gia đã dừng rà soát hồ sơ này trước khi giao kết quả. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền; bạn có thể chọn chuyên gia khác.",
                 "Xem hồ sơ"
             ),
-            // The files were not what the booking said, e.g. a pricier document type than the one picked
+            // Handed back without fault; the event has no reason code, so the copy names all three (ReturnReasons)
             "EXPERT_DECLINED" when note == ExpertReturned => new(
                 $"Chuyên gia trả lại hồ sơ của bạn – {Brand}",
-                "Hồ sơ không khớp yêu cầu đã đặt",
-                "Chuyên gia đã trả lại hồ sơ vì tài liệu không khớp với yêu cầu bạn đặt, ví dụ khác loại tài liệu hoặc khác kỳ tính thuế bạn chọn. Lý do ghi trong hồ sơ. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền; bạn có thể đặt lại với đúng loại tài liệu và kỳ tính thuế.",
+                "Chuyên gia trả lại hồ sơ",
+                "Chuyên gia đã trả lại hồ sơ vì một trong các lý do: tài liệu khác loại hoặc khác kỳ tính thuế bạn đã đặt, không đọc được tệp bạn gửi, hoặc chuyên gia có xung đột lợi ích. Lý do cụ thể ghi trong hồ sơ. Toàn bộ phí sẽ được chuyển khoản hoàn lại vào tài khoản ngân hàng bạn khai báo ở trang Thanh toán và hoàn tiền; bạn có thể đặt lại hồ sơ.",
                 "Xem hồ sơ"
             ),
             "EXPERT_DECLINED" when note == ExpertLocked => new(

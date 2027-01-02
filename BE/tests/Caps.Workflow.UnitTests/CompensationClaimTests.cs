@@ -198,6 +198,17 @@ public sealed class CompensationClaimTests
     }
 
     [Fact]
+    public void The_expert_cannot_tell_an_unchecked_claim_exists()
+    {
+        var (reviewCase, claim) = Claimed();
+
+        Assert.Equal(
+            "CLAIM_NOT_FOUND",
+            Errors.CodeOf(() => reviewCase.ReplyToClaim(claim, Expert, "Not mine", Later))
+        );
+    }
+
+    [Fact]
     public void The_expert_opens_the_files_again_only_while_a_checked_claim_runs()
     {
         var (reviewCase, claim) = Claimed();

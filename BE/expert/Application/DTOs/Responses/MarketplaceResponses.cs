@@ -2,12 +2,12 @@ namespace Caps.Expert.Application.DTOs.Responses;
 
 /// <summary>
 /// A listed expert (BR-M01): public profile, the services they can be booked for with the approved price,
-/// and how many cases they can still take. Evidence and CV are never public.
+/// and whether they take cases now. Evidence and CV are never public.
 /// </summary>
 /// <param name="AvatarUrl">
 /// Gateway path of the account avatar (auth); 404 when the expert has none, then show initials.
 /// </param>
-/// <param name="FreeSlots">Cases the expert can still accept now; 0 means full (still listed, not bookable).</param>
+/// <param name="FreeSlots">1 when the expert takes cases now, 0 when full (still listed, not bookable); the real count is never public.</param>
 /// <param name="IsNew">Approved within 90 days and fewer than 5 ratings: shown with the "new" badge.</param>
 public sealed record MarketplaceExpertResponse(
     string ExpertId,

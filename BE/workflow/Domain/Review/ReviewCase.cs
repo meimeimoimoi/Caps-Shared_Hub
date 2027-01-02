@@ -451,7 +451,13 @@ public sealed partial class ReviewCase
     // Hides contact details, so the parties cannot move the case off the platform; staff may give a hotline
     private static string RequiredText(string? value, string field, bool fromStaff = false)
     {
-        var text = fromStaff ? value?.Trim() : ContactText.Hide(value?.Trim());
+        var raw = value?.Trim();
+        // Refused before the contact mask reads it: a huge text times the mask out (500 instead of 400)
+        if (raw?.Length > MaxTextLength)
+        {
+            throw WorkflowErrors.TextRequired(field, MaxTextLength);
+        }
+        var text = fromStaff ? raw : ContactText.Hide(raw);
         if (string.IsNullOrEmpty(text) || text.Length > MaxTextLength)
         {
             throw WorkflowErrors.TextRequired(field, MaxTextLength);
@@ -461,7 +467,12 @@ public sealed partial class ReviewCase
 
     private static string? OptionalText(string? value, string field, bool fromStaff = false)
     {
-        var text = fromStaff ? value?.Trim() : ContactText.Hide(value?.Trim());
+        var raw = value?.Trim();
+        if (raw?.Length > MaxTextLength)
+        {
+            throw WorkflowErrors.TextTooLong(field, MaxTextLength);
+        }
+        var text = fromStaff ? raw : ContactText.Hide(raw);
         if (text?.Length > MaxTextLength)
         {
             throw WorkflowErrors.TextTooLong(field, MaxTextLength);

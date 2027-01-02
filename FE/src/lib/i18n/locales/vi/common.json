@@ -218,7 +218,7 @@
         "TERMINATED": "Hồ sơ đã kết thúc vì thông tin bổ sung không được gửi đúng hạn.",
         "WITHDRAWN": "Khách hàng đã rút yêu cầu review; phí đã được hoàn cho khách hàng.",
         "withdrawnClient": "Bạn đã rút yêu cầu rà soát. Toàn bộ phí sẽ được chuyển khoản hoàn lại.",
-        "expertReturned": "Chuyên gia đã trả lại hồ sơ vì tài liệu không khớp yêu cầu bạn đặt. Phí sẽ được chuyển khoản hoàn lại.",
+        "expertReturned": "Chuyên gia đã trả lại hồ sơ (tài liệu không khớp, không đọc được tệp hoặc xung đột lợi ích). Phí sẽ được chuyển khoản hoàn lại.",
         "CLAIM_REJECTED": "Yêu cầu bồi thường của bạn cần bổ sung giấy tờ.",
         "CLAIM_ACCEPTED": "Giấy tờ bồi thường đã đủ. Chuyên gia có 5 ngày làm việc để trả lời.",
         "claimAgainstExpert": "Khách hàng yêu cầu bồi thường thiệt hại. Vui lòng trả lời trong 5 ngày làm việc.",

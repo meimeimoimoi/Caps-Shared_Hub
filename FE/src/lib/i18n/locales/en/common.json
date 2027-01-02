@@ -218,7 +218,7 @@
         "TERMINATED": "The case ended because the requested information did not arrive in time.",
         "WITHDRAWN": "The client withdrew the review request; the fee was refunded to the client.",
         "withdrawnClient": "You withdrew your review request. The full fee will be refunded by bank transfer.",
-        "expertReturned": "The expert handed your case back because the documents do not match what you booked. The fee will be refunded by bank transfer.",
+        "expertReturned": "The expert handed your case back (documents did not match, files unreadable or a conflict of interest). The fee will be refunded by bank transfer.",
         "CLAIM_REJECTED": "Your compensation claim needs more papers.",
         "CLAIM_ACCEPTED": "Your claim's papers are enough. The expert has 5 working days to answer.",
         "claimAgainstExpert": "A client claims compensation. Please answer within 5 working days.",

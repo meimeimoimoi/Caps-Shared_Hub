@@ -122,6 +122,11 @@ public sealed partial class ReviewCase
         {
             throw WorkflowErrors.ReviewCaseNotFound();
         }
+        // The expert sees a claim only once an admin accepted its papers, so an earlier one is not found
+        if (claim.Status is CompensationClaim.Submitted or CompensationClaim.Rejected)
+        {
+            throw WorkflowErrors.ClaimNotFound();
+        }
         var started = claim.Reply(RequiredText(reply, "Reply"), now);
         return ClaimStep(started ? ClaimNegotiating : ClaimReplied, expertUserId, null, now);
     }

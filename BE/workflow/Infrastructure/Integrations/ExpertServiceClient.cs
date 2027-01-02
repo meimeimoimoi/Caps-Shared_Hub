@@ -44,11 +44,11 @@ public sealed class ExpertServiceClient(HttpClient http, ILogger<ExpertServiceCl
         {
             return null;
         }
-        // ponytail: a full expert reads as not bookable (the marketplace already hides the button); accepting
-        // re-checks the slot atomically, so this only spares the client a payment that would be refunded
+        // A full expert is not bookable and says so; accepting re-checks the slot atomically, so this only
+        // spares the client a payment that would be refunded
         if (offer.FreeSlots <= 0)
         {
-            return null;
+            throw WorkflowErrors.ExpertFull();
         }
         return new(
             expertProfileId,

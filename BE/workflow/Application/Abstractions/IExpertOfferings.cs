@@ -7,7 +7,8 @@ public interface IExpertOfferings
 {
     /// <summary>
     /// The active offering of the expert for the service with the current platform fee,
-    /// or null when the expert does not sell it (not approved, suspended or not priced).
+    /// or null when the expert does not sell it (not approved, suspended or not priced); EXPERT_FULL when the
+    /// expert has no free slot.
     /// </summary>
     /// <param name="requesterUserId">
     /// Set only for a new booking: the expert service refuses an account that is an expert or has applied

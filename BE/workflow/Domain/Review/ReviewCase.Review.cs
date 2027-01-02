@@ -392,6 +392,11 @@ public sealed partial class ReviewCase
                 ? RequiredText(cannotVerifyReason, "Cannot-verify reason")
                 : null;
         // Citations and the revised document reach the client too, so they get the same contact check (2026-12-23)
+        // Too long is refused before the contact mask reads it, as in RequiredText
+        if ((citations ?? []).Any(x => x?.Trim().Length > MaxCitationLength))
+        {
+            throw WorkflowErrors.CitationsInvalid();
+        }
         var sources = (citations ?? [])
             .Select(x => ContactText.Hide(x.Trim()))
             .Where(x => x.Length > 0)

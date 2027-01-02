@@ -506,7 +506,9 @@ public sealed class ReviewAttachmentRepository(WorkflowDbContext db) : IReviewAt
 
     public void Add(ReviewAttachment attachment) => db.ReviewAttachments.Add(attachment);
 
-    public void Remove(ReviewAttachment attachment) => db.ReviewAttachments.Remove(attachment);
+    // Only the file row: FindAsync loads it untracked with its question, which the locked case already tracks
+    public void Remove(ReviewAttachment attachment) =>
+        db.Entry(attachment).State = EntityState.Deleted;
 
     public Task<DocumentVersion?> FindSourceAsync(Guid versionId, CancellationToken ct) =>
         db.DocumentVersions.AsNoTracking().SingleOrDefaultAsync(x => x.Id == versionId, ct);
