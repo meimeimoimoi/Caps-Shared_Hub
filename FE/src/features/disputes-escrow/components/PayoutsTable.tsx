@@ -189,8 +189,7 @@ export function PayoutsTable({
   // What staff weigh before paying or holding (advisor 2026-11-28); the decision stays theirs
   const signals = (p: Payout) => {
     const expert = payouts.names?.get(p.recipientUserId)
-    const badge =
-      'mt-1 block text-xs font-semibold action-inline'
+    const badge = 'mt-1 block text-xs font-semibold action-inline'
     return (
       <>
         {expert?.accountStatus && expert.accountStatus !== 'ACTIVE' && (
@@ -340,10 +339,21 @@ export function PayoutsTable({
       .then((next) => {
         // Closed only once saved: a refused save keeps what staff typed
         setManual(null)
+        // The saved order may leave this page of the list; the open detail shows what the server saved. A
+        // transfer's own response carries no case id (only the list loads it), so keep the one already shown
+        setSelected((open) =>
+          open?.id === next.id
+            ? { ...next, reviewCaseId: next.reviewCaseId ?? open.reviewCaseId }
+            : open
+        )
         setToast(
           next.status === 'FAILED'
             ? errorToast(t('payouts.result.FAILED'))
-            : t(`payouts.result.${next.status}`)
+            : t(
+                next.status === 'SUCCEEDED' && isRefund(next)
+                  ? 'payouts.result.refundSucceeded'
+                  : `payouts.result.${next.status}`
+              )
         )
       })
       .catch((e: Error) =>
@@ -1077,7 +1087,7 @@ export function PayoutsTable({
                         }}
                       />
                     </td>
-                    <td className="bg-inherit sticky right-0 !pl-0 text-right">
+                    <td className="sticky right-0 bg-inherit !pl-0 text-right">
                       <RowAction
                         label={t('disputes.view')}
                         disabled={payouts.isPlaceholderData}

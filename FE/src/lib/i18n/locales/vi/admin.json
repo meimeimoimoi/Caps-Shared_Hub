@@ -2899,6 +2899,7 @@
       "PENDING": "Lệnh chi chưa được gửi.",
       "PROCESSING": "Đã gửi lệnh chi qua PayOS, đang chờ ngân hàng xử lý.",
       "SUCCEEDED": "Đã chuyển tiền cho chuyên gia.",
+      "refundSucceeded": "Đã hoàn tiền cho khách hàng.",
       "FAILED": "Lệnh chi bị từ chối, xem lý do trong bảng.",
       "CANCELLED": "Lệnh chi đã hủy."
     },

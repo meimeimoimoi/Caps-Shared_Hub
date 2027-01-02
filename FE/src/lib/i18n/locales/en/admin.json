@@ -2910,6 +2910,7 @@
       "PENDING": "The payout has not been sent.",
       "PROCESSING": "Sent through PayOS, waiting for the bank.",
       "SUCCEEDED": "The expert has been paid.",
+      "refundSucceeded": "The client has been refunded.",
       "FAILED": "The transfer was refused; the reason is shown in the table.",
       "CANCELLED": "The payout was cancelled."
     },
