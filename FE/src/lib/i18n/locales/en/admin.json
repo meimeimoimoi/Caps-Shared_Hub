@@ -1281,7 +1281,7 @@
       "status": {
         "all": "All statuses",
         "open": "Awaiting decision",
-        "escalated": "Escalated for professional review",
+        "escalated": "Extended",
         "resolved": "Resolved"
       },
       "sla": {
@@ -1310,7 +1310,7 @@
     "badge": {
       "open": "Awaiting decision",
       "challenge": "Challenged · case terminated",
-      "escalated": "Escalated to professional review"
+      "escalated": "Extended"
     },
     "notFound": "Dispute {{id}} not found",
     "back": "Back",

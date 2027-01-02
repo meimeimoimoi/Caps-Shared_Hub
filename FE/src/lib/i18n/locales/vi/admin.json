@@ -1272,7 +1272,7 @@
       "status": {
         "all": "Tất cả trạng thái",
         "open": "Chờ quyết định",
-        "escalated": "Đã chuyển cấp chuyên môn",
+        "escalated": "Đã gia hạn",
         "resolved": "Đã có quyết định"
       },
       "sla": {
@@ -1301,7 +1301,7 @@
     "badge": {
       "open": "Chờ quyết định",
       "challenge": "Đang khiếu nại · hồ sơ đã chấm dứt",
-      "escalated": "Đã chuyển cấp chuyên môn"
+      "escalated": "Đã gia hạn"
     },
     "notFound": "Không tìm thấy khiếu nại {{id}}",
     "back": "Quay lại",
