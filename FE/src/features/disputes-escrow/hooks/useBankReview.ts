@@ -14,6 +14,9 @@ import {
   getBankAccountsForReview,
   getExpertNames,
   rejectBankAccount,
+  type ReviewBankAccount,
+  type ReviewBankAccountPage,
+  reviewedPage,
   verifyBankAccount,
 } from '../api/bankReviewApi'
 
@@ -35,7 +38,14 @@ export function useBankReview(owner: BankAccountOwner) {
   const query = useQuery({
     queryKey: [...all, owner, status, page, pageSize, ordering.sort],
     queryFn: ({ signal }) =>
-      getBankAccountsForReview(status, owner, page, signal, pageSize, ordering.sort),
+      getBankAccountsForReview(
+        status,
+        owner,
+        page,
+        signal,
+        pageSize,
+        ordering.sort
+      ),
     // Keep the current page on screen while the next one loads
     placeholderData: keepPreviousData,
   })
@@ -45,8 +55,25 @@ export function useBankReview(owner: BankAccountOwner) {
     queryFn: ({ signal }) => getExpertNames(signal),
     enabled: owner === 'EXPERT',
   })
-  const reload = <T>(call: Promise<T>) =>
-    call.finally(() => qc.invalidateQueries({ queryKey: all }))
+  // Each read of the list needs a fresh passkey, so a review updates the cached pages instead of reading them
+  // again; a cancelled second prompt used to leave the reviewed row on screen, open to a second review
+  const reload = async (call: Promise<ReviewBankAccount>) => {
+    const account = await call
+    for (const [key, data] of qc.getQueriesData<ReviewBankAccountPage>({
+      queryKey: [...all, owner],
+    })) {
+      if (data)
+        qc.setQueryData(
+          key,
+          reviewedPage(
+            data,
+            (key[all.length + 1] as string | null) ?? null,
+            account
+          )
+        )
+    }
+    return account
+  }
   return {
     ...query,
     sort: ordering.sort,
@@ -64,7 +91,10 @@ export function useBankReview(owner: BankAccountOwner) {
     page,
     setPage,
     pageSize,
-    setPageSize: (size: number) => {setPageSize(size);setPage(1)},
+    setPageSize: (size: number) => {
+      setPageSize(size)
+      setPage(1)
+    },
     verify: (id: string) => reload(verifyBankAccount(id)),
     reject: (id: string, reason: string) =>
       reload(rejectBankAccount(id, reason)),

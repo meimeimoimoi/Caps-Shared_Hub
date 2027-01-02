@@ -44,6 +44,9 @@ test('SignalR batches bursts, defers hidden tabs and scopes reconnects', async (
   await new Promise(resolve => setImmediate(resolve))
   events.changed({ topic: 'unknown' })
   assert.equal(timer, undefined)
+  // The bank review list needs a passkey per read: a change never reloads it by itself
+  events.changed({ topic: 'billing.bank-review' })
+  assert.equal(timer, undefined)
   for (let i = 0; i < 100; i++) events.changed({ topic: 'legal.documents' })
   events.changed({ topic: 'legal.receipts' })
   flush()
@@ -59,7 +62,7 @@ test('SignalR batches bursts, defers hidden tabs and scopes reconnects', async (
   assert.ok(matches('notifications'))
   for (const [topic, key] of Object.entries({
     'accounts.directory': 'users', 'accounts.closure': 'closure-inbox',
-    'billing.bank-review': 'bank-review', 'workflow.disputes': 'disputes',
+    'workflow.disputes': 'disputes',
     'workflow.claims': 'claims', 'workflow.reports': 'reports',
     'expert.identity': 'identity-review', 'notifications.read': 'notifications',
     'privacy.announcement': 'policy-notices', 'privacy.retention': 'retention-notices',

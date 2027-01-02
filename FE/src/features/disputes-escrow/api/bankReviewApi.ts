@@ -52,8 +52,7 @@ export async function getBankAccountsForReview(
   pageSize = BANK_REVIEW_PAGE_SIZE,
   sort?: import('@/lib/table-sort').TableSort
 ): Promise<ReviewBankAccountPage> {
-  if (isExpertDemo)
-    return { items: [], page, pageSize, total: 0 }
+  if (isExpertDemo) return { items: [], page, pageSize, total: 0 }
   const res = await api.get<Envelope<ReviewBankAccountPage>>(BASE, {
     params: {
       status: status ?? undefined,
@@ -106,7 +105,8 @@ export async function getExpertNames(
       email: e.email,
       accountStatus: e.accountStatus ?? null,
       violationPoints: e.violationPoints ?? 0,
-      serviceSuspended: (seen?.serviceSuspended ?? false) || e.status === 'SUSPENDED',
+      serviceSuspended:
+        (seen?.serviceSuspended ?? false) || e.status === 'SUSPENDED',
     })
   }
   return map
@@ -137,8 +137,32 @@ async function review(id: string, action: 'verify' | 'reject', body?: object) {
     return res.data
   } catch (e) {
     const key = e instanceof ApiError && e.code ? ERRORS[e.code] : undefined
-    if (!key || !(e instanceof ApiError)) throw new Error(i18n.t('common:states.actionFailed'))
+    if (!key || !(e instanceof ApiError))
+      throw new Error(i18n.t('common:states.actionFailed'))
     throw new ApiError(String(i18n.t(key, { ns: 'admin' })), e.status, e.code)
+  }
+}
+
+/**
+ * A listed page after staff reviewed one of its accounts: a list filtered on another status drops the row, any other
+ * list shows the new status. Reading the list again would ask for another passkey.
+ */
+export function reviewedPage(
+  page: ReviewBankAccountPage,
+  filter: string | null,
+  account: ReviewBankAccount
+): ReviewBankAccountPage {
+  if (!page.items.some((a) => a.id === account.id)) return page
+  if (filter && filter !== account.status) {
+    return {
+      ...page,
+      items: page.items.filter((a) => a.id !== account.id),
+      total: Math.max(0, page.total - 1),
+    }
+  }
+  return {
+    ...page,
+    items: page.items.map((a) => (a.id === account.id ? account : a)),
   }
 }
 

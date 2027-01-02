@@ -169,10 +169,7 @@ test('bank review pages isolate approval, rejection and QR details', async ({
     const bell = page.getByRole('button', { name: /^Thông báo,/ })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await bell.click()
-    await expect(page.locator('[popover]:popover-open')).toHaveCSS(
-      'animation-name',
-      'notification-enter'
-    )
+    // The popover fades in with a CSS transition since 8d0d6a18; wait for it, then check it is fully shown
     await page.locator('[popover]:popover-open').evaluate(async (el) => {
       await Promise.all(
         el.getAnimations().map((animation) => animation.finished)
@@ -190,7 +187,7 @@ test('bank review pages isolate approval, rejection and QR details', async ({
     await pageSearch.fill('chuyen gia')
     await expect(page.getByRole('listbox')).toBeVisible()
     await expect(
-      page.getByRole('option', { name: 'Quản lý chuyên gia' })
+      page.getByRole('option', { name: 'Danh sách chuyên gia' })
     ).toBeVisible()
     await pageSearch.press('ArrowDown')
     await expect(page.getByRole('option', { selected: true })).toHaveCount(1)

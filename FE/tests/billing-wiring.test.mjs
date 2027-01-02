@@ -280,3 +280,12 @@ test('payout and bank review page-size choices reach the server', async () => {
   assert.equal(requests[1].pageSize, 50)
   assert.equal(requests[1].page, 3)
 })
+
+test('a reviewed account leaves the waiting list and shows its new status elsewhere', () => {
+  const { reviewedPage } = billing('features/disputes-escrow/api/bankReviewApi.ts', {})
+  const page = { items: [{ id: 'a', status: 'UNVERIFIED' }, { id: 'b', status: 'UNVERIFIED' }], page: 1, pageSize: 5, total: 2 }
+  const verified = { id: 'a', status: 'VERIFIED' }
+  assert.deepEqual(reviewedPage(page, 'UNVERIFIED', verified), { ...page, items: [page.items[1]], total: 1 })
+  assert.deepEqual(reviewedPage(page, null, verified).items, [verified, page.items[1]])
+  assert.equal(reviewedPage(page, 'UNVERIFIED', { id: 'c', status: 'VERIFIED' }), page)
+})

@@ -37,7 +37,8 @@ const topicParts: Record<string, string[]> = {
   'accounts.directory': ['users'],
   'accounts.closure': ['closure-inbox'],
   'expert.identity': ['identity-review'],
-  'billing.bank-review': ['bank-review'],
+  // No 'billing.bank-review': each read of the review list asks staff for a passkey, so a change elsewhere must
+  // not reload it on its own; the reviewing page updates its rows and staff press refresh for new accounts
   'billing.escrows': ['escrows', 'payouts'],
   'billing.stats': ['billing', 'revenue', 'revenue-summary'],
   'billing.credits': ['credits'],
