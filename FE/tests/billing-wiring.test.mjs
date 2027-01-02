@@ -204,7 +204,8 @@ test('bank review lists by status and posts verify and reject with the reason', 
     [
       'get',
       '/api/v1/admin/billing/bank-accounts',
-      { status: 'UNVERIFIED', owner: 'CLIENT', page: 1, pageSize: 5 },
+      // No sort picked: the server's default, newest first
+      { status: 'UNVERIFIED', owner: 'CLIENT', page: 1, pageSize: 5, sortBy: undefined, descending: true },
     ],
     ['post', '/api/v1/admin/billing/bank-accounts/a%2F1/verify', undefined],
     [

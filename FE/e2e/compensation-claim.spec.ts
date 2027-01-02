@@ -123,6 +123,8 @@ async function open(
     user: backend,
   })
   await answer('**/api/v1/users/me', backend)
+  // Staff verification may be on locally; the admin is already verified, as in the other admin specs
+  await answer('**/api/v1/auth/staff-verification/state', 'VERIFIED')
   await answer('**/api/v1/experts/me/context', {
     expertId: 'e1',
     displayName: 'Expert',

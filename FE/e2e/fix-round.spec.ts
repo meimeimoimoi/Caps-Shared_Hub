@@ -147,7 +147,8 @@ test('the client sends the result back once, listing each error', async ({
   const dialog = page.getByRole('dialog')
   const send = dialog.getByRole('button', { name: 'Gửi yêu cầu sửa' })
   await send.click()
-  await expect(dialog.getByText('Nêu ít nhất một lỗi.')).toBeVisible()
+  // The dialog hides the inline error and repeats it in its toast, so check the toast
+  await expect(dialog.getByRole('alert').getByText('Nêu ít nhất một lỗi.')).toBeVisible()
   await dialog.getByLabel('Lỗi 1', { exact: true }).fill('Thiếu lãi vay tháng 12')
   await dialog.getByRole('button', { name: 'Thêm lỗi' }).click()
   await dialog.getByLabel('Lỗi 2', { exact: true }).fill('Sai mã số thuế')

@@ -296,7 +296,8 @@ test('one registration sidebar entry stays active on application, old qualificat
   for (const path of ['/expert/application', '/expert/qualifications', '/expert/qualifications/qualification-123']) {
     sidebarPath = path
     const html = renderToStaticMarkup(element(sidebarModule.exports.ExpertSidebar))
-    assert.equal((html.match(/Đăng ký chuyên gia/g) ?? []).length, 1)
+    // The label comes from the locale file, so a renamed entry (Phúc 01/01) does not break this check
+    assert.equal(html.split(navigation.expertRegistration).length - 1, 1)
     assert.ok(html.includes('href="/expert/application" aria-current="page"'))
     assert.ok(!html.includes(navigation.expertCompetency))
     assert.ok(!html.includes('href="/expert/availability"'))
