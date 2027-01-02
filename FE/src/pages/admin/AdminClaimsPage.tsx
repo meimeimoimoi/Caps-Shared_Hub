@@ -17,7 +17,6 @@ import { getExpertNames } from '@/features/disputes-escrow/api/bankReviewApi'
 import { disputesKeys } from '@/features/disputes-escrow/api/queryKeys'
 import { OperationsUnavailable } from '@/features/disputes-escrow/components/OperationsUnavailable'
 import { listClaims } from '@/features/review-case/api/reviewCaseApi'
-import { CaseAttachments } from '@/features/review-case/components/CaseAttachments'
 import {
   claimTone,
   CompensationClaim,
@@ -84,8 +83,9 @@ function ClaimDetail({ caseId }: { caseId: string }) {
         <p className="hidden font-semibold print:block">
           {t('claim.admin.title')} · {caseId}
         </p>
+        {/* No case files here: the originals open only for the admin holding a dispute, and a claim asks the
+            admin to check papers, not to judge the amount (the client's fine notice is in the claim itself) */}
         <CompensationClaim caseId={caseId} role="admin" withEvidence />
-        <CaseAttachments caseId={caseId} scope="admin" presentation="review" />
       </div>
     </>
   )
