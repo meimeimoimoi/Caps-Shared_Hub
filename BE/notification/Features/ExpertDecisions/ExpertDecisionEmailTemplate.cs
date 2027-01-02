@@ -854,6 +854,12 @@ public static class ExpertDecisionEmailTemplate
                 $"Shared Hub nhận được {amount} không khớp với phí hồ sơ cần thanh toán, ví dụ bạn đã thanh toán hai lần hoặc chuyển sai số tiền. Khoản này sẽ được chuyển khoản hoàn lại. Hãy kiểm tra bạn đã thêm tài khoản ngân hàng nhận tiền ở trang Thanh toán và hoàn tiền.",
                 "Xem khoản hoàn"
             ),
+            "SUCCEEDED" when m.PayoutType == "USER_REFUND" => new Copy(
+                $"Đã hoàn tiền cho bạn – {Brand}",
+                "Tiền hoàn đã được chuyển",
+                $"Shared Hub đã chuyển khoản hoàn {amount} vào tài khoản ngân hàng đã xác minh của bạn.",
+                "Xem khoản hoàn"
+            ),
             "SUCCEEDED" => new Copy(
                 $"Đã chuyển tiền cho bạn – {Brand}",
                 "Tiền đã được chuyển",

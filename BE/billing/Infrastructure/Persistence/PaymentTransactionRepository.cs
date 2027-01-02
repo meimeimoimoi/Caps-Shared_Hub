@@ -8,8 +8,27 @@ namespace Caps.Billing.Infrastructure.Persistence;
 public sealed class PaymentTransactionRepository(BillingDbContext db)
     : IPaymentTransactionRepository,
         IPaymentHistory,
-        IActiveCheckout
+        IActiveCheckout,
+        ICasePayerEmail
 {
+    public Task<string?> FindPayerEmailAsync(
+        Guid reviewCaseId,
+        Guid userId,
+        CancellationToken ct
+    ) =>
+        db
+            .PaymentTransactions.AsNoTracking()
+            .Where(p =>
+                p.ReviewCaseId == reviewCaseId
+                && p.UserId == userId
+                && p.Purpose == PaymentPurpose.CaseFee
+                && p.Status == PaymentStatus.Succeeded
+                && p.PayerEmail != null
+            )
+            .OrderByDescending(p => p.PaidAt)
+            .Select(p => p.PayerEmail)
+            .FirstOrDefaultAsync(ct);
+
     public Task<Guid?> FindActiveAsync(
         Guid user,
         Guid? caseId,

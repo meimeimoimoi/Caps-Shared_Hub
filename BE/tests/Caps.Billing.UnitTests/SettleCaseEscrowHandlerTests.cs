@@ -224,6 +224,9 @@ public sealed class SettleCaseEscrowHandlerTests
         var notice = Assert.Single(run.Outbox.Sent, x => x.PayoutType == PayoutType.UserRefund);
         Assert.Equal(run.Escrow.UserId, notice.ExpertUserId);
         Assert.Equal("RECORDED", notice.Change);
+        // Mailed to the email the fee was paid with, so the client also hears it outside the site
+        Assert.Equal(Payers.Email, refund.RecipientEmail);
+        Assert.Equal(Payers.Email, notice.Email);
     }
 
     [Fact]
@@ -353,6 +356,7 @@ public sealed class SettleCaseEscrowHandlerTests
                 Settlements,
                 Payouts,
                 BankAccounts,
+                new Payers(),
                 Outbox,
                 Suspended.Payouts,
                 UnitOfWork,
@@ -364,6 +368,7 @@ public sealed class SettleCaseEscrowHandlerTests
                 Ledger,
                 Settlements,
                 BankAccounts,
+                new Payers(),
                 new UserLock(),
                 UnitOfWork,
                 new FixedClock(),
@@ -547,6 +552,17 @@ public sealed class SettleCaseEscrowHandlerTests
         public Task<IReadOnlyList<PayoutRecipientResponse>> ListRecipientsAsync(
             CancellationToken ct
         ) => throw new NotSupportedException();
+    }
+
+    private sealed class Payers : ICasePayerEmail
+    {
+        public const string Email = "client@example.test";
+
+        public Task<string?> FindPayerEmailAsync(
+            Guid reviewCaseId,
+            Guid userId,
+            CancellationToken ct
+        ) => Task.FromResult<string?>(Email);
     }
 
     private sealed class UserLock : IBillingUserLock

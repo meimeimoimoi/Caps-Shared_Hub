@@ -54,12 +54,12 @@ public sealed class ExpertPayoutNoticeConsumer(
             await db.SaveChangesAsync(ct);
             await push.CreatedAsync(notification, ct);
         }
-        // The expert texts do not fit a client; a refund's email went out with the case ending, except for money
-        // paid by mistake, which no case step tells about
+        // A client hears a refund by email only when the money is sent, or for money paid by mistake, which no case
+        // step tells about; the case-ending email already said a refund was recorded
         if (
             notification.EmailSentAt != null
             || m.Email == null
-            || (m.PayoutType == "USER_REFUND" && m.Change != "EXTRA_RECORDED")
+            || (m.PayoutType == "USER_REFUND" && m.Change is not ("EXTRA_RECORDED" or "SUCCEEDED"))
         )
         {
             return;

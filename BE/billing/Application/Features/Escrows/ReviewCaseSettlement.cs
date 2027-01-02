@@ -25,6 +25,7 @@ public sealed class EndCaseReviewHandler(
     ISettlementRepository settlements,
     IPayoutRepository payouts,
     IBankAccountRepository bankAccounts,
+    ICasePayerEmail payers,
     IBillingNotificationOutbox outbox,
     SuspendedPayouts suspended,
     IUnitOfWork unitOfWork,
@@ -75,7 +76,8 @@ public sealed class EndCaseReviewHandler(
                     await DefaultAccountAsync(escrow.UserId, ct),
                     now,
                     command.RefundFrom,
-                    client
+                    client,
+                    await payers.FindPayerEmailAsync(escrow.ReviewCaseId, escrow.UserId, ct)
                 )
             );
         }

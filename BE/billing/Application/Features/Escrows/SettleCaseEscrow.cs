@@ -29,6 +29,7 @@ public sealed class SettleCaseEscrowHandler(
     ICreditLedgerRepository ledger,
     ISettlementRepository settlements,
     IBankAccountRepository bankAccounts,
+    ICasePayerEmail payers,
     IBillingUserLock userLock,
     IUnitOfWork unitOfWork,
     TimeProvider clock,
@@ -106,7 +107,12 @@ public sealed class SettleCaseEscrowHandler(
                 escrow.UserId,
                 clientAccounts.FirstOrDefault(x => x.IsDefault),
                 now,
-                command.RefundFrom
+                command.RefundFrom,
+                recipientEmail: await payers.FindPayerEmailAsync(
+                    escrow.ReviewCaseId,
+                    escrow.UserId,
+                    ct
+                )
             );
             settlement.PayoutTransactions.Add(refund);
             await suspended.HoldIfSuspendedAsync(refund, now, ct);

@@ -27,7 +27,10 @@ public sealed class PayoutTransaction
     public string PayoutType { get; private set; } = default!;
     public Guid RecipientUserId { get; private set; }
 
-    /// <summary>The expert's contact email from the review case, for notices; null when unknown.</summary>
+    /// <summary>
+    /// For notices: the expert's contact email from the review case, or the email a client paid with; null when
+    /// unknown.
+    /// </summary>
     public string? RecipientEmail { get; private set; }
     public long Amount { get; private set; }
     public Guid? BankAccountId { get; private set; }
@@ -183,13 +186,15 @@ public sealed class PayoutTransaction
     /// Without a bank account the snapshot stays empty until the client adds one.
     /// </summary>
     /// <param name="amount">Only the part still owed, when some of the refund was sent before; null for all of it.</param>
+    /// <param name="recipientEmail">The email the client paid with, so the refund notices reach them.</param>
     public static PayoutTransaction ToClient(
         Settlement settlement,
         Guid clientUserId,
         BankAccount? account,
         DateTimeOffset now,
         DateTimeOffset? sendFrom = null,
-        long? amount = null
+        long? amount = null,
+        string? recipientEmail = null
     )
     {
         var payout = new PayoutTransaction
@@ -198,6 +203,7 @@ public sealed class PayoutTransaction
             Settlement = settlement,
             PayoutType = Domain.PayoutType.UserRefund,
             RecipientUserId = clientUserId,
+            RecipientEmail = recipientEmail,
             Amount = amount ?? settlement.UserRefundAmount,
             SendFrom = sendFrom,
             CreatedAt = now,

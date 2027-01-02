@@ -16,6 +16,7 @@ public sealed class RefundEscrowHandler(
     ICreditLedgerRepository ledger,
     ISettlementRepository settlements,
     IBankAccountRepository bankAccounts,
+    ICasePayerEmail payers,
     IBillingNotificationOutbox outbox,
     SuspendedPayouts suspended,
     IBillingUserLock userLock,
@@ -49,7 +50,8 @@ public sealed class RefundEscrowHandler(
             settlement,
             escrow.UserId,
             accounts.FirstOrDefault(x => x.IsDefault),
-            now
+            now,
+            recipientEmail: await payers.FindPayerEmailAsync(escrow.ReviewCaseId, escrow.UserId, ct)
         );
         settlement.PayoutTransactions.Add(refund);
         await suspended.HoldIfSuspendedAsync(refund, now, ct);
